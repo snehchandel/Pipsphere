@@ -200,19 +200,43 @@ def setup_logging() -> None:
     logging.basicConfig(level=logging.INFO, handlers=[h])
 
 
+ICON_SIZES = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
+APP_ID = "Pipsphere.PIP.Companion"  # Windows groups taskbar buttons by this, not by pythonw.exe (dev) or PIP.exe
+
+
 def draw_icon() -> Any:
-    """PIP's head (tray icon; tools/pip.ico is made from it: `python -m service.desktop --write-icon <file>`)."""
+    """PIP's head on a navy tile, in the brand colours (docs/BRAND.md, ADR-049): exe, window, taskbar, tray and
+    shortcut icon. tools/pip.ico is made from it: `python -m service.desktop --write-icon <file>`. Drawn at 1024 px
+    and scaled down, so the small sizes stay smooth."""
     from PIL import Image, ImageDraw
 
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    n = 1024
+    k = n / 256  # the drawing below is in a 256-unit grid
+    navy, blue, white = "#1c2554", "#5b9cff", "#ffffff"
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.line([(24, 18), (17, 5)], fill="#18181b", width=4)
-    d.ellipse([11, 0, 23, 12], fill="#e87a1e", outline="#18181b", width=2)
-    d.ellipse([4, 14, 60, 62], fill="#faf8f4", outline="#18181b", width=5)
-    d.rounded_rectangle([13, 26, 51, 48], radius=8, fill="#18181b")
-    d.rounded_rectangle([21, 30, 27, 44], radius=3, fill="#faf8f4")
-    d.rounded_rectangle([37, 30, 43, 44], radius=3, fill="#faf8f4")
-    return img
+
+    def box(x0: float, y0: float, x1: float, y1: float) -> list[float]:
+        return [x0 * k, y0 * k, x1 * k, y1 * k]
+
+    d.rounded_rectangle(box(0, 0, 255, 255), radius=56 * k, fill=navy)  # the tile
+    d.line(box(108, 82, 82, 40), fill=white, width=int(12 * k))  # antenna mast
+    d.ellipse(box(62, 20, 102, 60), fill=blue, outline=white, width=int(8 * k))  # antenna ball
+    d.ellipse(box(34, 66, 222, 228), fill=white)  # head
+    d.rounded_rectangle(box(66, 112, 190, 182), radius=30 * k, fill=navy)  # visor
+    d.rounded_rectangle(box(96, 126, 116, 168), radius=10 * k, fill=white)  # eyes
+    d.rounded_rectangle(box(140, 126, 160, 168), radius=10 * k, fill=white)
+    return img.resize((256, 256), Image.Resampling.LANCZOS)
+
+
+def set_app_id() -> None:
+    """Own taskbar button with PIP's icon: without this, the dev app is grouped under Python's icon."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    except (AttributeError, OSError) as e:
+        log.info("app id: %s", e)
 
 
 def icon_image() -> Any:
@@ -412,10 +436,12 @@ class DesktopApp:
             import webview
 
             self.window = webview.create_window("PIP", start, width=1440, height=900, min_size=(900, 600),
-                                                hidden=self.background, background_color="#faf8f4")
+                                                hidden=self.background, background_color="#f5f7fb")
             self.window.events.closing += self._on_closing
             self.started = True
-            webview.start(private_mode=False, storage_path=str(paths.data_dir() / "webview"))
+            icon = paths.icon_path()  # the window (and so the taskbar button) gets PIP's icon, not Python's
+            webview.start(private_mode=False, storage_path=str(paths.data_dir() / "webview"),
+                          icon=str(icon) if icon.is_file() else None)
         except Exception as e:  # no WebView2 runtime: browser window + tray
             log.warning("WebView2 window unavailable (%s) - using the browser", e)
             self.window = None
@@ -459,9 +485,10 @@ def main(argv: list[str] | None = None) -> int:
         mcp_main()
         return 0
     if a.write_icon:
-        draw_icon().save(a.write_icon, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+        draw_icon().save(a.write_icon, sizes=ICON_SIZES)
         return 0
     setup_logging()
+    set_app_id()
     if a.after:
         wait_for_exit(a.after)
     if a.import_data:
