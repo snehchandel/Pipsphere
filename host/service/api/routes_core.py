@@ -162,6 +162,14 @@ def complete(sid: str, req: Request) -> dict[str, Any]:
     return svc(req).manager.full_state()
 
 
+@router.post("/steps/{sid}/redo")
+def redo(sid: str, req: Request) -> dict[str, Any]:
+    """A completed step becomes the current one again (full time, paused); the step you were on waits next."""
+    if svc(req).manager.redo_step(sid) is None:
+        raise HTTPException(409, "step not found or not completed")
+    return svc(req).manager.full_state()
+
+
 @router.post("/steps/{sid}/rescue-split")
 def split(sid: str, req: Request) -> dict[str, Any]:
     r = svc(req).manager.rescue_split(sid)

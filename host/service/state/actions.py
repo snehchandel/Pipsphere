@@ -108,6 +108,30 @@ class ActionsMixin:
             self.changed(completed_step=step["id"])
             return step
 
+    def redo_step(self: DeviceStateManager, step_id: str) -> dict[str, Any] | None:
+        """Back to a step that was ticked off (by mistake, or it needs doing again): it becomes the current step with
+        its full time, paused. The step that was in front of you keeps the time it had left and waits as the next one,
+        so nothing is lost; a task that was finished is open again."""
+        with self.lock:
+            step = self.tasks.get_step(step_id)
+            if step is None or step["status"] != "COMPLETED":
+                return None
+            tid = step["task_id"]
+            cur = self.active_step()
+            if cur is not None and cur["id"] != step_id:
+                self.timer.pause()
+                self.tasks.set_step_remaining(cur["id"], self.timer.remaining_ms // 1000)
+                self.tasks.set_step_status(cur["id"], "PENDING")
+            self.tasks.set_step_status(step_id, "PENDING", step["duration_min"] * 60)
+            self.tasks.set_active(tid)
+            self._load_step(self.tasks.get_step(step_id), tid)
+            if self.overlay in ("STEP_DONE", "BREAK"):
+                self.overlay = None
+                self.brk.stop()
+            self.set_ack(f"Again: {step['title']}")
+            self.changed(reopened_step=step_id)
+            return self.tasks.get_step(step_id)
+
     def park_active_task(self: DeviceStateManager, tid: str | None = None) -> str | None:
         """Send a task (default: the one in progress) back to the parked tangents. Its steps and the time left on
         the current one are kept; promoting the parked note resumes exactly where it stopped."""

@@ -34,3 +34,12 @@ def _no_real_local_ai(monkeypatch):  # type: ignore[no-untyped-def]
     """Tests never talk to an Ollama that may be running on the developer's PC (a closed port instead)."""
     monkeypatch.setenv("PIP_LOCAL_AI_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("PIP_SPEAKER_MODEL", "")  # MFCC voiceprints: no model download from a test
+
+
+@pytest.fixture(autouse=True)
+def _no_real_database(monkeypatch, tmp_path_factory):  # type: ignore[no-untyped-def]
+    """A test that builds Settings without a database path (or with a misspelt one: unknown names are ignored) gets a
+    throw-away database and prefs file, never the user's data/pip.db or data/settings.json."""
+    d = tmp_path_factory.mktemp("pipdata")
+    monkeypatch.setenv("PIP_DB_PATH", str(d / "pip.db"))
+    monkeypatch.setenv("PIP_PREFS_PATH", str(d / "settings.json"))

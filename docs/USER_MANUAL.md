@@ -138,6 +138,8 @@ host**.
 - **Brain Dump:** review and edit a plan before saving it.
 - **Focus:** the full focus timer — Start/Pause (or **Space**), **Complete step**, **Cut in half** (**S**),
   **Park for later** — with the cut-in-half preview and every step of the task (Alt+↑/↓ to reorder).
+  Ticked a step off too soon? **Redo** beside a done step (or **Not done yet** right after finishing one) makes it
+  the current step again with its full time; the step you were on keeps its time left and comes next.
 - **Meetings:** every recorded (or imported) meeting with its date, time, length and speakers. Play the audio and
   click a line's time to jump there. Speakers PIP doesn't know are **Speaker 01, Speaker 02...**: type a name and
   Save — with **Remember this voice** ticked, PIP names that person automatically in later meetings. Fix a line's

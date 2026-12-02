@@ -1,4 +1,4 @@
-import { Check, CircleParking, Coffee, Pause, Play, Scissors, SkipForward } from "lucide-react";
+import { Check, CircleParking, Coffee, Pause, Play, RotateCcw, Scissors, SkipForward } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api/client";
 import { fmtMs, useLive, usePip } from "../api/live";
@@ -33,6 +33,8 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
   const running = t?.state === "RUNNING";
   const done = state.ui_state === "STEP_DONE";
   const onBreak = state.ui_state === "BREAK";
+  // the step just ticked off (Done: ...), so "Not done yet" can bring it back
+  const justDone = done ? [...task.steps].reverse().find((s) => s.status === "COMPLETED" && s.title === state.done_title) : undefined;
 
   return (
     <Card aria-labelledby="focus-title" className="relative overflow-hidden">
@@ -63,6 +65,8 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
             {step && <Button variant="primary" onClick={() => run(() => api.timer("next"))}>
               <SkipForward size={16} aria-hidden /> Start next step</Button>}
             <Button onClick={() => run(() => api.timer("break"))}><Coffee size={16} aria-hidden /> Take a 5-min break</Button>
+            {justDone && <Button variant="ghost" title="Make it the current step again, with its full time"
+              onClick={() => run(() => api.redoStep(justDone.id))}><RotateCcw size={16} aria-hidden /> Not done yet</Button>}
           </>
         ) : onBreak ? (
           <Button variant="primary" onClick={() => run(() => api.timer("end-break"))}>I'm back</Button>

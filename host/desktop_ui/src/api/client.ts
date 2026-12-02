@@ -46,6 +46,7 @@ export const api = {
   deleteTask: (id: string) => req<unknown>("DELETE", `/tasks/${id}`),
   activateTask: (id: string) => req<FullState>("POST", `/tasks/${id}/activate`),
   completeStep: (id: string) => req<FullState>("POST", `/steps/${id}/complete`),
+  redoStep: (id: string) => req<FullState>("POST", `/steps/${id}/redo`),
   splitStep: (id: string) => req<{ current_sec: number; next_sec: number }>("POST", `/steps/${id}/rescue-split`),
   reorderSteps: (task_id: string, step_ids: string[]) => req<unknown>("PATCH", "/steps/reorder", { task_id, step_ids }),
   timer: (action: "start" | "pause" | "resume" | "break" | "reset" | "end-break" | "next") =>
