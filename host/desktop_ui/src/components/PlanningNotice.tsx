@@ -1,0 +1,62 @@
+import { Check, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
+import { useLive } from "../api/live";
+import { dismissPlanJob, usePlanJob } from "../lib/planning";
+
+/** "PIP is planning" while Kimi works (typed dumps, Move to today, or a voice dump from the board), then what it did.
+ *  Sticky at the top of every view, so it is seen even when the request came from further down the page. */
+export function PlanningNotice() {
+  const job = usePlanJob();
+  const { state } = useLive();
+  const hostBusy = state?.ui_state === "THINKING" || state?.ui_state === "TRANSCRIBING";
+  const running = job?.phase === "running" || (!job && hostBusy);
+
+  if (job?.phase === "done") {
+    return (
+      <div role="status" data-testid="planning-done"
+        className="sticky top-3 z-30 mb-4 flex items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 shadow-card">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface text-ok"><Check size={17} aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ok [overflow-wrap:anywhere]">{job.result}</p>
+          {job.detail && <p className="text-xs text-ink-2">{job.detail}</p>}
+        </div>
+        {job.link && <NavLink to={job.link.to} onClick={() => dismissPlanJob(job.id)}
+          className="shrink-0 text-sm font-semibold text-ok underline-offset-2 hover:underline">{job.link.label}</NavLink>}
+        <button type="button" onClick={() => dismissPlanJob(job.id)} aria-label="Close"
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface">
+          <X size={15} aria-hidden /></button>
+      </div>
+    );
+  }
+  if (!running) return null;
+  const transcribing = !job && state?.ui_state === "TRANSCRIBING";
+  const label = job?.label ?? (transcribing ? "PIP heard you: transcribing…" : "Planning what you told PIP…");
+  // keyed: a new request starts its own clock at 0 s
+  return <Running key={job?.id ?? (transcribing ? "stt" : "host")} label={label} transcribing={transcribing} />;
+}
+
+function Running({ label, transcribing }: { label: string; transcribing: boolean }) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const t = window.setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <div role="status" aria-live="polite" data-testid="planning-notice"
+      className="sticky top-3 z-30 mb-4 overflow-hidden rounded-xl bg-surface shadow-raised">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
+          <Sparkles size={16} aria-hidden className="motion-safe:animate-pulse" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{label}</p>
+          <p className="text-xs text-muted">{transcribing ? "Turning your words into text on this PC."
+            : "Kimi is breaking it into small steps. It usually takes 20–40 seconds; you can carry on meanwhile."}</p>
+        </div>
+        <span className="tabular shrink-0 text-sm font-semibold text-ink-2" aria-hidden>{secs} s</span>
+      </div>
+      <div className="plan-progress" aria-hidden />
+    </div>
+  );
+}

@@ -186,8 +186,8 @@ class VoicePipeline:
 
     def process_text(self, text: str, key: str, source: str = "text", auto_commit: bool = False,
                      activity: str = "BRAIN_DUMP") -> dict[str, Any]:
-        if source == "voice":
-            self._set_overlay("THINKING", "Breaking into steps..." if activity == "BRAIN_DUMP" else "Thinking...")
+        # typed or spoken: PIP and every app window show that planning is under way (Kimi takes 20-40 s)
+        self._set_overlay("THINKING", "Breaking into steps..." if activity == "BRAIN_DUMP" else "Thinking...")
         try:
             planner = self.planner()
             plan: PlannerOutputV1 = planner.plan(text, activity=activity)  # type: ignore[call-arg]
@@ -199,14 +199,16 @@ class VoicePipeline:
             self.m.set_error(*(AI_BUDGET if isinstance(e, BudgetExceeded) else AI_GONE))
             self._status("AI_UNAVAILABLE", error=str(e)[:160], transcript=text)
             raise AiUnavailable(str(e)) from e
+        except Exception:
+            self._set_overlay(None)  # never leave PIP "thinking" until the stuck-state watchdog fires
+            raise
         self._complete_wake_scripts(planner, plan)
         raw = plan.model_dump_json()
         vid = self.m.device.add_voice_session(key, "DRAFT", text, f"KIMI ({getattr(planner, 'model', '')})", raw,
                                               plan.needs_confirmation)
         result: dict[str, Any] = {"voice_session_id": vid, "transcript": text, "planner_mode": "KIMI",
                                   "plan": json.loads(raw), "committed": None, "activity": activity}
-        if source == "voice":
-            self._set_overlay(None)
+        self._set_overlay(None)
         if auto_commit:
             result["committed"] = self.m.commit_plan(plan, text)
             self.m.device.set_voice_status(vid, "COMMITTED")

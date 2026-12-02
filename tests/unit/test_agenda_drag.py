@@ -61,7 +61,8 @@ def test_drag_items_between_today_tomorrow_and_parked(tmp_path) -> None:  # type
         assert m.tasks.reminders() == []
         # ...and back onto Today: the parked task resumes with its steps
         r = c.post(f"/api/v1/parked/{parked['Send CASL metrics to Priya']['id']}/promote").json()
-        assert r == {"task_id": tid, "resumed": True}
+        assert r == {"task_id": tid, "resumed": True, "title": "Send CASL metrics to Priya"}
+        assert m.ack is not None and m.ack["text"].startswith("Back in today")  # PIP's toast says it
         assert m.tasks.get_task(tid)["target_date"] == today.isoformat()
         assert c.post("/api/v1/agenda/move", json={"kind": "task", "id": "nope", "date": tomorrow}).status_code == 404
 

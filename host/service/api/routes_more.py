@@ -143,7 +143,9 @@ def promote(pid: str, req: Request) -> dict[str, Any]:
         raise HTTPException(404, "parked item not found")
     resumed = s.manager.resume_parked_task(pid)
     if resumed:
-        return {"task_id": resumed, "resumed": True}
+        s.manager.set_ack(f"Back in today: {p['title']}")
+        s.manager.changed()
+        return {"task_id": resumed, "resumed": True, "title": p["title"]}
     s.voice._set_overlay("THINKING", "Breaking into steps...")
     try:
         t = s.plan_task(p["source_text"] or p["title"])
@@ -155,11 +157,13 @@ def promote(pid: str, req: Request) -> dict[str, Any]:
     tid = s.manager.tasks.create_task(t.title or p["title"], [x.model_dump() for x in t.steps], day, s.manager.tz.key,
                                       short_title=t.short_title, start_hhmm=t.start_local[11:16] if t.start_local else None)
     s.manager.tasks.set_parked_status(pid, "PROMOTED")
+    title = t.title or p["title"]
+    s.manager.set_ack(f"Added to today: {t.short_title or title}")  # PIP's toast and the app's banner
     if s.manager.active_step() is None:
         s.manager.activate_task(tid)
     else:
         s.manager.changed()
-    return {"task_id": tid}
+    return {"task_id": tid, "title": title, "steps": len(t.steps)}
 
 
 @router.delete("/parked/{pid}")

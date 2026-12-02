@@ -60,7 +60,8 @@ export const api = {
   patchReminder: (id: string, body: { title?: string; due_local?: string; done?: boolean }) =>
     req<unknown>("PATCH", `/reminders/${id}`, body),
   deleteReminder: (id: string) => req<unknown>("DELETE", `/reminders/${id}`),
-  promoteParked: (id: string) => req<unknown>("POST", `/parked/${id}/promote`),
+  promoteParked: (id: string) =>
+    req<{ task_id: string; title?: string; steps?: number; resumed?: boolean }>("POST", `/parked/${id}/promote`),
   dismissParked: (id: string) => req<unknown>("DELETE", `/parked/${id}`),
   confirm: () => req<unknown>("POST", "/confirmation/confirm", {}),
   dismissConfirm: () => req<unknown>("POST", "/confirmation/dismiss"),

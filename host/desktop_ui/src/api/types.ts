@@ -123,6 +123,7 @@ export interface FullState {
   voice: { status: string; transcript?: string; error?: string; planner_mode?: string };
   error: { title: string; text: string; at: string } | null;
   ack: { id: number; text: string } | null;
+  thinking_stage?: string;
   weather: { out_temp_c10?: number; out_hum?: number; out_code?: number; place?: string; updated?: string };
 }
 

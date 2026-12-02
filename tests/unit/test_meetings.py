@@ -303,6 +303,31 @@ def test_generic_filler_steps_are_rejected() -> None:
         Step(title="Drive to Old Navy", duration_min=15, activity="flying")  # type: ignore[arg-type]
 
 
+def test_typed_plan_shows_planning_while_kimi_works(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A typed brain dump puts PIP (and every app window) in THINKING with a stage line while Kimi plans - like a
+    spoken one - and clears it when the plan is back, or when Kimi fails."""
+    from service.planner.kimi import KimiPlanner
+
+    kimi = FakeKimi()
+    seen: list[tuple[str, str]] = []
+    real = KimiPlanner.plan
+
+    def watching(self, text, now=None, activity="BRAIN_DUMP"):  # type: ignore[no-untyped-def]
+        st = c.get("/api/v1/state").json()
+        seen.append((st["ui_state"], st["thinking_stage"]))
+        return real(self, text, now, activity)
+
+    monkeypatch.setattr(KimiPlanner, "plan", watching)
+    with _client(tmp_path, moonshot_api_key="sk-test-key-123456", moonshot_base_url=kimi.base_url) as c:
+        assert c.post("/api/v1/tasks/plan", json={"text": "Write the grant report", "auto_commit": True}).status_code == 200
+        assert seen == [("THINKING", "Breaking into steps...")]
+        st = c.get("/api/v1/state").json()
+        assert st["ui_state"] != "THINKING" and st["thinking_stage"] == ""
+        kimi.down = True
+        assert c.post("/api/v1/tasks/plan", json={"text": "Plan the camping trip"}).status_code == 503
+        assert c.get("/api/v1/state").json()["ui_state"] == "ERROR_RECOVERABLE"  # "AI has left", words parked
+
+
 def test_park_and_promote_api(tmp_path) -> None:  # type: ignore[no-untyped-def]
     kimi = FakeKimi()
     with _client(tmp_path, moonshot_api_key="sk-test-key-123456", moonshot_base_url=kimi.base_url) as c:
@@ -313,7 +338,7 @@ def test_park_and_promote_api(tmp_path) -> None:  # type: ignore[no-untyped-def]
         st = c.get("/api/v1/state").json()
         assert st["active_task"] is None and st["parked"][0]["task_id"] == tid
         r = c.post(f"/api/v1/parked/{st['parked'][0]['id']}/promote").json()
-        assert r == {"task_id": tid, "resumed": True}
+        assert r["task_id"] == tid and r["resumed"] is True
         # a parked *thought* (no steps yet) is broken into steps by Kimi, not by generic templates
         pid = m.tasks.park("Write the grant report", "I need to write the grant report for the city")
         calls = kimi.calls
@@ -321,6 +346,8 @@ def test_park_and_promote_api(tmp_path) -> None:  # type: ignore[no-untyped-def]
         assert r.status_code == 200 and kimi.calls > calls
         task = m.tasks.get_task(r.json()["task_id"])
         assert task is not None and 3 <= len(task["steps"]) <= 6
+        assert r.json()["steps"] == len(task["steps"]) and r.json()["title"]  # the app's "Added to today" card
+        assert m.ack is not None and m.ack["text"].startswith("Added to today")  # PIP's toast
         assert c.get("/api/v1/state").json()["ui_state"] != "THINKING"
         # Kimi down: the note stays parked and the app gets a clear error
         pid2 = m.tasks.park("Plan the trip", "plan the camping trip")

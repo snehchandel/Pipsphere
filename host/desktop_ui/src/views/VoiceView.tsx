@@ -1,11 +1,16 @@
-import { CheckCheck, HelpCircle, Mic, Sparkles, Trash2 } from "lucide-react";
+import { CheckCheck, HelpCircle, Loader2, Mic, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import type { Activity, Plan, PlanResult, VoiceSession } from "../api/types";
+import { describePlan, trackPlanning } from "../lib/planning";
 
 const ACTIVITIES: [Activity, string][] = [["CALENDAR", "Calendar"], ["BRAIN_DUMP", "Brain dump"], ["FOCUS", "Focus"], ["ALARMS", "Alarms"]];
+const PLANNING_LABEL: Record<Activity, string> = {
+  BRAIN_DUMP: "Breaking your brain dump into steps…", CALENDAR: "Working out your calendar request…",
+  FOCUS: "Planning your focus…", ALARMS: "Working out your alarms…",
+};
 import { Button } from "../components/ui/button";
 import { Badge, Card, CardTitle, Empty, Input, PageHeader, Textarea } from "../components/ui/primitives";
 
@@ -88,12 +93,16 @@ export default function VoiceView() {
   const [sessions, setSessions] = useState<VoiceSession[]>([]);
   const [committed, setCommitted] = useState(false);
   const [activity, setActivity] = useState<Activity>("BRAIN_DUMP");
+  const [busy, setBusy] = useState(false);
   const voice = state?.voice;
 
   useEffect(() => { void api.voiceSessions().then(setSessions).catch(() => undefined); }, [voice?.status, committed]);
 
   const parse = async () => {
-    const r = await run(() => api.plan(text, false, activity));
+    setBusy(true);
+    const r = await trackPlanning(PLANNING_LABEL[activity] ?? "Planning…", () => run(() => api.plan(text, false, activity)),
+      (res) => describePlan(res.plan, false));
+    setBusy(false);
     if (r) { setResult(r); setPlan(r.plan); setCommitted(false); }
   };
   const accept = async () => {
@@ -119,7 +128,9 @@ export default function VoiceView() {
                 <Button key={id} size="sm" role="radio" aria-checked={activity === id}
                   variant={activity === id ? "primary" : "outline"} onClick={() => setActivity(id)}>{label}</Button>))}
             </div>
-            <Button variant="accent" disabled={!text.trim()} onClick={() => void parse()}><Sparkles size={16} aria-hidden /> Break it down</Button>
+            <Button variant="accent" disabled={busy || !text.trim()} onClick={() => void parse()}>
+              {busy ? <><Loader2 size={16} aria-hidden className="animate-spin" /> Breaking it down…</>
+                : <><Sparkles size={16} aria-hidden /> Break it down</>}</Button>
           </div>
           <div className="mt-6"><CardTitle id="recent-title">Recent sessions</CardTitle></div>
           {sessions.length === 0 ? <Empty>No sessions yet.</Empty> : (
@@ -136,7 +147,13 @@ export default function VoiceView() {
         </Card>
         <Card aria-label="Parsed plan">
           <CardTitle aside={result && <Badge>{result.planner_mode}</Badge>}>Parsed plan</CardTitle>
-          {!plan || !result ? <Empty>Your plan will appear here for review.</Empty> : (
+          {busy ? (
+            <div role="status" className="flex items-center gap-3 rounded-lg bg-accent-soft px-4 py-5 text-sm text-accent-ink">
+              <Loader2 size={18} aria-hidden className="shrink-0 animate-spin" />
+              <p><span className="font-semibold">Kimi is reading your brain dump…</span> The plan appears here in about
+                20–40 seconds. Nothing is saved until you accept it.</p>
+            </div>
+          ) : !plan || !result ? <Empty>Your plan will appear here for review.</Empty> : (
             <>
               <p className="mb-3 text-sm text-muted">Transcript: “{result.transcript}”</p>
               <PlanEditor plan={plan} onChange={setPlan} />

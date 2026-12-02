@@ -5,6 +5,7 @@ import type { DragEvent } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { FullState } from "../api/types";
+import { shortTitle, trackPlanning } from "../lib/planning";
 import { cn, localTime, todayIso } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Badge, Card, Empty, SectionTitle } from "./ui/primitives";
@@ -76,11 +77,28 @@ function useDropZone(accept: (d: Dragged) => boolean, onDrop: (d: Dragged) => vo
   };
 }
 
+type Run = ReturnType<typeof useLive>["run"];
+
+/** Parked -> Today (button or drag): a thought is broken into steps by Kimi (~20-40 s), so the banner at the top
+ *  says so at once and then what was added; a parked task just resumes with its steps. */
+function promoteParked(run: Run, p: FullState["parked"][number] | undefined, id: string) {
+  const name = p?.title ?? "your task";
+  return trackPlanning(p?.task_id ? `Moving “${shortTitle(name)}” to today…` : `Breaking “${shortTitle(name)}” into steps…`,
+    () => run(() => api.promoteParked(id)),
+    (r) => r.resumed ? { result: `Back in today: “${r.title ?? name}”`, detail: "Carry on where you left off." }
+      : { result: `Added to today: “${r.title ?? name}”${r.steps ? ` · ${r.steps} step${r.steps === 1 ? "" : "s"}` : ""}`,
+        detail: "Kimi broke it into small steps.", link: { to: "/focus", label: "Open Focus" } });
+}
+
 export function DayPanel({ title, offset }: { title: string; offset: number }) {
   const { state, run } = useLive();
   const day = todayIso(offset);
   const drop = useDropZone((d) => d.from !== day && (d.kind !== "parked" || offset === 0),
-    (d) => void run(() => (d.kind === "parked" ? api.promoteParked(d.id) : api.agendaMove(d.kind, d.id, day))));
+    (d) => {
+      const kind = d.kind;
+      if (kind === "parked") void promoteParked(run, state?.parked.find((x) => x.id === d.id), d.id);
+      else void run(() => api.agendaMove(kind, d.id, day));
+    });
   if (!state) return null;
   const rows = rowsFor(state, day);
   const other = offset === 0 ? todayIso(1) : todayIso(0);
@@ -174,7 +192,7 @@ export function ParkedPanel() {
   if (!state) return null;
   const promote = async (id: string) => {
     setBusy(id);
-    await run(() => api.promoteParked(id)); // a thought is broken into steps by Kimi (~20-40 s)
+    await promoteParked(run, state.parked.find((x) => x.id === id), id);
     setBusy(null);
   };
   return (

@@ -5,8 +5,10 @@ import { NavLink } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import { useTheme } from "../lib/theme";
+import { usePlanJob } from "../lib/planning";
 import { cn } from "../lib/utils";
 import { PipMark } from "./PipMark";
+import { PlanningNotice } from "./PlanningNotice";
 import { StatusPill } from "./StatusPill";
 import { Button } from "./ui/button";
 
@@ -67,6 +69,7 @@ function ErrorBanner() {
 function AckBanner() {
   // "Alarm set: Wed 05:00" - shown for a few seconds after PIP schedules something
   const { state } = useLive();
+  const plan = usePlanJob();
   const a = state?.ack;
   const [hidden, setHidden] = useState<number | null>(null);
   useEffect(() => {
@@ -74,7 +77,8 @@ function AckBanner() {
     const t = window.setTimeout(() => setHidden(a.id), 8000);
     return () => window.clearTimeout(t);
   }, [a]);
-  if (!a || hidden === a.id) return null;
+  // a plan's outcome card already says what was added ("Added to today: ..." would repeat it)
+  if (!a || hidden === a.id || plan) return null;
   return (
     <div role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-ok-soft px-4 py-3">
       <Check size={16} aria-hidden className="text-ok" />
@@ -209,6 +213,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
       <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-6 sm:px-8">
         <AlarmBanner />
+        <PlanningNotice />
         <ErrorBanner />
         <AckBanner />
         <ConfirmBanner />

@@ -211,6 +211,7 @@ class DeviceStateManager(ActionsMixin, ReconcileMixin):
                 "timer": {"state": self.timer.state, "remaining_ms": self.timer.remaining_ms,
                           "total_ms": self.timer.total_ms, "started": self.timer.started},
                 "break_remaining_ms": self.brk.remaining_ms if self.overlay == "BREAK" else 0,
+                "thinking_stage": self.thinking_stage if self.overlay in ("THINKING", "TRANSCRIBING") else "",
                 "tasks": self.tasks.list_tasks(date_from=today),
                 "parked": self.tasks.parked(), "reminders": self.tasks.reminders(),
                 "alarms": self.alarms.list(), "ringing": self.ringing, "pending_confirmation": self.pending,
