@@ -20,7 +20,8 @@ from .stt import SpeechToText
 log = logging.getLogger("pip.voice")
 MAX_SECONDS = 600  # a voice message may run 10 minutes (meetings have no limit: see meetings/service.py)
 MAX_BYTES = MAX_SECONDS * 16000 * 2  # of 16 kHz mono PCM16
-ACTIVITIES = ["BRAIN_DUMP", "CALENDAR", "FOCUS", "ALARMS", "MEETING", "AUTO"]  # device AUDIO_START activity byte
+# device AUDIO_START activity byte; 6 = an answer the PC asked for with LISTEN (daily/session.py)
+ACTIVITIES = ["BRAIN_DUMP", "CALENDAR", "FOCUS", "ALARMS", "MEETING", "AUTO", "ANSWER"]
 MEETING = 4
 AUTO = 5  # after the wake word: the user says which activity ("Meeting", "Alarms, wake me at 7") - decided here
 CANCELLED = 2  # AUDIO_END reason: the device opened its picker instead (nothing was said)
@@ -49,15 +50,21 @@ class VoicePipeline:
         self.meetings: Any = None  # MeetingService: records activity 4 (MEETING) streams to disk
         self._lock = threading.RLock()
         self._detect: dict[int, dict[str, Any]] = {}  # AUTO streams still waiting for their activity
+        # the day summary (daily/session.py): while it waits for an answer, the next voice message IS the answer
+        self.answer_waiting: Callable[[], bool] | None = None
+        self.answer_hook: Callable[[str], bool] | None = None
+        self.command_hook: Callable[[str], bool] | None = None  # "summarize my day" -> True when it was handled
 
     def start(self, stream_id: int, activity: int = 0) -> None:
         if activity == MEETING and self.meetings is not None:
             self.meetings.start(stream_id)
             return
+        answering = self.answer_waiting is not None and self.answer_waiting()
         with self._lock:
             self.streams = {stream_id: bytearray()}
-            self.activity = {stream_id: ACTIVITIES[activity] if 0 <= activity < len(ACTIVITIES) else "BRAIN_DUMP"}
-            self._detect = {stream_id: {"tried_s": 0.0, "busy": False}} if activity == AUTO else {}
+            self.activity = {stream_id: "ANSWER" if answering else
+                             ACTIVITIES[activity] if 0 <= activity < len(ACTIVITIES) else "BRAIN_DUMP"}
+            self._detect = {stream_id: {"tried_s": 0.0, "busy": False}} if activity == AUTO and not answering else {}
         self._set_overlay("LISTENING", "")
         self._status("LISTENING", stream_id=stream_id, activity=self.activity[stream_id])
 
@@ -153,6 +160,14 @@ class VoicePipeline:
                 self.m.set_error("Couldn't hear that", "Speech-to-text failed. Please try again.")
                 self._status("STT_ERROR", error=str(e)[:160])
                 return
+            if activity == "ANSWER":  # an answer to the day summary's question, not something to plan
+                self._set_overlay(None)
+                handled = self.answer_hook is not None and self.answer_hook(text)  # "" = nothing was said
+                if not handled and text:
+                    self.m.set_ack("Too late - answer in the app")
+                    self.m.changed()
+                self._status("ANSWERED" if handled and text else "EMPTY", transcript=text)
+                return
             named, rest = spoken_activity.parse(text)  # "Alarms, wake me at 7" -> ALARMS + "wake me at 7"
             if activity == "AUTO" and named is not None:
                 # decided only now (a short message); "Meeting" this late has nothing left to record
@@ -164,6 +179,10 @@ class VoicePipeline:
             if not text:
                 self._set_overlay(None)
                 self._status("EMPTY", seconds=round(len(pcm) / 32000, 1))
+                return
+            if self.command_hook is not None and self.command_hook(text):  # e.g. "summarize my day"
+                self._set_overlay(None)
+                self._status("COMMAND", transcript=text)
                 return
             self.process_text(text, key, source="voice", auto_commit=True, activity=activity)
         except AiUnavailable:

@@ -340,6 +340,45 @@ int main(void)
     A.m.state = prior;
     A.m.voice_choice = 1;
 
+    /* LISTEN from the PC (the day summary's question): PIP opens its own mic, hands-free, with the PC's timing */
+    starts = C.count[PIP_AUDIO_START];
+    CHECK(app_voice_listen(&A, 20, 1500, 7000));
+    CHECK_EQ(A.m.state, UI_STATE_LISTENING);
+    CHECK(A.hands_free && !A.voice_auto);
+    CHECK_EQ(C.count[PIP_AUDIO_START], starts + 1);
+    CHECK_EQ(C.last_payload[10], APP_VOICE_ANSWER);              /* an answer, not something to plan */
+    CHECK_EQ(C.last_payload[8] | (C.last_payload[9] << 8), 20); /* max_sec */
+    CHECK_EQ(C.last_chime, CHIME_START);
+    CHECK(A.listen_quiet_ms == 1500 && A.listen_no_speech_ms == 7000 && A.listen_max_s == 20);
+    app_voice_end(&A); /* the audio task heard the 1.5 s pause */
+    CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+    {
+        const uint8_t lp[8] = {20, 0, 0xDC, 0x05, 0x58, 0x1B, 0, 0};
+        pip_frame_t lf = {PIP_LISTEN, PIP_FLAG_ACK_REQUIRED, 77, 8, lp};
+        app_on_frame(&A, &lf); /* busy transcribing: denied, the PC falls back to "say Hi ESP" */
+        CHECK_EQ(C.last_payload[0] | (C.last_payload[1] << 8), 77);
+        CHECK_EQ(C.last_payload[2], PIP_ACK_DENIED);
+        CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+        A.m.state = prior;
+        lf.seq = 78;
+        app_on_frame(&A, &lf);
+        CHECK_EQ(C.last_payload[2], PIP_ACK_OK);
+        CHECK_EQ(A.m.state, UI_STATE_LISTENING);
+        gesture(&A, BTN_KEY, GEST_SHORT); /* KEY sends the answer at once, as for the wake word */
+        CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+        A.m.state = prior;
+        lf.len = 7;
+        lf.seq = 79;
+        app_on_frame(&A, &lf);
+        CHECK_EQ(C.last_payload[2], PIP_ACK_BAD_LEN);
+        CHECK_EQ(A.m.state, prior);
+    }
+    CHECK(app_voice_wake(&A)); /* the next ordinary recording uses the normal timing again */
+    CHECK(A.listen_quiet_ms == 0 && A.listen_no_speech_ms == 0 && A.listen_max_s == 0);
+    app_voice_auto_timeout(&A);
+    A.voice_cancel = false;
+    A.m.state = prior;
+
     /* meeting: picked like any voice activity, records with no time limit, survives host UI updates and
      * stray clicks, and only a KEY hold ends it (AUDIO_END goes to the PC) */
     starts = C.count[PIP_AUDIO_START];

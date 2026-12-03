@@ -1,4 +1,4 @@
-import type { Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
+import type { DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
 
 const BASE = "/api/v1";
 
@@ -27,7 +27,18 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   return (await res.json()) as T;
 }
 
+export type DayAnswer = { text?: string; action?: "reminder" | "task" | "park" | "dismiss" | "skip" | "stop";
+  date?: string; time?: string };
+
 export const api = {
+  daySummary: (preview = true) => req<DaySummaryInfo>("GET", `/daily-summary?preview=${preview}`),
+  startDaySummary: (output?: "pip" | "pc") => req<DaySession>("POST", "/daily-summary/start", { output }),
+  stopDaySummary: () => req<DaySession>("POST", "/daily-summary/stop"),
+  answerDaySummary: (a: DayAnswer) => req<{ ok: boolean }>("POST", "/daily-summary/answer", a),
+  setDaySettings: (s: Partial<DaySettings>) => req<DaySettings>("PUT", "/settings/daily-summary", s),
+  ttsVoices: () => req<VoicesInfo>("GET", "/settings/voices"),
+  downloadKokoro: () => req<KokoroStatus>("POST", "/settings/kokoro/download"),
+  sampleVoiceUrl: (voice: string) => `${BASE}/speech/sample.wav?voice=${encodeURIComponent(voice)}&t=${Date.now()}`,
   health: () => req<Health>("GET", "/health"),
   state: () => req<FullState>("GET", "/state"),
   plan: (text: string, auto_commit = false, activity: Activity = "BRAIN_DUMP") =>

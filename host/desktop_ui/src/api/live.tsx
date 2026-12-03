@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./client";
-import type { FullState, Health, PcRecording } from "./types";
+import type { DaySession, FullState, Health, PcRecording } from "./types";
 
 export type Conn = "connecting" | "live" | "offline";
 /** Latest meeting_updated event (n increments on every event so views can refetch). */
@@ -21,6 +21,8 @@ interface LiveValue {
   pcRec: PcRecording;
   /** Bumped when a phone or app starts/stops streaming a meeting. */
   streamsN: number;
+  /** The spoken day summary as it runs (daily_summary_updated events); null until one starts. */
+  daySession: DaySession | null;
   error: string | null;
   refresh: () => Promise<void>;
   run: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
@@ -37,6 +39,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [pcRec, setPcRec] = useState<PcRecording>({ active: false });
   const [streamsN, setStreamsN] = useState(0);
+  const [daySession, setDaySession] = useState<DaySession | null>(null);
   const refreshTimer = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
@@ -83,6 +86,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           else setPcRec(msg.data as unknown as PcRecording);
           return;
         }
+        if (msg.event === "daily_summary_updated") {
+          setDaySession(msg.data as unknown as DaySession);
+          return;
+        }
         if (msg.event === "meeting_updated") { // recordings + transcription progress: the Meetings view refetches
           setMeetingEvt((m) => ({ n: m.n + 1, id: String(msg.data.id ?? ""), status: String(msg.data.status ?? ""),
             progress: typeof msg.data.progress === "number" ? msg.data.progress : undefined,
@@ -124,8 +131,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void api.recording().then((r) => setPcRec(r.pc)).catch(() => undefined); }, []);
 
-  const value = useMemo(() => ({ state, health, conn, fbVersion, meetingEvt, pcRec, streamsN, error, refresh, run }),
-    [state, health, conn, fbVersion, meetingEvt, pcRec, streamsN, error, refresh, run]);
+  const value = useMemo(() => ({ state, health, conn, fbVersion, meetingEvt, pcRec, streamsN, daySession, error,
+    refresh, run }), [state, health, conn, fbVersion, meetingEvt, pcRec, streamsN, daySession, error, refresh, run]);
   return <LiveCtx.Provider value={value}>{children}</LiveCtx.Provider>;
 }
 

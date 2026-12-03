@@ -46,6 +46,7 @@ class FrameType(IntEnum):
     OTA_DATA = 0x21
     OTA_END = 0x22
     WAKE_TEST = 0x23
+    LISTEN = 0x24            # open PIP's mic for a short spoken answer (daily/session.py, ADR-050)
     SIM_INPUT = 0xE0
     ACK = 0xF0
     DIAG_REPORT = 0xFD

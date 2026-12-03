@@ -1,6 +1,7 @@
 """Text-to-speech with Piper (offline neural TTS). Falls back to built-in device chimes if no voice is installed.
 
-Voices are .onnx models (+ .onnx.json) in data/voices/ or a path set in Settings."""
+Voices are .onnx models (+ .onnx.json) in data/voices/ or a path set in Settings. A voice named "kokoro:<name>" is
+spoken by Kokoro-82M instead (speech/kokoro.py, optional); if Kokoro is not set up, Piper's default voice speaks."""
 from __future__ import annotations
 
 import io
@@ -11,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from .kokoro import KokoroVoice
 
 log = logging.getLogger("pip.tts")
 DEVICE_RATE = 16000
@@ -41,6 +44,7 @@ class TextToSpeech:
         self._extra: dict[str, Any] = {}
         self._lock = threading.Lock()
         self.error = ""
+        self.kokoro = KokoroVoice(self.voices_dir / "kokoro")
         try:
             import piper  # noqa: F401
             self.installed = True
@@ -94,9 +98,29 @@ class TextToSpeech:
             self._extra[str(path)] = PiperVoice.load(str(path))
         return self._extra[str(path)]
 
+    def can_speak(self, voice: str | None = None) -> bool:
+        if voice and voice.startswith("kokoro:") and self.kokoro.ready:
+            return True
+        return self.enabled
+
+    def synthesize_native(self, text: str, voice: str | None = None, length_scale: float | None = None
+                          ) -> tuple[np.ndarray, int]:
+        """Mono int16 PCM at the engine's own rate (PC speakers play it as it is)."""
+        if voice and voice.startswith("kokoro:"):
+            if self.kokoro.ready:
+                try:
+                    return self.kokoro.synthesize(text, voice.split(":", 1)[1], 1.0 / (length_scale or 1.0))
+                except Exception:  # noqa: S110 - logged in kokoro.py; Piper speaks instead
+                    pass
+            voice = None
+        return self.synthesize_pcm(text, voice, length_scale), DEVICE_RATE
+
     def synthesize_pcm(self, text: str, voice: str | None = None, length_scale: float | None = None) -> np.ndarray:
-        """Mono int16 PCM at 16 kHz, ready for the device speaker. `voice` = a voice name in data/voices;
-        length_scale > 1 speaks slower (used for calm, warm wake-up messages)."""
+        """Mono int16 PCM at 16 kHz, ready for the device speaker. `voice` = a voice name in data/voices (or
+        "kokoro:<name>"); length_scale > 1 speaks slower (used for calm, warm wake-up messages)."""
+        if voice and voice.startswith("kokoro:"):
+            pcm, rate = self.synthesize_native(text, voice, length_scale)
+            return resample(pcm, rate)
         if not self.enabled:
             raise RuntimeError("Piper voice not configured")
         from piper import SynthesisConfig

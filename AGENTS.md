@@ -69,6 +69,7 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 | `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions by retrieval (`ask.py`). Recordings: `data/meetings/<id>.wav`. |
 | `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `PIP.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
 | `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback, wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
+| `host/service/daily/` | The spoken day summary (ADR-050): facts + script + answer rules (`summary.py`, no AI), the session that reads it on PIP or the PC and asks about each of today's meeting action items (`session.py`), PC speaker/microphone (`pc_audio.py`). Routes: `api/routes_daily.py`. Optional Kokoro-82M voice: `speech/kokoro.py` (voices named `kokoro:<name>`). |
 | `host/service/meetings/templates.py` | Summary formats: PIP standard (default) + 8 built-ins + the user's own (`<data>/templates/*.json`); a template step adds sections after the standard pipeline. Re-transcribe: `MeetingService.retranscribe` (model per meeting, names carried over). |
 | `firmware/main/` | ESP-IDF app. `app_main.c` = FreeRTOS wiring (tasks, adapters, link routing). `app_controller.c/.h`, `app_gestures.c`, `app_frames.c`, `app_report.c` = **portable** state coordinator (also compiled into the simulator and C tests). `dev_config.c` (NVS settings), `net_link.c` (Wi-Fi + TCP server + mDNS + HMAC auth), `dev_ota.c` (firmware updates), `dev_wake.c` (wake word), `dev_portal.c` (setup hotspot page + DNS, ADR-045) are ESP-only. |
 | `firmware/components/ui_core/` | 1-bit renderer: primitives (`ui_draw*.c`), fonts (`fonts_gen.c`, generated), icons, header/bar chrome (`ui_chrome.c`), screens (`ui_screens_a/b/c/d.c`; `d` = setup + QR codes via vendored `qrcodegen.c`), PIP rig drawing (`ui_mascot.c`), props (`ui_props.c`), slide transitions (`ui_slide.c`), animated weather icons (`ui_weather.c`), layout constants (`include/ui_layout.h`), the UI model (`include/ui_model.h`). |
@@ -113,7 +114,8 @@ header and bar switch at once. **PIP does not slide:** pages render without it (
 is drawn on top, so it never appears twice. Slide buffers + the shown model (~48 KB) are one heap block (PSRAM on the
 device), allocated on first render; without it screens switch instantly.
 The board lists TODAY's open items, then **COMING UP** (open items of the next 7 days, from CALENDAR_SYNC
-`upcoming`: day, hhmm, title, kind), then the date if there is room. Fonts: DejaVu 11/12/12B/14/14B/16/16B/20B/24B/32B/64 (regenerate with
+`upcoming`: day, hhmm, title, kind; drawn inverted, white on a chamfered black band, so it never reads as today),
+then the date if there is room. Fonts: DejaVu 11/12/12B/14/14B/16/16B/20B/24B/32B/64 (regenerate with
 `tools/generate_fonts.py`; only Latin-1 + `· — … °` are mapped — avoid other UTF-8 in device strings).
 
 **PIP mascot** (ADR-017): `mascot_pose_t` → `mascot_rig()` (cylinder model: yaw reveals profile/back, arms open
@@ -190,7 +192,7 @@ on 20 ms idle with a partial frame.
 | Type | Dir | Payload / meaning |
 |---|---|---|
 | 0x00 HEARTBEAT | ⇄ | proto, link mode, flags, uptime, epoch, revision |
-| 0x01–0x03 AUDIO_START/DATA/END | dev→host | mic stream (activity in START: 0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting, 5 auto = named after the wake word; max_sec 600, 0 = meeting/no limit; END reason 2 = cancelled) |
+| 0x01–0x03 AUDIO_START/DATA/END | dev→host | mic stream (activity in START: 0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting, 5 auto = named after the wake word, 6 answer = asked for by LISTEN; max_sec 600, 0 = meeting/no limit; END reason 2 = cancelled) |
 | 0x04 BTN_EVENT | dev→host | gesture (idempotent by boot id + seq) |
 | 0x05 OFFLINE_EVENTS | dev→host | JSON list of offline actions to reconcile |
 | 0x06 AUTH_CHALLENGE | dev→host | Wi-Fi only: nonce(16) + MAC(6) |
@@ -203,6 +205,7 @@ on 20 ms idle with a partial frame.
 | 0x19–0x1C PAIR_REQUEST/CHALLENGE/CONFIRM/RESULT | ⇄ | Wi-Fi pairing with the code on PIP's setup screen (ADR-045): X25519 + code-keyed HMAC tags, token under AES-GCM; before authentication, only while PIP shows a code |
 | 0x20–0x22 OTA_BEGIN/DATA/END | host→dev | firmware update (ACK each) |
 | 0x23 WAKE_TEST | host→dev | PCM fed straight into the wake detector (self-test) |
+| 0x24 LISTEN | host→dev | open the mic for a short spoken answer (u16 max_s, quiet_ms, no_speech_ms, rsv); records as AUDIO_START activity 6 = ANSWER; ACK OK / DENIED when busy (day summary, ADR-050) |
 | 0xE0 SIM_INPUT | host→sim | simulator-only button injection |
 | 0xF0 ACK | ⇄ | ref seq, status (0 OK … 5 UNKNOWN_TYPE, 6 FAILED, 7 DENIED) |
 | 0xFD DIAG_REPORT | ⇄ | request / JSON report incl. `wifi`, `ota`, `wake` objects |
@@ -441,6 +444,10 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   certificate installed on a phone), a real Teams call through loopback, the packaged PIP.exe rebuilt with
   mcp/soundcard (spec updated).
 - Long-meeting summaries: part-by-part notes beat map-reduce on 5 real meetings (ADR-044).
+- Day summary (ADR-050): unit tests (answer rules, script, a whole session over the API, PIP's mic via LISTEN incl.
+  the old-firmware fallback; C tests for LISTEN) and a real run on this PC (Piper through the speakers, the
+  microphone listening and timing out, a reminder made). Firmware 1.10.0 (LISTEN) built, **not yet on the board**;
+  **not yet:** Kokoro on this PC (needs `kokoro-onnx` + the 115 MB download).
 - Wake word: stock Espressif words only; a custom "Hey PIP" needs a trained model (paid service) or a PC-side
   detector (rejected by the user in favour of on-device privacy).
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.

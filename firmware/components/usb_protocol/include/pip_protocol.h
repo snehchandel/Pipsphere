@@ -45,6 +45,7 @@ typedef enum {
     PIP_OTA_DATA = 0x21,       /* u32 offset + image bytes */
     PIP_OTA_END = 0x22,        /* verify, switch boot slot, reboot */
     PIP_WAKE_TEST = 0x23,      /* host -> device: PCM16 mono 16 kHz fed straight into the wake-word detector */
+    PIP_LISTEN = 0x24,         /* host -> device: open the mic for a short spoken answer (pip_listen_t); ACK OK/DENIED */
     PIP_SIM_INPUT = 0xE0, /* simulator-only extension: inject a physical button gesture */
     PIP_ACK = 0xF0,
     PIP_DIAG_REPORT = 0xFD,
@@ -134,6 +135,13 @@ typedef struct {
 } pip_chime_t; /* 4 B */
 
 typedef struct {
+    uint16_t max_s;        /* recording limit (0 = the normal 10 minutes) */
+    uint16_t quiet_ms;     /* end this long after speech stops (0 = the normal pause) */
+    uint16_t no_speech_ms; /* nothing said this long: end (0 = the normal wait) */
+    uint16_t rsv;
+} pip_listen_t; /* 8 B */
+
+typedef struct {
     uint8_t btn_id;   /* 0 KEY, 1 BOOT */
     uint8_t action;   /* 0 short, 1 double, 2 hold */
     uint16_t hold_ms; /* for action=2 */
@@ -153,6 +161,7 @@ size_t pip_pack_ack(const pip_ack_t *a, uint8_t *out);
 bool pip_unpack_ack(const uint8_t *p, size_t n, pip_ack_t *a);
 bool pip_unpack_chime(const uint8_t *p, size_t n, pip_chime_t *c);
 bool pip_unpack_sim_input(const uint8_t *p, size_t n, pip_sim_input_t *s);
+bool pip_unpack_listen(const uint8_t *p, size_t n, pip_listen_t *l);
 /* DUMP_FB chunk payload: [idx][total=4][offset u16 LE][3750 bytes] */
 size_t pip_pack_fb_chunk(uint8_t idx, const uint8_t *fb15000, uint8_t *out);
 

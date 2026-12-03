@@ -22,7 +22,7 @@
 #define APP_RING_CHIME_FOR_MS 60000u /* ...for one minute */
 #define APP_ALARMS_MAX 8
 #define APP_INDOOR_HOLD_MS (5u * 60u * 1000u) /* keep showing the last good indoor reading this long */
-#define APP_FW_VERSION "1.9.1" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
+#define APP_FW_VERSION "1.10.0" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
 
 typedef enum {
     CHIME_START = 1, CHIME_DONE, CHIME_PAUSE, CHIME_ALARM, CHIME_OFFLINE, CHIME_CONFIRM,
@@ -37,6 +37,7 @@ typedef enum {
 #define APP_CUE_WRAP_MIN_TOTAL_MS (3u * 60u * 1000u)
 #define APP_MEETING_LINK_GRACE_MS 120000u /* a meeting survives a PC link drop this long */
 #define APP_VOICE_AUTO 5u               /* AUDIO_START activity: "say what it's about" - the PC decides */
+#define APP_VOICE_ANSWER 6u             /* AUDIO_START activity: an answer the PC asked for (LISTEN frame) */
 #define APP_AUTO_NO_SPEECH_MS 3000u     /* wake word, then silence this long: open the picker instead */
 #define APP_AUTO_WAIT_MS 5000u          /* speech, then silence this long before the PC decided: send anyway */
 /* hands-free recordings end on a pause this long after real speech (longer once they've talked 20 s: long brain
@@ -133,6 +134,8 @@ typedef struct {
     bool voice_auto;   /* listening after the wake word, waiting for the PC to hear which activity was said */
     bool vad_reset;    /* audio task: restart the end-of-speech clock (the activity was just decided) */
     bool voice_cancel; /* audio task: the next AUDIO_END says "cancelled" */
+    /* an answer the PC asked for (LISTEN): its own end-of-speech timing, read by the audio task; 0 = the defaults */
+    uint16_t listen_quiet_ms, listen_no_speech_ms, listen_max_s;
     ui_state_t state_before_meeting;
     ui_state_t state_before_setup;
     uint32_t indoor_ok_ms; /* last good SHTC3 reading */
@@ -167,6 +170,9 @@ void app_local_error(app_t *a, const char *title, const char *text);
 uint32_t app_scene_tags(const app_t *a);
 /* Wake word heard: start a hands-free voice message (returns false when PIP can't listen right now). */
 bool app_voice_wake(app_t *a);
+/* LISTEN from the PC: open the mic hands-free for a short answer (activity APP_VOICE_ANSWER). False when PIP is
+ * busy (recording, alarm, error, setup...) or not linked. */
+bool app_voice_listen(app_t *a, uint16_t max_s, uint16_t quiet_ms, uint16_t no_speech_ms);
 /* End a hands-free recording (silence detected / time limit). */
 void app_voice_end(app_t *a);
 /* Wake word, then no speech: stop listening (nothing is transcribed) and open the activity picker. */

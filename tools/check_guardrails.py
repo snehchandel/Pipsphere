@@ -20,7 +20,7 @@ SECRET = re.compile(r"(sk-[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PR
 FRAME_TYPES = ["HEARTBEAT", "AUDIO_START", "AUDIO_DATA", "AUDIO_END", "BTN_EVENT", "OFFLINE_EVENTS", "UI_UPDATE",
                "AUDIO_START_OUT", "PLAY_CHIME", "ALARM_TRIGGER", "CALENDAR_SYNC", "ACK", "DIAG_REPORT", "DUMP_FB",
                "AUTH_CHALLENGE", "WAKE_EVENT", "DEVICE_CONFIG", "AUTH_RESPONSE", "OTA_BEGIN", "OTA_DATA", "OTA_END",
-               "WAKE_TEST", "PAIR_REQUEST", "PAIR_CHALLENGE", "PAIR_CONFIRM", "PAIR_RESULT"]
+               "WAKE_TEST", "PAIR_REQUEST", "PAIR_CHALLENGE", "PAIR_CONFIRM", "PAIR_RESULT", "LISTEN"]
 EXPRESSIONS = ["ready", "listening", "thinking", "working", "paused", "done", "alarm", "sleep"]
 VIEWS = ["today", "calendar", "voice", "focus", "alarms", "device", "settings"]
 

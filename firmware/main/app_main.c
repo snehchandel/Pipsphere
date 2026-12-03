@@ -422,6 +422,8 @@ static void audio_task(void *arg)
                 app_set_audio_level(&s_app, audio_level_bars(mono, AUDIO_CHUNK_SAMPLES));
                 app_send(&s_app, PIP_AUDIO_DATA, false, pkt, sizeof pkt);
                 bool hands_free = s_app.hands_free, autom = s_app.voice_auto;
+                uint32_t ans_quiet = s_app.listen_quiet_ms, ans_none = s_app.listen_no_speech_ms;
+                uint32_t max_ms = (s_app.listen_max_s ? s_app.listen_max_s : APP_VOICE_MAX_S) * 1000u;
                 if (s_app.vad_reset) { /* the activity was just decided: the message proper starts now */
                     s_app.vad_reset = false;
                     speech_ms = silence_ms = rec_ms = 0;
@@ -458,8 +460,12 @@ static void audio_task(void *arg)
                     /* done: a 3.5 s pause after real speech (5 s once they've talked for 20 s - long brain
                      * dumps have thinking pauses), nothing said for 6 s, or the 10 minute limit */
                     uint32_t quiet_end = speech_ms >= APP_QUIET_LONG_AFTER_MS ? APP_QUIET_END_LONG_MS : APP_QUIET_END_MS;
-                    if ((speech_ms >= 300 && silence_ms >= quiet_end) ||
-                        (speech_ms < 300 && rec_ms >= APP_NO_SPEECH_END_MS) || total_ms >= APP_VOICE_MAX_S * 1000u) {
+                    if (ans_quiet) { /* a short answer the PC asked for (LISTEN): its own timing */
+                        quiet_end = ans_quiet;
+                    }
+                    uint32_t no_speech = ans_none ? ans_none : APP_NO_SPEECH_END_MS;
+                    if ((speech_ms >= 300 && silence_ms >= quiet_end) || (speech_ms < 300 && rec_ms >= no_speech) ||
+                        total_ms >= max_ms) {
                         lock();
                         app_voice_end(&s_app);
                         unlock();

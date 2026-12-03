@@ -22,6 +22,8 @@ from .api.ws import WsHub
 from .capture.pc import PcRecorder
 from .capture.stream import StreamRecorder
 from .config import Settings
+from .daily import summary as daily_summary
+from .daily.session import DaySummary
 from .device.firmware import FirmwareUpdater
 from .device.link import DeviceLink, make_transport
 from .device.voice_out import speak_on_device
@@ -111,6 +113,10 @@ class Services:
         self.voice.meetings = self.meetings
         self.stt.vocabulary = self.meetings.stt.vocabulary = self.vocabulary()
         self.nudges = NudgeScheduler(self.manager)
+        self.daily = DaySummary(self)  # the spoken day summary + action-item questions (daily/)
+        self.voice.answer_waiting = lambda: self.daily.waiting
+        self.voice.answer_hook = lambda text: self.daily.answer_text(text, source="pip")
+        self.voice.command_hook = self._voice_command
         self._ticker: asyncio.Task[None] | None = None
         self.loop: asyncio.AbstractEventLoop | None = None
         self._model_cache: tuple[object, str] = (None, "")
@@ -375,7 +381,16 @@ class Services:
         except Exception as e:
             errors.report(self.db, "alarm", "Post-scheduling step failed", str(e), e)
 
+    def _voice_command(self, text: str) -> bool:
+        """A voice message that is a request to PIP itself rather than something to plan."""
+        if daily_summary.wants_summary(text):
+            self.daily.start_threadsafe(source="voice")
+            return True
+        return False
+
     async def stop(self) -> None:
+        if self.daily.running:
+            self.daily.stop()
         if self.pc_recorder.active:  # quitting PIP mid-meeting keeps what was recorded
             await asyncio.to_thread(self.pc_recorder.stop)
         self.lan.stop()
@@ -392,6 +407,7 @@ class Services:
             try:
                 self.alarm_scheduler.check()
                 self.meetings.tick()
+                self.daily.tick()  # the day summary at the time chosen in Settings
                 for text in self.nudges.check():  # reminders due, tasks whose start time came: chime + say it
                     asyncio.ensure_future(self._nudge(text))
             except Exception:

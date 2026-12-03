@@ -840,3 +840,45 @@ random picks from a library.
   settings sections, segmented controls) are a soft blue fill instead of a solid dark block; progress bars use the
   accent. Inner list items are soft grey fills instead of outlined boxes; dialogs and menus float on shadows.
 - **Not changed:** the device UI, the device mirror, meeting speaker colours, the light/dark mechanism (ADR-047).
+
+## ADR-050 — The spoken day summary, with Kokoro as an optional local voice
+- **Why:** the owner wants PIP to sum up the day out loud with a local voice, point out tomorrow's items, read the
+  action items today's meetings left and ask, by voice, whether each should become a reminder on a given date - all
+  on this PC if possible.
+- **Voices compared (Dec 2026, this PC: RTX 3070 Laptop 8 GB, 14 GB RAM, Ryzen 7 5800H, Python 3.13, no PyTorch):**
+  - *Sesame CSM-1B* (Apache-2.0): conversational and expressive, but needs PyTorch + CUDA (~2.5 GB of wheels), a
+    gated download that also needs Llama-3.2-1B, ~3.4 GB VRAM in fp16 (vendor estimate) and `triton-windows`.
+    The 8 GB GPU already holds Parakeet and Ollama (gemma4:e4b with a 16k context): they would fight for VRAM.
+    Rejected for now.
+  - *Kyutai TTS 1.6B* (really ~1.8B, streaming, en/fr): needs PyTorch + the `moshi` server; Kyutai's own numbers
+    are for an L40S; no Windows or 8 GB figures published. Same VRAM conflict. Rejected for now.
+  - *Gemini 3.8 Flash TTS*: cloud only (Gemini API; a free tier exists but with small, unpublished daily limits, and
+    free-tier data may be used by Google). Not local, and the summary is personal - rejected. Google publishes no
+    open-weight TTS; Gemma 4 takes audio in, but only writes text.
+  - *Kokoro-82M* (Apache-2.0): clearly more natural than Piper, runs on the CPU (or the GPU) through the
+    onnxruntime PIP already ships, ~115 MB of files (int8 model + voice pack). **Chosen** as the summary's default
+    voice, optional: if the package or files are missing, Piper speaks.
+- **How:** `speech/kokoro.py` (download on request in Settings -> Speech, from the kokoro-onnx GitHub release;
+  `kokoro-onnx` must be installed with `--no-deps`, its CPU onnxruntime would replace the GPU build - the packaged
+  build already removes it, `tools/build_exe.ps1`); a voice named `kokoro:<name>` routes there
+  (`TextToSpeech.synthesize_native/pcm`). `daily/summary.py` gathers today's tasks, reminders, parked ideas and
+  meetings plus tomorrow's items (and undecided meeting items due tomorrow) and writes the script itself - no AI,
+  so nothing is invented and it is ready at once. `daily/session.py` reads it on PIP or this PC's speakers, then
+  asks about each undecided action item of today's meetings (the user's own and unowned first, at most 12) and
+  understands the answer with the existing date rules (`calendar/timeparse.py`): a day/time -> reminder, "yes" ->
+  its own due date, "task", "park", "not mine", "skip", "stop". The app shows the conversation with buttons for
+  every answer.
+- **PIP's own speaker and microphone** (the owner: "if PIP is connected, use its speaker and its mic"): output
+  `auto` (default) reads on PIP whenever it is linked. After each question the host sends the new **LISTEN** frame
+  (0x24, `pip_listen_t`: max_s, quiet_ms, no_speech_ms; firmware 1.10.0): PIP plays its "go ahead" chime over the
+  live mic (as after the wake word) and records hands-free with the PC's timing (ends 1.5 s after the answer, 7 s
+  of silence, 20 s at most; KEY sends at once). The recording is AUDIO_START activity **6 = ANSWER**: the voice
+  pipeline hands its words to the summary (`VoicePipeline.answer_hook`) and never plans them, even when no question
+  waits any more. ACK DENIED (PIP busy) or UNKNOWN_TYPE (older firmware): the answer is the next voice message
+  ("Hi ESP" + the answer, or hold KEY). The host waits 0.6 s after the last speech chunk before LISTEN, so PIP's
+  speaker buffer has drained (half duplex). On this PC instead: the PC's speakers, and the default microphone right
+  after the question (`daily/pc_audio.py`, energy gate on the measured noise floor).
+- **Starts:** Today -> "Your day" (Read on PIP / Read on this PC), a voice message such as "summarize my day", or a
+  daily time (prefs `daily_summary_time`; waits while a focus timer, recording, alarm or overlay is on, up to 1 h).
+- **Not yet:** LISTEN on the real board (firmware 1.10.0 built, not installed); a local-AI
+  (Ollama) retelling of the script; real Kokoro timing on this PC (the files were not downloaded yet).

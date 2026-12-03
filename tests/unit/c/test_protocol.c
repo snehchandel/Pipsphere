@@ -114,6 +114,12 @@ int main(void)
     CHECK_EQ(pip_pack_ack(&ak, buf), 6);
     CHECK(pip_unpack_ack(buf, 6, &ak2) && ak2.ref_seq == 0xBEEF && ak2.status == 3);
 
+    /* LISTEN (host -> device): u16 max_s, quiet_ms, no_speech_ms, rsv */
+    const uint8_t lb[8] = {20, 0, 0xDC, 0x05, 0x58, 0x1B, 0, 0};
+    pip_listen_t li;
+    CHECK(pip_unpack_listen(lb, 8, &li) && li.max_s == 20 && li.quiet_ms == 1500 && li.no_speech_ms == 7000);
+    CHECK(!pip_unpack_listen(lb, 7, &li));
+
     static uint8_t fb[15000];
     for (int i = 0; i < 15000; i++) {
         fb[i] = (uint8_t)i;

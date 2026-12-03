@@ -29,6 +29,19 @@ def test_golden_frame_matches_c_layout() -> None:
     assert struct.unpack("<H", f[11:])[0] == crc16_ccitt_false(f[2:11])
 
 
+def test_frame_types_match_the_c_header() -> None:
+    """Every frame type exists with the same number on both sides (incl. LISTEN 0x24, the day summary's mic)."""
+    import re
+    from pathlib import Path
+
+    header = (Path(__file__).resolve().parents[2] / "firmware/components/usb_protocol/include/pip_protocol.h").read_text()
+    c_types = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"PIP_([A-Z_]+) = (0x[0-9A-F]+)", header)
+               if not m.group(1).startswith("ACK_")}
+    assert {t.name: int(t) for t in FrameType} == c_types
+    assert FrameType.LISTEN == 0x24
+    assert len(struct.pack("<HHHH", 20, 1500, 7000, 0)) == 8  # pip_listen_t
+
+
 def test_struct_sizes_match_c() -> None:
     assert len(Heartbeat(1, 1, 0, 0, 0, 0).pack()) == 16
     assert len(BtnEvent(1, 0, 1, 0, 0).pack()) == 12

@@ -245,6 +245,15 @@ void app_on_frame(app_t *a, const pip_frame_t *f)
         }
         return;
     }
+    case PIP_LISTEN: {
+        pip_listen_t l;
+        if (!pip_unpack_listen(f->payload, f->len, &l)) {
+            status = PIP_ACK_BAD_LEN;
+        } else if (!app_voice_listen(a, l.max_s, l.quiet_ms, l.no_speech_ms)) {
+            status = PIP_ACK_DENIED; /* busy: the PC asks for the answer another way */
+        }
+        break;
+    }
     case PIP_DIAG_REPORT: app_send_diag(a); break;
     case PIP_DUMP_FB: dump_fb(a); return;
     case PIP_SIM_INPUT: return; /* consumed by the simulator transport */

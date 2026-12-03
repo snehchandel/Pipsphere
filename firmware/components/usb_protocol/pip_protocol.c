@@ -265,6 +265,18 @@ bool pip_unpack_sim_input(const uint8_t *p, size_t n, pip_sim_input_t *s)
     return true;
 }
 
+bool pip_unpack_listen(const uint8_t *p, size_t n, pip_listen_t *l)
+{
+    if (n != 8) {
+        return false;
+    }
+    l->max_s = r16(p);
+    l->quiet_ms = r16(p + 2);
+    l->no_speech_ms = r16(p + 4);
+    l->rsv = r16(p + 6);
+    return true;
+}
+
 size_t pip_pack_fb_chunk(uint8_t idx, const uint8_t *fb, uint8_t *o)
 {
     uint16_t off = (uint16_t)(idx * PIP_FB_CHUNK_BYTES);

@@ -19,6 +19,7 @@ from .api import (
     routes_alarms,
     routes_apps,
     routes_core,
+    routes_daily,
     routes_device,
     routes_meetings,
     routes_more,
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(routes_ai.router)
     app.include_router(routes_device.router)
     app.include_router(routes_meetings.router)
+    app.include_router(routes_daily.router)
 
     @app.websocket("/ws/events")
     async def ws_events(ws: WebSocket) -> None:

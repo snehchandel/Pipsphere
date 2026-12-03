@@ -251,3 +251,31 @@ export interface SetupStatus {
   local_ai: { running: boolean; model: string; model_ready: boolean; pull: { active: boolean; model: string; status: string; error: string } };
   kimi_key: boolean; my_name: string; apps: number;
 }
+
+/* The spoken day summary (host daily/, Today -> "Your day"). */
+export interface DayQuestion {
+  meeting_id: string; meeting: string; index: number; task: string; owner: string; mine: boolean;
+  due: string; due_date: string | null; due_time: string | null;
+}
+export interface DayFacts {
+  date: string; weekday: string;
+  today: { done: { id: string; title: string; hhmm: string }[]; open: { id: string; title: string; hhmm: string }[];
+    steps_done: number; reminders: { title: string; hhmm: string; done: boolean }[]; parked: string[] };
+  meetings: { id: string; title: string; outcome: string; decisions: number; actions: number }[];
+  tomorrow: { date: string; weekday: string; items: { title: string; hhmm: string; kind: number; recurring: boolean;
+    meeting?: string | null }[] };
+  questions: DayQuestion[];
+}
+export interface DaySession {
+  status: "idle" | "speaking" | "listening" | "stopping" | "done" | "stopped" | "error";
+  output?: "pip" | "pc"; mic?: "pip" | "pc" | "wake" | null; source?: string; waiting: boolean; question?: number | null;
+  questions?: DayQuestion[]; lines?: { who: "pip" | "you"; text: string }[];
+  answers?: { index: number; action: string; date: string | null; time: string | null }[]; error?: string;
+}
+export interface DaySettings { voice: string; output: "auto" | "pip" | "pc"; time: string; ask_actions: boolean }
+export interface DaySummaryInfo { session: DaySession; settings: DaySettings; preview?: { facts: DayFacts; script: string[] } }
+export interface KokoroStatus {
+  installed: boolean; files: boolean; ready: boolean; error: string; downloading: boolean; progress: number;
+  voices: string[]; default: string; size_mb: number; loaded: boolean;
+}
+export interface VoicesInfo { piper: string[]; kokoro: KokoroStatus }

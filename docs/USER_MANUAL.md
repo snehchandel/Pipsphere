@@ -282,6 +282,21 @@ Archive, delete and the graph are under **⋯**.
 - **Asking with other AI tools.** The vault is laid out so any AI assistant can read it cheaply: the index first,
   then the meeting notes, and a transcript only for exact wording (see `_About these notes.md` in the folder).
 
+## 5d. Your day, read out loud
+- **Start it** from **Today → Your day** (*Read on PIP* or *Read on this PC*), by saying "Hi ESP, summarize my day",
+  or every day at a time you pick in **Settings → Speech → Day summary**.
+- **What PIP says:** what you finished and what is still open today, open reminders and parked ideas, each of
+  today's meetings with its outcome, then **what's coming up tomorrow** (times first). Nothing is made up: it is read
+  straight from your tasks, calendar and meeting summaries.
+- **Action items:** for each action item today's meetings left without a decision (yours first), PIP reads it and
+  asks "Reminder?". Answer with a day and time ("Friday at 10", "tomorrow"), "yes" (its own due date, else tomorrow
+  at 9), "make it a task", "park it", "not mine", "skip" or "stop". When PIP is connected it uses **its own speaker
+  and microphone**: after each question PIP chimes and listens - just answer (KEY sends at once). With firmware older
+  than 1.10, say **"Hi ESP"** and your answer instead. Read on this PC, it listens on the PC's microphone. The app shows every question
+  with buttons and a date picker too. Skipped items stay in **Meetings → Action items** and on the calendar.
+- **Voice:** *Kokoro* (more natural, a one-time 115 MB download in Settings) or any Piper voice. Both run on this
+  PC; nothing is sent anywhere.
+
 ## 5c. Connecting your own app or AI assistant
 Settings is split into sections in a list on the left. **Settings → Connections** lets other software use PIP on this PC — each with its own key and only for
 what you allow (read meetings, add recordings, record, tasks). Each kind has a short step-by-step wizard: **A phone**, **An AI assistant**, **Your own app** (a code for an app on

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useLive } from "../api/live";
 import type { Alarm } from "../api/types";
 import { BrainDumpBar } from "../components/BrainDumpBar";
+import { DaySummaryCard } from "../components/DaySummaryCard";
 import { NowFocusing } from "../components/NowFocusing";
 import { DayPanel, ParkedPanel } from "../components/SidePanels";
 import { fmtTemp } from "../components/WeatherCard";
@@ -79,6 +80,7 @@ export default function TodayView() {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <DayPanel title="Today" offset={0} />
         <div className="space-y-5">
+          <DaySummaryCard />
           <ParkedPanel />
           <DayPanel title="Tomorrow" offset={1} />
         </div>

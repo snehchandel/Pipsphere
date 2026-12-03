@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import type { Settings } from "../api/types";
 import { AiUsageCard } from "../components/AiUsageCard";
+import { DaySummarySettingsCard } from "../components/DaySummarySettingsCard";
 import { ConnectionsPanel } from "../components/ConnectedApps";
 import { AwayCard, ConnectionCard, FirmwareCard, WakeWordCard } from "../components/DeviceCards";
 import { RecordingsFolderCard } from "../components/RecordingsFolderCard";
@@ -136,7 +137,7 @@ export default function SettingsView() {
             </Card>
           </>}
           {sec === "meetings" && <><MeetingAiCard /><TemplatesCard /><RecordingsFolderCard /><VocabularyCard /></>}
-          {sec === "speech" && <><SpeechCard s={s} onChange={update} /><GpuSpeechCard /></>}
+          {sec === "speech" && <><SpeechCard s={s} onChange={update} /><DaySummarySettingsCard /><GpuSpeechCard /></>}
           {sec === "ai" && <><ApiKeyCard s={s} onChange={update} /><AiUsageCard /></>}
           {sec === "connections" && <div className="xl:col-span-2"><ConnectionsPanel /></div>}
           {sec === "pip" && (pip.known ? <>

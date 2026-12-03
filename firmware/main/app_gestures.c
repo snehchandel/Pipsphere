@@ -157,20 +157,21 @@ static void begin_meeting(app_t *a)
     a->m.state = UI_STATE_MEETING;
 }
 
-static void start_capture(app_t *a, bool auto_pick)
+static void start_capture_as(app_t *a, bool auto_pick, bool answer, uint16_t max_s)
 {
     if (a->m.link != LINK_TETHERED) {
         app_toast(a, "Connect PC for Voice");
         return;
     }
-    bool meeting = !auto_pick && a->m.voice_choice == UI_VOICE_MEETING;
+    bool meeting = !auto_pick && !answer && a->m.voice_choice == UI_VOICE_MEETING;
     a->voice_auto = auto_pick;
+    a->listen_quiet_ms = a->listen_no_speech_ms = a->listen_max_s = 0; /* the defaults, unless an answer */
     a->voice_cancel = false;
     a->vad_reset = true;
     a->stream_id++;
     a->listen_start_ms = a->now_ms;
     a->m.listen_elapsed_s = 0;
-    a->m.listen_max_s = (uint16_t)APP_VOICE_MAX_S;
+    a->m.listen_max_s = max_s ? max_s : (uint16_t)APP_VOICE_MAX_S;
     a->m.audio_level = 0;
     if (meeting) {
         begin_meeting(a);
@@ -179,14 +180,18 @@ static void start_capture(app_t *a, bool auto_pick)
     }
     /* the former reserved u16 carries the activity (0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting,
      * 5 = said after the wake word: the PC decides); max_sec 0 = no limit (meeting) */
-    pip_audio_start_t s = {a->stream_id, 16000, 1, 16, (uint16_t)(meeting ? 0u : APP_VOICE_MAX_S),
-                           auto_pick ? (uint16_t)APP_VOICE_AUTO : ui_voice_choice_activity(a->m.voice_choice)};
+    pip_audio_start_t s = {a->stream_id, 16000, 1, 16, (uint16_t)(meeting ? 0u : a->m.listen_max_s),
+                           answer      ? (uint16_t)APP_VOICE_ANSWER
+                           : auto_pick ? (uint16_t)APP_VOICE_AUTO
+                                       : ui_voice_choice_activity(a->m.voice_choice)};
     uint8_t b[12];
     app_send(a, PIP_AUDIO_START, true, b, (uint16_t)pip_pack_audio_start(&s, b));
     if (a->io.capture) {
         a->io.capture(a->io.ctx, true, a->stream_id);
     }
 }
+
+static void start_capture(app_t *a, bool auto_pick) { start_capture_as(a, auto_pick, false, 0); }
 
 static void stop_listening(app_t *a, bool timeout)
 {
@@ -238,6 +243,28 @@ bool app_voice_wake(app_t *a)
     a->hands_free = a->m.state == UI_STATE_LISTENING;
     a->dirty = true;
     return true;
+}
+
+bool app_voice_listen(app_t *a, uint16_t max_s, uint16_t quiet_ms, uint16_t no_speech_ms)
+{
+    ui_state_t st = a->m.state;
+    bool ok = st == UI_STATE_IDLE_READY || st == UI_STATE_RUNNING || st == UI_STATE_PAUSED || st == UI_STATE_BREAK ||
+              st == UI_STATE_STEP_DONE || st == UI_STATE_SLEEP;
+    if (!ok || a->m.link != LINK_TETHERED) {
+        return false;
+    }
+    a->idle_since_ms = a->now_ms;
+    mascot_react(&a->anim, PIP_REACT_HOLD, a->now_ms);
+    if (a->io.chime) {
+        a->io.chime(a->io.ctx, CHIME_START); /* "your turn" - played over the live mic like the wake-word chimes */
+    }
+    start_capture_as(a, false, true, max_s);
+    a->listen_quiet_ms = quiet_ms;
+    a->listen_no_speech_ms = no_speech_ms;
+    a->listen_max_s = max_s;
+    a->hands_free = a->m.state == UI_STATE_LISTENING;
+    a->dirty = true;
+    return a->hands_free;
 }
 
 void app_voice_auto_timeout(app_t *a)
