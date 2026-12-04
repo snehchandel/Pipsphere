@@ -43,6 +43,8 @@ class DaySummary:
         self._answer: asyncio.Future[Decision | None] | None = None
         self._stop = False
         self._auto_done = ""  # the date the timed summary already ran
+        # speech made ahead: the next sentence is synthesized while this one plays (Kokoro runs on the CPU)
+        self._pre: dict[tuple[str, str], asyncio.Future[Any]] = {}
 
     # ---- settings ----------------------------------------------------------------------------------------
     def settings(self) -> dict[str, Any]:
@@ -175,26 +177,44 @@ class DaySummary:
             self._answer.set_result(dec)
 
     # ---- the run -----------------------------------------------------------------------------------------
-    async def _say(self, text: str, output: str) -> None:
+    def _prefetch(self, text: str, output: str) -> None:
+        """Start making `text` now, so it is ready when its turn comes."""
+        if (text, output) not in self._pre and not self._stop:
+            fn = self.s.tts.synthesize_pcm if output == "pip" else self.s.tts.synthesize_native
+            self._pre[(text, output)] = asyncio.ensure_future(asyncio.to_thread(fn, text, self.voice()))
+
+    async def _synth(self, text: str, output: str) -> Any:
+        """16 kHz PCM for PIP, (pcm, rate) for the PC - made ahead if it was prefetched."""
+        fut = self._pre.pop((text, output), None)
+        if fut is None:
+            fn = self.s.tts.synthesize_pcm if output == "pip" else self.s.tts.synthesize_native
+            return await asyncio.to_thread(fn, text, self.voice())
+        return await fut
+
+    async def _say(self, text: str, output: str, then: str | None = None) -> None:
+        """Say text; `then` (the next sentence) is synthesized while this one plays."""
         if self._stop:
             return
         self._line("pip", text)
-        voice = self.voice()
         try:
             if output == "pip":
-                pcm = await asyncio.to_thread(self.s.tts.synthesize_pcm, text, voice)
+                pcm = await self._synth(text, output)
+                if then:
+                    self._prefetch(then, output)
                 if not await speak_on_device(self.s.link, pcm, lambda: not self._stop):
                     if not self._stop and not self.s.link.linked:  # PIP went away mid-summary: carry on here
                         self.state["output"] = "pc"
-                        await self._say_pc(text, voice)
+                        await self._say_pc(text)
             else:
-                await self._say_pc(text, voice)
+                await self._say_pc(text, then)
         except Exception as e:
             errors.report(self.s.db, "daily", "Day summary speech failed", str(e), e)
             self._set(error=str(e)[:160])
 
-    async def _say_pc(self, text: str, voice: str | None) -> None:
-        pcm, rate = await asyncio.to_thread(self.s.tts.synthesize_native, text, voice)
+    async def _say_pc(self, text: str, then: str | None = None) -> None:
+        pcm, rate = await self._synth(text, "pc")
+        if then:
+            self._prefetch(then, "pc")
         await asyncio.to_thread(pc_audio.play, pcm, rate, lambda: not self._stop)
 
     async def _open_pip_mic(self) -> bool:
@@ -264,10 +284,12 @@ class DaySummary:
 
     async def _run(self, parts: list[str], questions: list[dict[str, Any]], output: str) -> None:
         try:
-            for p in parts:
-                await self._say(p, output)
-                output = self.state["output"]
+            self._pre.clear()
             today = datetime.now(UTC).astimezone(self.s.manager.tz).date()
+            first_q = question(questions[0], today, 1, len(questions)) if questions else None
+            for i, p in enumerate(parts):
+                await self._say(p, output, parts[i + 1] if i + 1 < len(parts) else first_q)
+                output = self.state["output"]
             for k, q in enumerate(questions):
                 if self._stop:
                     break

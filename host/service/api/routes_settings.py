@@ -11,6 +11,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from ..speech.kokoro import ENGLISH as KOKORO_VOICES
 from .routes_core import svc
 
 router = APIRouter(prefix="/api/v1")
@@ -31,6 +32,8 @@ def settings(req: Request) -> dict[str, Any]:
             "tts": s.tts.status, "tts_enabled": s.tts.enabled,
             "piper_voice": s.tts.voice_path.stem if s.tts.voice_path else None,
             "voices": [p.stem for p in sorted(Path(s.settings.pip_voices_dir).glob("*.onnx"))],
+            "speech_voice": s.tts.default_voice or (s.tts.voice_path.stem if s.tts.voice_path else None),
+            "kokoro_voices": [f"kokoro:{v}" for v in KOKORO_VOICES] if s.tts.kokoro.ready else [],
             "alarm_voice_female": s.alarm_voice("female"), "alarm_voice_male": s.alarm_voice("male"),
             "timezone": s.settings.pip_timezone, "transport_setting": s.settings.pip_transport,
             "host_port": s.settings.pip_host_port,
@@ -91,8 +94,15 @@ def test_key(body: KeyTestIn, req: Request) -> dict[str, Any]:
             f"Moonshot answered HTTP {r.status_code}."}
 
 
+def _voice_ok(s: Any, name: str) -> bool:
+    if name.startswith("kokoro:"):
+        return s.tts.kokoro.ready and name.split(":", 1)[1] in KOKORO_VOICES
+    return (Path(s.settings.pip_voices_dir) / f"{name}.onnx").exists()
+
+
 class PrefsIn(BaseModel):
     piper_voice: str | None = None
+    speech_voice: str | None = None  # PIP's voice for everything it says: a Piper voice or "kokoro:<voice>"
     alarm_voice_female: str | None = None  # voice used when you ask for "a lady's voice" wake-up
     alarm_voice_male: str | None = None
 
@@ -106,11 +116,22 @@ def set_prefs(body: PrefsIn, req: Request) -> dict[str, Any]:
             raise HTTPException(404, "voice not found in data/voices")
         s.settings.save_prefs(piper_voice=str(path))
         s.tts.set_voice(str(path))
+    if body.speech_voice is not None:
+        if not _voice_ok(s, body.speech_voice):
+            raise HTTPException(404, "voice not available")
+        if body.speech_voice.startswith("kokoro:"):
+            s.settings.save_prefs(speech_voice=body.speech_voice)
+            s.tts.default_voice = body.speech_voice
+        else:
+            path = Path(s.settings.pip_voices_dir) / f"{body.speech_voice}.onnx"
+            s.settings.save_prefs(speech_voice="", piper_voice=str(path))
+            s.tts.default_voice = ""
+            s.tts.set_voice(str(path))
     for key in ("alarm_voice_female", "alarm_voice_male"):
         name = getattr(body, key)
         if name is not None:
-            if not (Path(s.settings.pip_voices_dir) / f"{name}.onnx").exists():
-                raise HTTPException(404, "voice not found in data/voices")
+            if not _voice_ok(s, name):
+                raise HTTPException(404, "voice not available")
             s.settings.save_prefs(**{key: name})
     return settings(req)
 
@@ -204,8 +225,8 @@ def say_wav(text: str, req: Request, voice: str | None = None) -> Response:
     s = svc(req)
     if not s.tts.enabled:
         raise HTTPException(409, "Piper voice not configured")
-    if voice and voice not in s.tts.voices():
-        raise HTTPException(404, "voice not found in data/voices")
+    if voice and not _voice_ok(s, voice):
+        raise HTTPException(404, "voice not available")
     wav = s.tts.synthesize_wav(text[:1200], voice, 1.12 if voice else None)
     return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 

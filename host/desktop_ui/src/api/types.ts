@@ -173,6 +173,8 @@ export interface Settings {
   api_key: { configured: boolean; source: "env" | "keyring" | "none"; hint: string; editable: boolean };
   stt_ready: boolean; stt_loading: boolean; tts_enabled: boolean; piper_voice: string | null; voices: string[];
   alarm_voice_female: string | null; alarm_voice_male: string | null;
+  /** PIP's voice for everything it says: a Piper voice or "kokoro:<voice>" (kokoro_voices: when Kokoro is set up) */
+  speech_voice: string | null; kokoro_voices: string[];
 }
 
 export interface AiUsageDay {

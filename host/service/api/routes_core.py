@@ -134,6 +134,7 @@ def delete_task(tid: str, req: Request) -> dict[str, bool]:
         if not s.manager.tasks.delete_task(tid):
             raise HTTPException(404, "task not found")
         s.manager.changed()
+    s.meetings.reopen_orphans()  # a task made from a meeting's action item: the item is undecided again
     return {"deleted": True}
 
 

@@ -115,6 +115,7 @@ export const api = {
   deleteApiKey: () => req<Settings>("DELETE", "/settings/api-key"),
   testApiKey: (key?: string) => req<{ ok: boolean; detail: string }>("POST", "/settings/api-key/test", { key: key || null }),
   setVoice: (piper_voice: string) => req<Settings>("PUT", "/settings/preferences", { piper_voice }),
+  setSpeechVoice: (speech_voice: string) => req<Settings>("PUT", "/settings/preferences", { speech_voice }),
   setAlarmVoice: (style: "female" | "male", voice: string) =>
     req<Settings>("PUT", "/settings/preferences", { [`alarm_voice_${style}`]: voice }),
   wakeScript: (title: string, note = "") =>

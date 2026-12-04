@@ -328,3 +328,45 @@ def test_on_pip_its_own_speaker_and_microphone_are_used(tmp_path, monkeypatch) -
         pip_records(14, 6, "Friday at 10")
         time.sleep(0.3)
         assert planned == []
+
+
+def test_pips_voice_can_be_a_kokoro_voice(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Settings -> PIP's voice: everything said without naming a voice uses it; a Kokoro failure falls back to Piper
+    (no loop), and Kokoro's 24 kHz audio is filtered before it is brought down to PIP's 16 kHz."""
+    from service.speech.kokoro import KokoroVoice
+    from service.speech.tts import TextToSpeech, resample
+
+    said: list[str] = []
+
+    def fake_kokoro(self, text, voice="af_heart", speed=1.0):  # type: ignore[no-untyped-def]
+        said.append(voice)
+        if text == "fail":
+            raise RuntimeError("no")
+        return np.full(2400, 1000, dtype=np.int16), 24000
+
+    monkeypatch.setattr(KokoroVoice, "ready", property(lambda self: True))
+    monkeypatch.setattr(KokoroVoice, "synthesize", fake_kokoro)
+    tts = TextToSpeech("", tmp_path / "voices", "kokoro:bf_emma")
+    monkeypatch.setattr(TextToSpeech, "_piper", lambda self, text, voice, ls: np.zeros(160, dtype=np.int16))
+    assert tts.synthesize_pcm("hello").size == 1600 and said == ["bf_emma"]  # 0.1 s at 16 kHz
+    assert tts.synthesize_pcm("fail").size == 160  # Piper spoke instead
+    assert tts.synthesize_native("hi", "kokoro:af_heart")[1] == 24000 and said[-1] == "af_heart"
+
+    t = np.arange(24000) / 24000
+    hiss = (8000 * np.sin(2 * np.pi * 10000 * t)).astype(np.int16)  # above PIP's 8 kHz Nyquist frequency
+    assert np.abs(resample(hiss, 24000)[200:-200]).max() < 400  # filtered, not folded into the voice
+    voice = (8000 * np.sin(2 * np.pi * 400 * t)).astype(np.int16)
+    assert np.abs(resample(voice, 24000)).max() > 7500
+
+    s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                 pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"),
+                 pip_voices_dir=str(tmp_path / "voices"))
+    with TestClient(create_app(s)) as c:
+        assert c.put("/api/v1/settings/preferences", json={"speech_voice": "kokoro:nobody"}).status_code == 404
+        r = c.put("/api/v1/settings/preferences", json={"speech_voice": "kokoro:bf_emma",
+                                                         "alarm_voice_female": "kokoro:bf_emma"}).json()
+        assert r["speech_voice"] == "kokoro:bf_emma" and "kokoro:bf_emma" in r["kokoro_voices"]
+        assert r["alarm_voice_female"] == "kokoro:bf_emma"
+        assert c.app.state.services.tts.default_voice == "kokoro:bf_emma"
+    with TestClient(create_app(s)) as c:  # kept across restarts
+        assert c.get("/api/v1/settings").json()["speech_voice"] == "kokoro:bf_emma"

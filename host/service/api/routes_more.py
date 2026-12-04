@@ -62,6 +62,7 @@ def delete_reminder(rid: str, req: Request) -> dict[str, bool]:
     if not s.manager.tasks.delete_reminder(rid):
         raise HTTPException(404, "reminder not found")
     s.manager.changed()
+    s.meetings.reopen_orphans()  # a reminder made from a meeting's action item: the item is undecided again
     return {"deleted": True}
 
 
@@ -130,6 +131,8 @@ def agenda_park(body: AgendaRef, req: Request) -> dict[str, Any]:
         pid = m.tasks.park(title[:64], note)
         m.set_ack("Parked for later")
         m.changed()
+    if body.kind == "reminder":  # a reminder made from a meeting's action item: the item is parked now
+        s.meetings.reopen_orphans(moved={body.id: ("parked", pid)})
     return {"parked_id": pid}
 
 
@@ -172,6 +175,7 @@ def dismiss_parked(pid: str, req: Request) -> dict[str, bool]:
     if not s.manager.tasks.set_parked_status(pid, "DISMISSED"):
         raise HTTPException(404, "parked item not found")
     s.manager.changed()
+    s.meetings.reopen_orphans()  # parked from a meeting's action item: the item is undecided again
     return {"dismissed": True}
 
 

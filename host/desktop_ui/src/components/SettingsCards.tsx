@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import type { GpuPack, MeetingSettings, Settings } from "../api/types";
+import { voiceLabel } from "../lib/voices";
 import { ModelChooser } from "./ModelChooser";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select, Textarea } from "./ui/primitives";
@@ -118,6 +119,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   }, [s.stt_loading, onChange]);
   const linked = health?.link_state === "TETHERED";
   const pip = usePip();
+  const allVoices = [...(s.kokoro_voices ?? []), ...s.voices];
   return (
     <Card aria-label="Speech">
       <CardTitle><span className="inline-flex items-center gap-2"><Mic size={16} aria-hidden /> Voice</span></CardTitle>
@@ -130,25 +132,28 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
             const r = await run(() => api.preloadStt()); if (r) onChange(r); }}>Load now</Button>}
         </dd>
         <dt className="text-muted">Text-to-speech</dt>
-        <dd><Badge tone={s.tts_enabled ? "ok" : "neutral"}>{s.tts_enabled ? "Piper" : "Chimes only"}</Badge>
+        <dd><Badge tone={s.tts_enabled ? "ok" : "neutral"}>{!s.tts_enabled ? "Chimes only"
+          : s.speech_voice?.startsWith("kokoro:") ? "Kokoro" : "Piper"}</Badge>
           <span className="ml-2 text-xs text-muted">{s.tts}</span></dd>
       </dl>
       {s.voices.length > 0 && (
-        <div className="mb-3"><Label htmlFor="voice-sel">Piper voice</Label>
-          <Select id="voice-sel" value={s.piper_voice ?? ""} onChange={async (e) => {
-            const r = await run(() => api.setVoice(e.target.value)); if (r) onChange(r); }}>
-            {s.voices.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+        <div className="mb-3"><Label htmlFor="voice-sel">PIP's voice</Label>
+          <Select id="voice-sel" value={s.speech_voice ?? s.piper_voice ?? ""} onChange={async (e) => {
+            const r = await run(() => api.setSpeechVoice(e.target.value)); if (r) onChange(r); }}>
+            {allVoices.map((v) => <option key={v} value={v}>{voiceLabel(v)}</option>)}</Select>
+          <p className="mt-1 text-xs text-muted">Everything PIP says: nudges, answers, the day summary's default.
+            Kokoro sounds more natural and runs on the processor (no graphics memory); Piper is the quickest.</p></div>
       )}
       {s.voices.length > 0 && (
         <div className="mb-3 grid grid-cols-2 gap-3">
           <div><Label htmlFor="alarm-voice-f">Wake-up voice (female)</Label>
             <Select id="alarm-voice-f" value={s.alarm_voice_female ?? ""} onChange={async (e) => {
               const r = await run(() => api.setAlarmVoice("female", e.target.value)); if (r) onChange(r); }}>
-              {s.voices.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+              {allVoices.map((v) => <option key={v} value={v}>{voiceLabel(v)}</option>)}</Select></div>
           <div><Label htmlFor="alarm-voice-m">Wake-up voice (male)</Label>
             <Select id="alarm-voice-m" value={s.alarm_voice_male ?? ""} onChange={async (e) => {
               const r = await run(() => api.setAlarmVoice("male", e.target.value)); if (r) onChange(r); }}>
-              {s.voices.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+              {allVoices.map((v) => <option key={v} value={v}>{voiceLabel(v)}</option>)}</Select></div>
         </div>
       )}
       <Label htmlFor="say-text">Try the voice</Label>

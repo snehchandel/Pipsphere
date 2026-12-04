@@ -1,19 +1,15 @@
 import { Download, Sunset, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
+import { KOKORO_NAMES } from "../lib/voices";
 import { useLive, usePip } from "../api/live";
 import type { DaySettings, VoicesInfo } from "../api/types";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select } from "./ui/primitives";
 
 /* Settings -> Speech: how the day summary sounds (a Piper voice or Kokoro, both on this PC), where it plays, and an
-   optional time to read it every day. Kokoro is a one-time ~115 MB download. */
+   optional time to read it every day. Kokoro is a one-time ~355 MB download. */
 
-const KOKORO_NAMES: Record<string, string> = {
-  af_heart: "Heart (US)", af_bella: "Bella (US)", af_nicole: "Nicole (US)",
-  bf_emma: "Emma (UK)", bf_isabella: "Isabella (UK)", am_michael: "Michael (US)", am_fenrir: "Fenrir (US)",
-  bm_george: "George (UK)", bm_fable: "Fable (UK)",
-};
 
 export function DaySummarySettingsCard() {
   const { run } = useLive();

@@ -48,8 +48,9 @@ def _prepare_voice(s: Any, f: dict[str, Any]) -> None:
         return
     if not (f.get("tts_script") or "").strip():
         raise HTTPException(422, "a spoken alarm needs a wake-up script")
-    if f.get("voice") and f["voice"] not in s.tts.voices():
-        raise HTTPException(404, "voice not found in data/voices")
+    v = f.get("voice")
+    if v and v not in s.tts.voices() and not (v.startswith("kokoro:") and s.tts.kokoro.ready):
+        raise HTTPException(404, "voice not found")
     f["voice"] = f.get("voice") or s.alarm_voice("female")
 
 

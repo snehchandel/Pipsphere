@@ -1,11 +1,15 @@
-"""Kokoro-82M (Apache-2.0): a second offline voice engine, clearly more natural than Piper, still small enough for
-this PC's CPU (the GPU when onnxruntime-gpu offers CUDA). Used for the spoken day summary (daily/) and any voice
-named "kokoro:<voice>".
+"""Kokoro-82M (Apache-2.0): a second offline voice engine, clearly more natural than Piper. Used for the spoken day
+summary (daily/), PIP's own voice when Settings picks one, and any voice named "kokoro:<voice>".
+
+Runs on the CPU only: the GPU's 8 GB belong to meeting speech (Parakeet) and the local summary model (Ollama), and a
+CUDA session held 0.7-1.2 GB. The full-precision model is the fast one on the CPU (~2.4x real time on this PC; the
+int8 model was slower than real time - its quantized convolutions are slow in onnxruntime). The model is dropped
+from RAM after IDLE_UNLOAD_S without speech and reloads in about a second.
 
 Optional: needs the `kokoro-onnx` package (install it with --no-deps: its CPU "onnxruntime" would replace the GPU build
-that Parakeet uses) and two files in <voices>/kokoro/ - the int8 model (~88 MB) and the voice pack (~27 MB). Settings ->
-Voice downloads them on request from the kokoro-onnx project's GitHub release. If anything is missing, PIP keeps
-speaking with Piper."""
+that Parakeet uses; then espeakng-loader + phonemizer) and two files in <voices>/kokoro/ - the model (~325 MB) and the
+voice pack (~28 MB). Settings -> Voice downloads them on request from the kokoro-onnx project's GitHub release. If
+anything is missing, PIP keeps speaking with Piper."""
 from __future__ import annotations
 
 import logging
@@ -21,9 +25,10 @@ from ..webclient import download_client
 log = logging.getLogger("pip.kokoro")
 RATE = 24000
 RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
-MODEL = "kokoro-v1.0.int8.onnx"
+MODEL = "kokoro-v1.0.onnx"
 VOICES = "voices-v1.0.bin"
-MIN_SIZE = {MODEL: 50_000_000, VOICES: 20_000_000}  # a cut-off download is never used
+MIN_SIZE = {MODEL: 300_000_000, VOICES: 20_000_000}  # a cut-off download is never used
+IDLE_UNLOAD_S = 600.0
 # English voices worth offering (the pack has more languages); best first
 ENGLISH = ["af_heart", "af_bella", "af_nicole", "bf_emma", "bf_isabella", "am_michael", "am_fenrir",
            "bm_george", "bm_fable"]
@@ -38,6 +43,7 @@ class KokoroVoice:
         self.error = ""
         self.downloading = False
         self.progress = 0.0
+        self._idle: threading.Timer | None = None
         try:
             import kokoro_onnx  # noqa: F401
             self.installed = True
@@ -56,22 +62,30 @@ class KokoroVoice:
         return {"installed": self.installed, "files": self.files_ok, "ready": self.ready, "error": self.error,
                 "downloading": self.downloading, "progress": round(self.progress, 3),
                 "voices": ENGLISH, "default": DEFAULT_VOICE,
-                "size_mb": 115, "loaded": self._tts is not None}
+                "size_mb": 355, "loaded": self._tts is not None}
 
     def _load(self) -> Any:
         if self._tts is None:
             import onnxruntime as ort
             from kokoro_onnx import Kokoro
 
-            providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider")
-                         if p in ort.get_available_providers()]
-            try:
-                sess = ort.InferenceSession(str(self.folder / MODEL), providers=providers)
-            except Exception as e:  # CUDA libraries missing: the CPU is fast enough for 82M parameters
-                log.info("kokoro on CUDA failed (%s); using the CPU", e)
-                sess = ort.InferenceSession(str(self.folder / MODEL), providers=["CPUExecutionProvider"])
+            sess = ort.InferenceSession(str(self.folder / MODEL), providers=["CPUExecutionProvider"])  # no VRAM
             self._tts = Kokoro.from_session(sess, str(self.folder / VOICES))
+            log.info("kokoro loaded (CPU)")
         return self._tts
+
+    def unload(self) -> None:
+        with self._lock:
+            if self._tts is not None:
+                self._tts = None
+                log.info("kokoro unloaded after %d s without speech", IDLE_UNLOAD_S)
+
+    def _touch(self) -> None:
+        if self._idle is not None:
+            self._idle.cancel()
+        self._idle = threading.Timer(IDLE_UNLOAD_S, self.unload)
+        self._idle.daemon = True
+        self._idle.start()
 
     def synthesize(self, text: str, voice: str = DEFAULT_VOICE, speed: float = 1.0) -> tuple[np.ndarray, int]:
         """Mono int16 PCM at Kokoro's own 24 kHz."""
@@ -88,6 +102,7 @@ class KokoroVoice:
                 log.warning("kokoro synthesis failed: %s", e)
                 raise
         self.error = ""
+        self._touch()
         pcm = np.clip(np.asarray(samples, dtype=np.float32) * 32767.0, -32768, 32767).astype(np.int16)
         return pcm, int(rate)
 

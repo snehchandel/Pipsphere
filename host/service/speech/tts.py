@@ -26,10 +26,20 @@ def find_voice(configured: str, voices_dir: Path) -> Path | None:
     return found[0] if found else None
 
 
+def _lowpass(x: np.ndarray, cutoff: float, taps: int = 63) -> np.ndarray:
+    """Windowed-sinc low-pass; cutoff as a fraction of the sample rate (0..0.5)."""
+    n = np.arange(taps) - (taps - 1) / 2
+    h = 2 * cutoff * np.sinc(2 * cutoff * n) * np.hamming(taps)
+    return np.convolve(x, h / h.sum(), mode="same")
+
+
 def resample(pcm: np.ndarray, src_rate: int, dst_rate: int = DEVICE_RATE) -> np.ndarray:
-    """Linear resample int16 mono audio (good enough for speech on a small speaker)."""
+    """Resample int16 mono audio (good enough for speech on a small speaker). Going down, everything above the new
+    Nyquist frequency is filtered out first - Kokoro's 24 kHz audio otherwise folds 8-12 kHz hiss into the voice."""
     if src_rate == dst_rate or pcm.size == 0:
         return pcm.astype(np.int16)
+    if dst_rate < src_rate:
+        pcm = np.clip(_lowpass(pcm.astype(np.float32), 0.45 * dst_rate / src_rate), -32768, 32767)
     n_out = int(round(pcm.size * dst_rate / src_rate))
     x_old = np.linspace(0.0, 1.0, num=pcm.size, endpoint=False)
     x_new = np.linspace(0.0, 1.0, num=n_out, endpoint=False)
@@ -37,9 +47,11 @@ def resample(pcm: np.ndarray, src_rate: int, dst_rate: int = DEVICE_RATE) -> np.
 
 
 class TextToSpeech:
-    def __init__(self, voice_path: str = "", voices_dir: Path | None = None) -> None:
+    def __init__(self, voice_path: str = "", voices_dir: Path | None = None, default_voice: str = "") -> None:
         self.voices_dir = voices_dir or Path("data/voices")
         self.voice_path = find_voice(voice_path, self.voices_dir)
+        # PIP's voice for everything said without naming one ("kokoro:bf_emma"); "" = the Piper voice above
+        self.default_voice = default_voice if default_voice.startswith("kokoro:") else ""
         self._voice: Any = None
         self._extra: dict[str, Any] = {}
         self._lock = threading.Lock()
@@ -67,6 +79,10 @@ class TextToSpeech:
             return "Built-in Chime (no Piper voice in data/voices)"
         if self.error:
             return f"Piper error: {self.error}"
+        if self.default_voice:
+            name = self.default_voice.split(":", 1)[1]
+            return (f"Kokoro ({name}, CPU)" if self.kokoro.ready
+                    else f"Piper ({self.voice_path.stem}) - Kokoro is not set up")
         return f"Piper ({self.voice_path.stem})" + (" ready" if self._voice else "")
 
     def set_voice(self, path: str) -> None:
@@ -112,15 +128,21 @@ class TextToSpeech:
                     return self.kokoro.synthesize(text, voice.split(":", 1)[1], 1.0 / (length_scale or 1.0))
                 except Exception:  # noqa: S110 - logged in kokoro.py; Piper speaks instead
                     pass
-            voice = None
-        return self.synthesize_pcm(text, voice, length_scale), DEVICE_RATE
+            return self._piper(text, None, length_scale), DEVICE_RATE
+        if not voice and self.default_voice:
+            return self.synthesize_native(text, self.default_voice, length_scale)
+        return self._piper(text, voice, length_scale), DEVICE_RATE
 
     def synthesize_pcm(self, text: str, voice: str | None = None, length_scale: float | None = None) -> np.ndarray:
         """Mono int16 PCM at 16 kHz, ready for the device speaker. `voice` = a voice name in data/voices (or
-        "kokoro:<name>"); length_scale > 1 speaks slower (used for calm, warm wake-up messages)."""
+        "kokoro:<name>"; none = PIP's voice from Settings); length_scale > 1 speaks slower (calm wake-up messages)."""
+        voice = voice or self.default_voice or None
         if voice and voice.startswith("kokoro:"):
             pcm, rate = self.synthesize_native(text, voice, length_scale)
             return resample(pcm, rate)
+        return self._piper(text, voice, length_scale)
+
+    def _piper(self, text: str, voice: str | None, length_scale: float | None) -> np.ndarray:
         if not self.enabled:
             raise RuntimeError("Piper voice not configured")
         from piper import SynthesisConfig

@@ -855,9 +855,18 @@ random picks from a library.
   - *Gemini 3.8 Flash TTS*: cloud only (Gemini API; a free tier exists but with small, unpublished daily limits, and
     free-tier data may be used by Google). Not local, and the summary is personal - rejected. Google publishes no
     open-weight TTS; Gemma 4 takes audio in, but only writes text.
-  - *Kokoro-82M* (Apache-2.0): clearly more natural than Piper, runs on the CPU (or the GPU) through the
-    onnxruntime PIP already ships, ~115 MB of files (int8 model + voice pack). **Chosen** as the summary's default
-    voice, optional: if the package or files are missing, Piper speaks.
+  - *Kokoro-82M* (Apache-2.0): clearly more natural than Piper, runs through the onnxruntime PIP already ships.
+    **Chosen** as the summary's default voice, optional: if the package or files are missing, Piper speaks.
+- **Kokoro on the CPU, full precision** (measured on this PC, Ryzen 7 5800H / RTX 3070 8 GB): the int8 model was
+  *slower* than real time on both CPU and GPU (4.5 s for 2.6 s of speech - its quantized convolutions run on the CPU
+  either way). The full model (325 MB + 28 MB voice pack): GPU 15x real time but a CUDA session held 0.7-1.2 GB of
+  VRAM, which meeting speech (Parakeet) and the local summary model (Ollama) need; CPU ~2.4x real time with no VRAM.
+  The owner: "if VRAM is a constraint, Piper is okay" - the CPU keeps Kokoro without touching the GPU. The model
+  leaves RAM after 10 idle minutes; the day summary synthesizes the next sentence while one plays, so only the first
+  sentence waits. Resampling to PIP's 16 kHz now low-passes first (Kokoro's 8-12 kHz otherwise folded into the voice).
+- **PIP's voice** (prefs `speech_voice`, Settings -> Voice): the owner chose Kokoro "Emma" for the summary *and* for
+  everything PIP says. `TextToSpeech.default_voice` is used whenever no voice is named (nudges, answers, Try the
+  voice); wake-up alarm voices may be Kokoro voices too. Piper stays the fallback for any Kokoro failure.
 - **How:** `speech/kokoro.py` (download on request in Settings -> Speech, from the kokoro-onnx GitHub release;
   `kokoro-onnx` must be installed with `--no-deps`, its CPU onnxruntime would replace the GPU build - the packaged
   build already removes it, `tools/build_exe.ps1`); a voice named `kokoro:<name>` routes there
@@ -880,8 +889,11 @@ random picks from a library.
   after the question (`daily/pc_audio.py`, energy gate on the measured noise floor).
 - **Starts:** Today -> "Your day" (Read on PIP / Read on this PC), a voice message such as "summarize my day", or a
   daily time (prefs `daily_summary_time`; waits while a focus timer, recording, alarm or overlay is on, up to 1 h).
-- **Not yet:** LISTEN on the real board (firmware 1.10.0 built, not installed); a local-AI
-  (Ollama) retelling of the script; real Kokoro timing on this PC (the files were not downloaded yet).
+- **Undecided again:** deleting the reminder, task or parked note made from a meeting's action item (Today, the
+  calendar, Parked) makes the item undecided again (`MeetingService.reopen_orphans`, also run at start-up for older
+  deletions), so the Meetings view and the next summary offer it again; a reminder dragged onto Parked moves the
+  item to "parked" with it.
+- **Not yet:** a local-AI (Ollama) retelling of the script.
 
 ## ADR-051 — End of day on PIP: only what's coming up until the next day starts
 - **Why:** the owner wants to set an end-of-day time in the app; after it PIP should show only what's coming up,

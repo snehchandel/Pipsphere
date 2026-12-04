@@ -103,6 +103,22 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         assert c.post(f"/api/v1/meetings/{mid}/park-actions", json={"indexes": [2]}).json()["parked_ids"]
         statuses = [a["status"] for a in c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"]]
         assert statuses == ["task", "reminder", "parked"]
+        # deleting what was made makes the item undecided again, so it can be made into something new
+        items = c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"]
+        assert c.delete(f"/api/v1/reminders/{items[1]['ref_id']}").json()["deleted"]
+        assert c.delete(f"/api/v1/parked/{items[2]['ref_id']}").json()["dismissed"]
+        items = c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"]
+        assert [(a["status"], a["ref_id"]) for a in items[1:]] == [("new", None), ("new", None)]
+        assert items[0]["status"] == "task"  # its task still exists
+        assert c.delete(f"/api/v1/tasks/{items[0]['ref_id']}").json()["deleted"]
+        assert c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"][0]["status"] == "new"
+        made = c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 1, "as": "reminder"}]})
+        assert [x["as"] for x in made.json()["made"]] == ["reminder"]
+        # a reminder dragged onto Parked: the item follows it
+        rid = made.json()["made"][0]["id"]
+        pid = c.post("/api/v1/agenda/park", json={"kind": "reminder", "id": rid}).json()["parked_id"]
+        a1 = c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"][1]
+        assert (a1["status"], a1["ref_id"]) == ("parked", pid)
         assert c.patch(f"/api/v1/meetings/{mid}/actions/9", json={"status": "dismissed"}).status_code == 404
         assert c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 0, "as": "x"}]}).status_code == 422
     ollama.close()

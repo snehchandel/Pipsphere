@@ -1372,6 +1372,51 @@ class MeetingService:
             self.touched(mid)
         return made
 
+    def reopen_orphans(self, moved: dict[str, tuple[str, str]] | None = None) -> int:
+        """An action item whose task, reminder or parked note was deleted is undecided again, so it can be made
+        into something new (Meetings, the day summary). moved: old ref id -> (status, new ref id) when the thing
+        became something else (a reminder dragged onto Parked). Done reminders/tasks still exist: kept as they are.
+        Returns how many items changed."""
+        moved = moved or {}
+        t = self.m.tasks
+        reminders = {r["id"] for r in t.reminders(include_done=True)}
+
+        def gone(status: str, ref: str) -> bool:
+            if status == "task":
+                return t.get_task(ref) is None
+            if status == "reminder":
+                return ref not in reminders
+            if status == "parked":
+                p = t.get_parked(ref)
+                return p is None or p.get("status") == "DISMISSED"
+            return False
+
+        n = 0
+        for m in self.repo.all_with_summaries():
+            items = (m.get("summary") or {}).get("action_items") or []
+            hit = False
+            for a in items:
+                ref, status = a.get("ref_id"), a.get("status", "new")
+                if not ref or status not in ("task", "reminder", "parked"):
+                    continue
+                if ref in moved:
+                    a["status"], a["ref_id"] = moved[ref]
+                    a["parked"] = a["status"] == "parked"
+                elif gone(status, ref):
+                    a.update(status="new", ref_id=None, parked=False)
+                else:
+                    continue
+                hit = True
+                n += 1
+            if hit:
+                self.repo.update(m["id"], summary_json=json.dumps(m["summary"]))
+                self.notify("meeting_updated", {"id": m["id"], "status": m["status"]})
+                self.touched(m["id"])
+        if n:
+            log.info("%d meeting action item(s) undecided again: what was made from them is gone", n)
+            self.m.changed()  # dated undecided items show on the calendar again
+        return n
+
     def reenrich_all(self) -> None:
         """"Your name" changed: recompute which action items are mine (dates the user set stay)."""
         for m in self.repo.all_with_summaries():

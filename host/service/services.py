@@ -64,7 +64,8 @@ class Services:
         self.gpu_pack = GpuPack((Path(settings.pip_db_path).parent if settings.pip_db_path != ":memory:"
                                  else Path(settings.pip_voices_dir).parent) / "gpu")
         self.restart_app: Callable[[], None] | None = None  # set by the desktop app (service/desktop.py)
-        self.tts = TextToSpeech(settings.piper_voice(), Path(settings.pip_voices_dir))
+        self.tts = TextToSpeech(settings.piper_voice(), Path(settings.pip_voices_dir),
+                                str(settings.prefs().get("speech_voice") or ""))
         self.manager.subscribe(self._on_state_event)
         self.voice = VoicePipeline(self.manager, self.stt, self.planner, self.hub.publish)
         # away link (ADR-035): PIP dials this PC from other networks; only with the real board ("auto")
@@ -295,6 +296,8 @@ class Services:
         style = "male" if style == "male" else "female"
         installed = {p.stem for p in Path(self.settings.pip_voices_dir).glob("*.onnx")}
         pref = self.settings.prefs().get(f"alarm_voice_{style}")
+        if str(pref or "").startswith("kokoro:") and self.tts.kokoro.ready:
+            return str(pref)
         for name in [pref, *ALARM_VOICES[style]]:
             if name and name in installed:
                 return str(name)
@@ -341,6 +344,7 @@ class Services:
         if self.away:
             self.away.start()
         self.meetings.recover()
+        self.meetings.reopen_orphans()  # items whose reminder/task was deleted before this was tracked
         self.meetings.upgrade_voiceprints()  # once: old MFCC voiceprints -> the speaker model (ADR-038)
         self._ticker = asyncio.create_task(self._tick_alarms())
         self.weather.start()
