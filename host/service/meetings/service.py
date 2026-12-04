@@ -364,6 +364,7 @@ class MeetingService:
         self._worker: threading.Thread | None = None
         self._busy = ""
         self._busy_kind = ""
+        self._asking = 0  # questions being answered (Ollama) right now
         self._llm_warm = False        # the local AI model may still be in (V)RAM
         self._lock = threading.RLock()
         self._vault_lock = threading.Lock()
@@ -1270,8 +1271,21 @@ class MeetingService:
     def search(self, q: str, meeting_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
         return ask_mod.search(self.repo, q, limit, meeting_id)
 
+    def ai_busy(self) -> bool:
+        """A local AI model is working right now (Parakeet/Whisper transcription, Ollama summary or question,
+        voiceprints): speech uses the light voice meanwhile (speech/light.py)."""
+        return self._busy_kind in ("transcribe", "summarize", "voiceprints") or self._asking > 0
+
     def ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
             history: list[dict[str, str]] | None = None) -> dict[str, Any]:
+        self._asking += 1
+        try:
+            return self._ask(question, engine, meeting_id, history)
+        finally:
+            self._asking -= 1
+
+    def _ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
+             history: list[dict[str, str]] | None = None) -> dict[str, Any]:
         """Answer from the passages that match (see ask.py); with `meeting_id`, from that meeting's notes and
         transcript. Local AI by default; Kimi when asked."""
         if engine == "kimi":

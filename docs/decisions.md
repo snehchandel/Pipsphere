@@ -864,8 +864,17 @@ random picks from a library.
   The owner: "if VRAM is a constraint, Piper is okay" - the CPU keeps Kokoro without touching the GPU. The model
   leaves RAM after 10 idle minutes; the day summary synthesizes the next sentence while one plays, so only the first
   sentence waits. Resampling to PIP's 16 kHz now low-passes first (Kokoro's 8-12 kHz otherwise folded into the voice).
-- **PIP's voice** (prefs `speech_voice`, Settings -> Voice): the owner chose Kokoro "Emma" for the summary *and* for
-  everything PIP says. `TextToSpeech.default_voice` is used whenever no voice is named (nudges, answers, Try the
+- **Speech must not slow the local AI** (the owner: "use Piper as the recommended if Kokoro has any impact"). Ollama
+  gemma4:e4b (100 % GPU, 16k context) text generation while a voice speaks nonstop: alone 155 tok/s; Piper with
+  onnxruntime defaults 131 (-16 %); Kokoro defaults 111 (-28 %); with 2 threads at the lowest thread priority Piper
+  145 (-7 %), Kokoro 137 (-11 %). Speaking like the day summary (a sentence, then its playing time): Piper ~-3 %
+  (near noise), Kokoro ~-6 %. So **Piper is the recommended voice** (the default everywhere; the summary's voice
+  defaults to PIP's voice), every TTS session runs on 2 threads at the lowest priority (`speech/light.py`), and
+  Kokoro steps aside for Piper while a local AI job runs (`MeetingService.ai_busy`: transcription, summary,
+  question, voiceprints -> `TextToSpeech.ai_busy`). The Ollama setup itself was already tuned (flash attention, q8_0
+  KV cache, the whole model on the GPU). Parakeet under speech was not measured separately; the same guard covers it.
+- **PIP's voice** (prefs `speech_voice`, Settings -> Voice): the owner first chose Kokoro "Emma" for the summary
+  *and* for everything PIP says, then Piper after the measurements above. `TextToSpeech.default_voice` is used whenever no voice is named (nudges, answers, Try the
   voice); wake-up alarm voices may be Kokoro voices too. Piper stays the fallback for any Kokoro failure.
 - **How:** `speech/kokoro.py` (download on request in Settings -> Speech, from the kokoro-onnx GitHub release;
   `kokoro-onnx` must be installed with `--no-deps`, its CPU onnxruntime would replace the GPU build - the packaged

@@ -66,7 +66,7 @@ def answer(body: AnswerIn, req: Request) -> dict[str, Any]:
 
 
 class DailySettingsIn(BaseModel):
-    voice: str | None = Field(default=None, max_length=80)  # a Piper voice name or "kokoro:<voice>"
+    voice: str | None = Field(default=None, max_length=80)  # "" = PIP's voice, a Piper voice or "kokoro:<voice>"
     output: Literal["auto", "pip", "pc"] | None = None  # auto = PIP's speaker and mic whenever PIP is connected
     time: str | None = Field(default=None, pattern=r"^(\d{2}:\d{2})?$")  # "" = only when asked
     ask_actions: bool | None = None
@@ -75,7 +75,7 @@ class DailySettingsIn(BaseModel):
 @router.put("/settings/daily-summary")
 def set_daily_settings(body: DailySettingsIn, req: Request) -> dict[str, Any]:
     s = svc(req)
-    if body.voice is not None and not body.voice.startswith("kokoro:") and body.voice not in s.tts.voices():
+    if body.voice and not body.voice.startswith("kokoro:") and body.voice not in s.tts.voices():
         raise HTTPException(404, "voice not found")
     if body.time:
         h, m = int(body.time[:2]), int(body.time[3:])
@@ -105,16 +105,16 @@ def kokoro_download(req: Request) -> dict[str, Any]:
 
 
 @router.get("/speech/sample.wav")
-def sample(req: Request, voice: str, text: str = "Hi, I'm PIP. Here's how your day went.") -> Response:
-    """Hear a voice before choosing it (any engine), at its own sample rate."""
+def sample(req: Request, voice: str = "", text: str = "Hi, I'm PIP. Here's how your day went.") -> Response:
+    """Hear a voice before choosing it (any engine), at its own sample rate. "" = PIP's voice."""
     import io
     import wave
 
     s = svc(req)
     if not s.tts.can_speak(voice if voice.startswith("kokoro:") else None) or (
-            not voice.startswith("kokoro:") and voice not in s.tts.voices()):
+            voice and not voice.startswith("kokoro:") and voice not in s.tts.voices()):
         raise HTTPException(409, "that voice isn't available")
-    pcm, rate = s.tts.synthesize_native(text[:300], voice)
+    pcm, rate = s.tts.synthesize_native(text[:300], voice or None)
     out = io.BytesIO()
     with wave.open(out, "wb") as w:
         w.setnchannels(1)

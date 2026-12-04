@@ -351,6 +351,10 @@ def test_pips_voice_can_be_a_kokoro_voice(tmp_path, monkeypatch) -> None:  # typ
     assert tts.synthesize_pcm("hello").size == 1600 and said == ["bf_emma"]  # 0.1 s at 16 kHz
     assert tts.synthesize_pcm("fail").size == 160  # Piper spoke instead
     assert tts.synthesize_native("hi", "kokoro:af_heart")[1] == 24000 and said[-1] == "af_heart"
+    tts.ai_busy = lambda: True  # a meeting is being summarised: Kokoro steps aside, the light voice speaks
+    n = len(said)
+    assert tts.synthesize_native("hi", "kokoro:af_heart")[1] == 16000 and tts.synthesize_pcm("x").size == 160
+    assert len(said) == n
 
     t = np.arange(24000) / 24000
     hiss = (8000 * np.sin(2 * np.pi * 10000 * t)).astype(np.int16)  # above PIP's 8 kHz Nyquist frequency
@@ -370,3 +374,12 @@ def test_pips_voice_can_be_a_kokoro_voice(tmp_path, monkeypatch) -> None:  # typ
         assert c.app.state.services.tts.default_voice == "kokoro:bf_emma"
     with TestClient(create_app(s)) as c:  # kept across restarts
         assert c.get("/api/v1/settings").json()["speech_voice"] == "kokoro:bf_emma"
+        svcs = c.app.state.services
+        assert svcs.tts.ai_busy() is False
+        svcs.meetings._busy_kind = "summarize"
+        assert svcs.tts.ai_busy() is True  # wired to the meetings worker
+        svcs.meetings._busy_kind = ""
+        # the day summary speaks with PIP's voice unless it names its own
+        assert c.get("/api/v1/daily-summary?preview=false").json()["settings"]["voice"] == ""
+        assert svcs.daily.voice() is None
+        assert c.put("/api/v1/settings/daily-summary", json={"voice": ""}).status_code == 200

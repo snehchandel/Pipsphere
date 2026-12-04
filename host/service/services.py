@@ -111,6 +111,7 @@ class Services:
             except OSError as e:  # unplugged drive, removed folder: record into the default folder until it's back
                 log.warning("recordings folder %s unusable (%s); using %s", rec_dir, e, self.meetings.dir)
         self.pick_folder: Callable[[str], str | None] | None = None  # the desktop window's folder dialog (desktop.py)
+        self.tts.ai_busy = self.meetings.ai_busy  # Kokoro steps aside while a local AI model works
         self.pc_recorder = PcRecorder(self.meetings, self.hub.publish)  # this PC's microphone + sound (ADR-043)
         self.streams = StreamRecorder(self.meetings, self.hub.publish)  # phones and apps over /ws/record
         self.voice.meetings = self.meetings

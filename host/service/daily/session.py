@@ -29,7 +29,7 @@ from .summary import MAX_QUESTIONS, Decision, gather, question, script, understa
 log = logging.getLogger("pip.daily")
 PIP_ANSWER_S = 45.0
 AUTO_GRACE_MIN = 60
-DEFAULT_VOICE = "kokoro:af_heart"
+DEFAULT_VOICE = ""  # = PIP's voice (Settings; Piper recommended - speech/light.py)
 # PIP's mic for an answer (LISTEN): stop 1.5 s after the answer, give up after 7 s of silence, never past 20 s
 LISTEN_MAX_S, LISTEN_QUIET_MS, LISTEN_NO_SPEECH_MS = 20, 1500, 7000
 SPEAKER_DRAIN_S = 0.6  # PIP still plays its ~0.5 s buffer after the last chunk is sent (half duplex)
@@ -56,6 +56,8 @@ class DaySummary:
 
     def voice(self) -> str | None:
         v = self.settings()["voice"]
+        if not v:
+            return None  # PIP's voice
         if v.startswith("kokoro:"):
             return v if self.s.tts.kokoro.ready else None  # Kokoro not set up yet: Piper's default voice
         return v if v in self.s.tts.voices() else None

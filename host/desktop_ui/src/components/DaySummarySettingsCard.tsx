@@ -7,8 +7,9 @@ import type { DaySettings, VoicesInfo } from "../api/types";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select } from "./ui/primitives";
 
-/* Settings -> Speech: how the day summary sounds (a Piper voice or Kokoro, both on this PC), where it plays, and an
-   optional time to read it every day. Kokoro is a one-time ~355 MB download. */
+/* Settings -> Speech: how the day summary sounds (PIP's voice by default; Piper recommended - it barely touches the
+   local AI models, Kokoro slows them while it speaks), where it plays, and an optional time to read it every day.
+   Kokoro is a one-time ~355 MB download. */
 
 
 export function DaySummarySettingsCard() {
@@ -31,22 +32,25 @@ export function DaySummarySettingsCard() {
   if (!v || !cfg || !k) return null;
   const save = async (p: Partial<DaySettings>) => { const r = await run(() => api.setDaySettings(p)); if (r) setCfg(r); };
   const kokoroVoice = cfg.voice.startsWith("kokoro:");
-  const playable = kokoroVoice ? k.ready : v.piper.includes(cfg.voice);
+  const playable = kokoroVoice ? k.ready : cfg.voice === "" || v.piper.includes(cfg.voice);
   return (
     <Card aria-label="Day summary">
-      <CardTitle aside={k.ready ? <Badge tone="ok">Kokoro ready</Badge> : <Badge tone="neutral">Piper</Badge>}>
+      <CardTitle aside={<Badge tone="neutral">{kokoroVoice ? "Kokoro" : "Piper"}</Badge>}>
         <span className="inline-flex items-center gap-2"><Sunset size={16} aria-hidden /> Day summary</span></CardTitle>
       <p className="mb-3 text-sm text-muted">PIP reads your day and tomorrow out loud, then asks about each action item
         from today&apos;s meetings. Everything runs on this PC: the voice, the listening and the reminders.</p>
       <div className="mb-3 grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="day-voice">Voice</Label>
           <Select id="day-voice" value={cfg.voice} onChange={(e) => void save({ voice: e.target.value })}>
-            <optgroup label="Kokoro (more natural)">
+            <option value="">Same as PIP&apos;s voice (recommended)</option>
+            {v.piper.length > 0 && <optgroup label="Piper (light: doesn't slow the local AI)">
+              {v.piper.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}
+            <optgroup label="Kokoro (more natural, slows the local AI while it speaks)">
               {k.voices.map((n) => <option key={n} value={`kokoro:${n}`}>{KOKORO_NAMES[n] ?? n}{k.ready ? "" : " - not downloaded"}</option>)}
             </optgroup>
-            {v.piper.length > 0 && <optgroup label="Piper">
-              {v.piper.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}
-          </Select></div>
+          </Select>
+          {kokoroVoice && <p className="mt-1 text-xs text-muted">While a meeting is transcribed or summarised, Piper
+            reads instead, so the local AI keeps its full speed.</p>}</div>
         <div><Label htmlFor="day-out">Read it on</Label>
           <Select id="day-out" value={cfg.output} onChange={(e) => void save({ output: e.target.value as DaySettings["output"] })}>
             <option value="auto">PIP when it&apos;s connected, else this PC</option>

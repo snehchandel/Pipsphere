@@ -119,7 +119,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   }, [s.stt_loading, onChange]);
   const linked = health?.link_state === "TETHERED";
   const pip = usePip();
-  const allVoices = [...(s.kokoro_voices ?? []), ...s.voices];
+  const allVoices = [...s.voices, ...(s.kokoro_voices ?? [])];  // Piper first: the recommended one
   return (
     <Card aria-label="Speech">
       <CardTitle><span className="inline-flex items-center gap-2"><Mic size={16} aria-hidden /> Voice</span></CardTitle>
@@ -141,8 +141,9 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
           <Select id="voice-sel" value={s.speech_voice ?? s.piper_voice ?? ""} onChange={async (e) => {
             const r = await run(() => api.setSpeechVoice(e.target.value)); if (r) onChange(r); }}>
             {allVoices.map((v) => <option key={v} value={v}>{voiceLabel(v)}</option>)}</Select>
-          <p className="mt-1 text-xs text-muted">Everything PIP says: nudges, answers, the day summary's default.
-            Kokoro sounds more natural and runs on the processor (no graphics memory); Piper is the quickest.</p></div>
+          <p className="mt-1 text-xs text-muted">Everything PIP says: nudges, answers, the day summary.
+            Piper is recommended: it barely touches the local AI models. Kokoro sounds more natural but slows meeting
+            summaries while it speaks; PIP switches to Piper by itself while a meeting is transcribed or summarised.</p></div>
       )}
       {s.voices.length > 0 && (
         <div className="mb-3 grid grid-cols-2 gap-3">

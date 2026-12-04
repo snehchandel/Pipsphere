@@ -300,9 +300,10 @@ Archive, delete and the graph are under **⋯**.
   and microphone**: after each question PIP chimes and listens - just answer (KEY sends at once). With firmware older
   than 1.10, say **"Hi ESP"** and your answer instead. Read on this PC, it listens on the PC's microphone. The app shows every question
   with buttons and a date picker too. Skipped items stay in **Meetings → Action items** and on the calendar.
-- **Voice:** *Kokoro* (more natural, a one-time ~355 MB download in Settings) or any Piper voice. Both run on this
-  PC; nothing is sent anywhere. Kokoro runs on the processor, so it never takes graphics memory from meeting
-  transcription or summaries. **Settings → Voice → PIP's voice** picks the voice for everything PIP says.
+- **Voice:** PIP's own voice by default (**Settings → Voice → PIP's voice**). *Piper* is recommended: it barely
+  touches the local AI models. *Kokoro* (more natural, a one-time ~355 MB download) slows meeting summaries a little
+  while it speaks, so PIP uses Piper by itself while a meeting is transcribed or summarised. Both run on this PC;
+  nothing is sent anywhere.
 - Changed your mind? Delete the reminder (or task, or parked note) and the action item is undecided again - in
   **Meetings** and in the next day summary.
 

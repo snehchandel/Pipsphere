@@ -8,12 +8,14 @@ import io
 import logging
 import threading
 import wave
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from .kokoro import KokoroVoice
+from .light import low_priority, session_options
 
 log = logging.getLogger("pip.tts")
 DEVICE_RATE = 16000
@@ -52,6 +54,8 @@ class TextToSpeech:
         self.voice_path = find_voice(voice_path, self.voices_dir)
         # PIP's voice for everything said without naming one ("kokoro:bf_emma"); "" = the Piper voice above
         self.default_voice = default_voice if default_voice.startswith("kokoro:") else ""
+        # a local AI job runs (meeting transcription/summary, a question): Kokoro steps aside for Piper (light.py)
+        self.ai_busy: Callable[[], bool] = lambda: False
         self._voice: Any = None
         self._extra: dict[str, Any] = {}
         self._lock = threading.Lock()
@@ -106,13 +110,28 @@ class TextToSpeech:
 
         path = path or self.voice_path
         assert path is not None
+        def light(p: Path) -> Any:  # 2 threads instead of every core (light.py)
+            import onnxruntime as ort
+
+            v = PiperVoice.load(str(p))
+            v.session = ort.InferenceSession(str(p), session_options(), providers=["CPUExecutionProvider"])
+            return v
+
         if path == self.voice_path:
             if self._voice is None:
-                self._voice = PiperVoice.load(str(path))
+                self._voice = light(path)
             return self._voice
         if str(path) not in self._extra:
-            self._extra[str(path)] = PiperVoice.load(str(path))
+            self._extra[str(path)] = light(path)
         return self._extra[str(path)]
+
+    def _use_kokoro(self, voice: str) -> bool:
+        if not self.kokoro.ready:
+            return False
+        if self.ai_busy():
+            log.info("a local AI job runs: Piper speaks instead of Kokoro")
+            return False
+        return True
 
     def can_speak(self, voice: str | None = None) -> bool:
         if voice and voice.startswith("kokoro:") and self.kokoro.ready:
@@ -123,7 +142,7 @@ class TextToSpeech:
                           ) -> tuple[np.ndarray, int]:
         """Mono int16 PCM at the engine's own rate (PC speakers play it as it is)."""
         if voice and voice.startswith("kokoro:"):
-            if self.kokoro.ready:
+            if self._use_kokoro(voice):
                 try:
                     return self.kokoro.synthesize(text, voice.split(":", 1)[1], 1.0 / (length_scale or 1.0))
                 except Exception:  # noqa: S110 - logged in kokoro.py; Piper speaks instead
@@ -147,7 +166,7 @@ class TextToSpeech:
             raise RuntimeError("Piper voice not configured")
         from piper import SynthesisConfig
 
-        with self._lock:
+        with self._lock, low_priority():
             try:
                 v = self._load(self.voice_file(voice))
                 cfg = SynthesisConfig(length_scale=length_scale) if length_scale else None

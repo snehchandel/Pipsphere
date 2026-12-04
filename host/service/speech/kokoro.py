@@ -1,10 +1,12 @@
 """Kokoro-82M (Apache-2.0): a second offline voice engine, clearly more natural than Piper. Used for the spoken day
 summary (daily/), PIP's own voice when Settings picks one, and any voice named "kokoro:<voice>".
 
-Runs on the CPU only: the GPU's 8 GB belong to meeting speech (Parakeet) and the local summary model (Ollama), and a
-CUDA session held 0.7-1.2 GB. The full-precision model is the fast one on the CPU (~2.4x real time on this PC; the
-int8 model was slower than real time - its quantized convolutions are slow in onnxruntime). The model is dropped
-from RAM after IDLE_UNLOAD_S without speech and reloads in about a second.
+Optional, not the recommended voice: on the CPU it still slows Ollama's text generation while it speaks
+(speech/light.py has the measurements), so Piper is recommended and Kokoro steps aside for Piper while a local AI job
+runs. Runs on the CPU only (2 threads, lowest priority): the GPU's 8 GB belong to meeting speech (Parakeet) and the
+local summary model (Ollama), and a CUDA session held 0.7-1.2 GB. The full-precision model is the fast one on the
+CPU (~2x real time on 2 threads; the int8 model was slower than real time - its quantized convolutions are slow in
+onnxruntime). The model is dropped from RAM after IDLE_UNLOAD_S without speech and reloads in about a second.
 
 Optional: needs the `kokoro-onnx` package (install it with --no-deps: its CPU "onnxruntime" would replace the GPU build
 that Parakeet uses; then espeakng-loader + phonemizer) and two files in <voices>/kokoro/ - the model (~325 MB) and the
@@ -21,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from ..webclient import download_client
+from .light import low_priority, session_options
 
 log = logging.getLogger("pip.kokoro")
 RATE = 24000
@@ -69,7 +72,8 @@ class KokoroVoice:
             import onnxruntime as ort
             from kokoro_onnx import Kokoro
 
-            sess = ort.InferenceSession(str(self.folder / MODEL), providers=["CPUExecutionProvider"])  # no VRAM
+            sess = ort.InferenceSession(str(self.folder / MODEL), session_options(),
+                                       providers=["CPUExecutionProvider"])  # no VRAM
             self._tts = Kokoro.from_session(sess, str(self.folder / VOICES))
             log.info("kokoro loaded (CPU)")
         return self._tts
@@ -91,7 +95,7 @@ class KokoroVoice:
         """Mono int16 PCM at Kokoro's own 24 kHz."""
         if not self.ready:
             raise RuntimeError("Kokoro is not set up")
-        with self._lock:
+        with self._lock, low_priority():
             try:
                 tts = self._load()
                 lang = "en-gb" if voice.startswith("b") else "en-us"
