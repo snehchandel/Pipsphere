@@ -443,7 +443,23 @@ def convert_actions(mid: str, body: ConvertIn, req: Request) -> dict[str, Any]:
     """Make chosen action items into tasks (on their date), reminders (date + time) or parked tangents."""
     _meeting(req, mid)
     picks = [{"index": p.index, "as": p.as_, "date": p.date, "time": p.time} for p in body.items]
-    return {"made": svc(req).meetings.convert_actions(mid, picks)}
+    s = svc(req)
+    made = s.meetings.convert_actions(mid, picks)
+    if made:  # PIP confirms it too, like after a brain dump
+        s.manager.set_ack(made_text(made))
+        s.manager.changed()
+    return {"made": made}
+
+
+def made_text(made: list[dict[str, Any]]) -> str:
+    """'2 reminders set', 'Task added', '1 task, 2 reminders set' - short enough for PIP's toast."""
+    counts: dict[str, int] = {}
+    for m in made:
+        counts[m["as"]] = counts.get(m["as"], 0) + 1
+    if len(made) == 1:
+        return {"task": "Task added", "reminder": "Reminder set", "park": "Parked for later"}[made[0]["as"]]
+    words = {"task": ("task", "tasks"), "reminder": ("reminder", "reminders"), "park": ("parked", "parked")}
+    return ", ".join(f"{n} {words[k][n > 1]}" for k, n in counts.items()) + (" set" if "park" not in counts else "")
 
 
 class ArchiveIn(BaseModel):

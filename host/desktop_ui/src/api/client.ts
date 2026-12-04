@@ -1,4 +1,4 @@
-import type { DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
+import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
 
 const BASE = "/api/v1";
 
@@ -171,7 +171,7 @@ export const api = {
   patchAction: (id: string, index: number, body: { task?: string; owner?: string; due_date?: string; due_time?: string;
     status?: "new" | "dismissed"; done?: boolean }) => req<unknown>("PATCH", `/meetings/${id}/actions/${index}`, body),
   convertActions: (id: string, items: { index: number; as: "task" | "reminder" | "park"; date?: string; time?: string }[]) =>
-    req<{ made: { index: number; as: string; id: string }[] }>("POST", `/meetings/${id}/actions/convert`, { items }),
+    req<{ made: MadeItem[] }>("POST", `/meetings/${id}/actions/convert`, { items }),
   archiveMeeting: (id: string, archived: boolean) => req<unknown>("POST", `/meetings/${id}/archive`, { archived }),
   meetingExportUrl: (id: string, format: "md" | "txt" | "srt" | "json" | "ai") => `${BASE}/meetings/${id}/export?format=${format}`,
   summaryPrompt: () => req<{ prompt: string }>("GET", "/meetings/summary-prompt"),

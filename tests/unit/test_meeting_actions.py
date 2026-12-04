@@ -4,7 +4,8 @@ leaving search, questions, action lists and the calendar."""
 from __future__ import annotations
 
 import time
-from datetime import date
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from service.config import Settings
@@ -93,6 +94,9 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         made = c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [
             {"index": 0, "as": "task"}, {"index": 1, "as": "reminder", "time": "10:00"}]}).json()["made"]
         assert [x["as"] for x in made] == ["task", "reminder"]
+        assert (made[1]["date"], made[1]["time"]) == ("2026-11-30", "10:00") and made[1]["title"]
+        assert made[0]["date"] == "2026-11-26" and made[0]["time"] is None
+        assert c.get("/api/v1/state").json()["ack"]["text"] == "1 task, 1 reminder set"  # PIP confirms it
         cal = c.get("/api/v1/calendar?start=2026-11-23&days=14&others=true").json()
         by_day = {d["date"]: d["items"] for d in cal}
         assert any(i["kind"] == 0 and i["title"] == "Send the Q3 budget" for i in by_day["2026-11-26"])
@@ -119,6 +123,12 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         pid = c.post("/api/v1/agenda/park", json={"kind": "reminder", "id": rid}).json()["parked_id"]
         a1 = c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"][1]
         assert (a1["status"], a1["ref_id"]) == ("parked", pid)
+        # an undated reminder is never in the past: 09:00 today if still ahead, else 09:00 tomorrow
+        r2 = c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 2, "as": "reminder"}]}).json()
+        m2 = r2["made"][0]
+        assert m2["time"] == "09:00"
+        due = datetime.fromisoformat(f"{m2['date']}T09:00").replace(tzinfo=ZoneInfo(c.get("/api/v1/settings").json()["timezone"]))
+        assert due > datetime.now(UTC)
         assert c.patch(f"/api/v1/meetings/{mid}/actions/9", json={"status": "dismissed"}).status_code == 404
         assert c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 0, "as": "x"}]}).status_code == 422
     ollama.close()

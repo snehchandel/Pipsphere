@@ -157,7 +157,7 @@ host**.
   points** with times you can click. **Action items:** each shows whose it is (*yours* when the owner is you —
   Settings → Meetings → *Your name in meetings*), the deadline as said and the date PIP worked out from the meeting's
   date (change it if it's wrong). Tick items (yours are pre-ticked) and choose **Make tasks** (on that date),
-  **Reminders** (a ping at that date and time), **Park**, or **Not for me**. Items with a date also appear on the
+  **Reminders** (a ping at that date and time), **Park**, or **Not for me**. A green note under the buttons (and PIP's screen) confirms what was made and when it is due; a reminder with no date goes to the next 9:00. Items with a date also appear on the
   **Calendar** as dashed "from meeting" blocks until you decide — click one to decide there, or drag it to another
   day. **Archive** keeps a meeting but leaves it out of search, questions, action items and the calendar (Restore
   brings it back); archived meetings are listed at the bottom.

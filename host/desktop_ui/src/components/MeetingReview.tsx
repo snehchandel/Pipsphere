@@ -4,11 +4,12 @@ import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { MeetingDetail, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
+import type { MadeItem, MeetingDetail, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
 import { actionsText, copyText, summaryText, transcriptText } from "../lib/copy";
 import { clock, speakerColor, when } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 import { ActionItems } from "./ActionItems";
+import { MadeNotice } from "./MadeNotice";
 import { SummaryHandoff } from "./SummaryHandoff";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
@@ -288,6 +289,9 @@ function H({ children }: { children: string }) {
 function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) => void; reload: () => void }) {
   const s = m.summary;
   const [triage, setTriage] = useState(false);
+  // what the last click made: kept here, because the action list rebuilds itself when the items' status changes
+  const [made, setMade] = useState<MadeItem[]>([]);
+  const closeMade = useCallback(() => setMade([]), []);
   if (!s) return null;
   const toSec = (at?: string | null) => { const x = at?.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); return x ? Number(x[1] ?? 0) * 3600 + Number(x[2]) * 60 + Number(x[3]) : null; };
   return (
@@ -306,7 +310,8 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
         {s.action_items.length > 0 && <Button size="sm" variant={triage ? "primary" : "ghost"} className="ml-auto" onClick={() => setTriage((t) => !t)}>
           {triage ? "Done planning" : "Plan these…"}</Button>}</div>
       {s.action_items.length === 0 ? <p className="text-muted">None.</p> : triage
-        ? <div className="mt-2"><ActionItems key={JSON.stringify(s.action_items.map((a) => [a.status, a.due_date, a.due_time]))} m={m} onSeek={seek} reload={reload} /></div>
+        ? <div className="mt-2"><ActionItems key={JSON.stringify(s.action_items.map((a) => [a.status, a.due_date, a.due_time]))} m={m} onSeek={seek} reload={reload} onMade={setMade} />
+          <MadeNotice made={made} onClose={closeMade} /></div>
         : <div className="mt-2 overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-left text-sm">
             <thead className="bg-paper-2/60 text-xs text-muted"><tr>

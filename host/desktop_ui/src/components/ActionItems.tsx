@@ -2,7 +2,7 @@ import { Bell, CalendarPlus, CircleCheck, CircleParking, Play, X } from "lucide-
 import { useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { ActionItem, MeetingDetail } from "../api/types";
+import type { ActionItem, MadeItem, MeetingDetail } from "../api/types";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Badge, Input } from "./ui/primitives";
@@ -18,7 +18,8 @@ function toSeconds(at?: string | null): number | null {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
 }
 
-export function ActionItems({ m, onSeek, reload }: { m: MeetingDetail; onSeek: (t: number) => void; reload: () => void }) {
+export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; onSeek: (t: number) => void; reload: () => void;
+  onMade?: (made: MadeItem[]) => void }) {
   const { run } = useLive();
   const items = m.summary?.action_items ?? [];
   const open = (a: ActionItem) => (a.status ?? "new") === "new" && !a.done;
@@ -34,11 +35,12 @@ export function ActionItems({ m, onSeek, reload }: { m: MeetingDetail; onSeek: (
 
   const convert = async (as: "task" | "reminder" | "park") => {
     setBusy(true);
-    await run(() => api.convertActions(m.id, sel.map((i) => {
+    const r = await run(() => api.convertActions(m.id, sel.map((i) => {
       const w = when(i, items[i]);
       return { index: i, as, ...(w.d ? { date: w.d } : {}), ...(w.t ? { time: w.t } : {}) };
     })));
     setBusy(false);
+    onMade?.(r?.made ?? []);
     setPicked(new Set());
     reload();
   };

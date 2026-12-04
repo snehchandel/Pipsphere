@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { CalItem, DayItems } from "../api/types";
+import type { CalItem, DayItems, MadeItem } from "../api/types";
+import { MadeNotice } from "../components/MadeNotice";
 import { TimeGrid } from "../components/TimeGrid";
 import type { CalChange } from "../components/TimeGrid";
 import { Button } from "../components/ui/button";
@@ -32,7 +33,8 @@ function rangeFor(mode: Mode, anchor: string): [string, number] {
    bottom of the screen), so the block being edited stays in view: no scrolling away from the calendar. */
 /* An action item from a meeting that has a date but no decision yet: move its date, or make it a task, a reminder
    or a parked tangent, or dismiss it - right here on the calendar. */
-function MeetingItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDone: () => void }) {
+function MeetingItemEditor({ item, date, onDone, onMade }: { item: CalItem; date: string; onDone: () => void;
+  onMade: (made: MadeItem[]) => void }) {
   const { run } = useLive();
   const nav = useNavigate();
   const [d, setD] = useState(date);
@@ -40,7 +42,8 @@ function MeetingItemEditor({ item, date, onDone }: { item: CalItem; date: string
   const mid = item.meeting_id ?? "";
   const idx = item.index ?? 0;
   const make = async (as: "task" | "reminder" | "park") => {
-    await run(() => api.convertActions(mid, [{ index: idx, as, date: d, ...(t ? { time: t } : {}) }]));
+    const r = await run(() => api.convertActions(mid, [{ index: idx, as, date: d, ...(t ? { time: t } : {}) }]));
+    onMade(r?.made ?? []);
     onDone();
   };
   return (
@@ -136,6 +139,8 @@ export default function CalendarView() {
   const [days, setDays] = useState<DayItems[]>([]);
   const [selected, setSelected] = useState(todayIso());
   const [picked, setPicked] = useState<{ item: CalItem; date: string } | null>(null);
+  const [made, setMade] = useState<MadeItem[]>([]);  // what a meeting item just became: confirmed in the side panel
+  const closeMade = useCallback(() => setMade([]), []);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<"task" | "reminder">("task");
   const [time, setTime] = useState("");
@@ -229,9 +234,10 @@ export default function CalendarView() {
         <aside aria-label="Day details" className="min-w-0 space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
           {editing && (editing.item.kind === 3
             ? <MeetingItemEditor key={`${editing.item.id}|${editing.date}|${editing.item.hhmm}`} item={editing.item}
-                date={editing.date} onDone={closeEditor} />
+                date={editing.date} onDone={closeEditor} onMade={setMade} />
             : <ItemEditor key={`${editing.item.id}|${editing.date}|${editing.item.hhmm}`} item={editing.item}
                 date={editing.date} onDone={closeEditor} />)}
+          {!editing && <MadeNotice made={made} onClose={closeMade} link={made.some((m) => m.as === "park")} />}
           <Card aria-label="Selected day" className="p-4">
             <h2 className="mb-3 text-[15px] font-bold">{new Date(`${selected}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
               <span className="ml-2 text-xs font-normal text-muted">{sel?.items.length ?? 0} item{(sel?.items.length ?? 0) === 1 ? "" : "s"}</span></h2>

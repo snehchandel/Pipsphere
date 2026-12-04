@@ -24,6 +24,10 @@ export type MeetingStatus = "RECORDING" | "QUEUED" | "TRANSCRIBING" | "READY" | 
 export interface Speaker { key: string; name: string; profile_id: string | null; auto: boolean; segments: number; talk_s: number }
 export interface Segment { id: number; idx: number; start_s: number; end_s: number; text: string; speaker_key: string }
 export type ActionStatus = "new" | "task" | "reminder" | "parked" | "dismissed";
+/** What converting meeting action items made (POST /meetings/{id}/actions/convert). date/time: when it is due. */
+export interface MadeItem { index: number; as: "task" | "reminder" | "park"; id: string; title: string;
+  date: string | null; time: string | null }
+
 export interface ActionItem {
   task: string; owner: string | null; due: string | null; said_at?: string | null; done?: boolean; parked?: boolean;
   due_date?: string | null; due_time?: string | null; due_exact?: boolean; due_user?: boolean;

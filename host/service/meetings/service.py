@@ -1347,7 +1347,7 @@ class MeetingService:
     def convert_actions(self, mid: str, picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Turn chosen action items into a task (on its date, else today), a reminder (date + time, 09:00 when no
         time was said) or a parked tangent. picks: {index, as: task|reminder|park, date?, time?}. Each item is
-        converted once; returns what was made."""
+        converted once; returns what was made: index, as, id, title and when (date + time; a parked note has none)."""
         m = self.repo.get(mid)
         items = ((m or {}).get("summary") or {}).get("action_items") or []
         if m is None:
@@ -1369,6 +1369,9 @@ class MeetingService:
                 self.refine_task(ref, a["task"])
             elif kind == "reminder":
                 local = datetime.fromisoformat(f"{day}T{hhmm or '09:00'}").replace(tzinfo=tz)
+                if not p.get("date") and not a.get("due_date") and local <= datetime.now(tz):
+                    local += timedelta(days=1)  # no date given and 09:00 today has passed: the next 09:00
+                    day = local.date().isoformat()
                 ref = self.m.tasks.add_reminder(short_title(a["task"], 120), utc_iso(local), tz.key, note)
             elif kind == "park":
                 ref = self.m.tasks.park(short_title(a["task"], 64), f"{note}: {a['task']}")
@@ -1378,7 +1381,9 @@ class MeetingService:
             a.update(status={"park": "parked"}.get(kind, kind), ref_id=ref)
             if p.get("date"):
                 a.update(due_date=day, due_user=True)
-            made.append({"index": i, "as": kind, "id": ref})
+            made.append({"index": i, "as": kind, "id": ref, "title": short_title(a["task"], 120),
+                         "date": None if kind == "park" else day,
+                         "time": {"reminder": hhmm or "09:00", "task": hhmm or None}.get(kind)})
         if made:
             self.repo.update(mid, summary_json=json.dumps(m["summary"]))
             self.m.changed()
