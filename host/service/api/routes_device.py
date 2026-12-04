@@ -189,6 +189,30 @@ async def set_wake(body: WakeIn, req: Request) -> dict[str, Any]:
     return get_wake(req)
 
 
+class DayIn(BaseModel):
+    enabled: bool
+    end: str = Field(default="21:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    start: str = Field(default="06:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+@router.get("/device/day")
+def get_day(req: Request) -> dict[str, Any]:
+    """End of day on PIP: from `end` until `start` the next day, PIP's screens show only what's coming up."""
+    return svc(req).day_settings()
+
+
+@router.put("/device/day")
+def set_day(body: DayIn, req: Request) -> dict[str, Any]:
+    s = svc(req)
+    if body.end == body.start:
+        raise HTTPException(422, "the day can't end at the same time it starts")
+    s.settings.save_prefs(day_end_enabled=body.enabled, day_end=body.end, day_start=body.start)
+    s.apply_day_settings()
+    s.manager.changed("settings", day=s.day_settings())  # re-sends the calendar (with the new times) to PIP
+    s.db.log("INFO", "device", f"end of day {'on: ' + body.end + ' until ' + body.start if body.enabled else 'off'}")
+    return s.day_settings()
+
+
 @router.post("/device/wake/test")
 async def test_wake(req: Request) -> dict[str, Any]:
     """Speak the wake word with Piper straight into PIP's detector (not through the air)."""

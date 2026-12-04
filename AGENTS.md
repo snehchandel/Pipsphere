@@ -115,7 +115,8 @@ is drawn on top, so it never appears twice. Slide buffers + the shown model (~48
 device), allocated on first render; without it screens switch instantly.
 The board lists TODAY's open items, then **COMING UP** (open items of the next 7 days, from CALENDAR_SYNC
 `upcoming`: day, hhmm, title, kind; drawn inverted, white on a chamfered black band, so it never reads as today),
-then the date if there is room. Fonts: DejaVu 11/12/12B/14/14B/16/16B/20B/24B/32B/64 (regenerate with
+then the date if there is room. **End of day** (ADR-051): from CALENDAR_SYNC `day_end` until `day_start`
+(`app_day_over` by PIP's own clock → `ui_model_t.day_over`) the board drops TODAY and the calendar page lists COMING UP. Fonts: DejaVu 11/12/12B/14/14B/16/16B/20B/24B/32B/64 (regenerate with
 `tools/generate_fonts.py`; only Latin-1 + `· — … °` are mapped — avoid other UTF-8 in device strings).
 
 **PIP mascot** (ADR-017): `mascot_pose_t` → `mascot_rig()` (cylinder model: yaw reveals profile/back, arms open
@@ -199,7 +200,7 @@ on 20 ms idle with a partial frame.
 | 0x07 WAKE_EVENT | dev→host | source (0 mic, 1 test), listening flag |
 | 0x10 UI_UPDATE | host→dev | JSON snapshot (`manager.snapshot()`, ≤2 KB): step, timer, toast, error, weather, `activity`/`next_activity`/`done_activity`… |
 | 0x11–0x13 AUDIO_*_OUT | host→dev | Piper speech to the speaker; END with flag byte 1 = abort |
-| 0x14 PLAY_CHIME, 0x15 ALARM_TRIGGER, 0x16 CALENDAR_SYNC | host→dev | chime id / alarm JSON / today's agenda (8 items) + alarms |
+| 0x14 PLAY_CHIME, 0x15 ALARM_TRIGGER, 0x16 CALENDAR_SYNC | host→dev | chime id / alarm JSON / today's agenda (8 items) + `upcoming` + alarms + `day_end`/`day_start` ("HH:MM", "" = off) |
 | 0x17 DEVICE_CONFIG | host→dev | JSON `{"wifi":{"ssid","password"},"wifi_forget","wifi_clear","token":"hex64","wake":{"enabled","word"},"remote":{"host","port","tls"}}` |
 | 0x18 AUTH_RESPONSE | ⇄ | HMAC-SHA256(token, nonce); away link: + PC nonce (48 B), then PIP's proof back (32 B) |
 | 0x19–0x1C PAIR_REQUEST/CHALLENGE/CONFIRM/RESULT | ⇄ | Wi-Fi pairing with the code on PIP's setup screen (ADR-045): X25519 + code-keyed HMAC tags, token under AES-GCM; before authentication, only while PIP shows a code |
@@ -280,7 +281,7 @@ on 20 ms idle with a partial frame.
 - **API** (all under `/api/v1`): health, state, tasks/steps/timer/plan/commit, calendar, reminders, parked,
   confirmation, alarms (+ test, ack, script), voice sessions, speech (preload, say, say.wav), settings (API key,
   Kimi model, preferences), ai (usage, budget, prices), weather, device (diagnostics, framebuffer.png, network,
-  wifi, wake, wake/test, simulate-button), firmware (status, upload, update), error/dismiss, diagnostics/export.
+  wifi, wake, wake/test, day (end of day, ADR-051), simulate-button), firmware (status, upload, update), error/dismiss, diagnostics/export.
   WebSocket: `/ws/events`.
 - **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–012). Add a new
   numbered file; never edit an applied one.
@@ -355,6 +356,10 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   command", seen even before Wi-Fi existed). Never treat that as "unplugged": `AutoTransport` re-opens USB while
   the port is enumerated, uses Wi-Fi only when the cable is gone (or the port is unusable for 10 s), and moves back
   to USB in place. The device answers over USB whenever the PC spoke over USB in the last 3 s (BUG-015).
+- **Only the transport's reader thread closes and reopens the link** (BUG-023): a sender that closed the serial port
+  on a write timeout (PIP rebooting after OTA) killed the reader mid-read, and nothing ever reconnected. Senders only
+  mark the link down; `_run` catches every exception. Never open PIP's port with pyserial defaults (DTR/RTS reset
+  the board) - use `open_serial()`.
 - **Kimi:** k3 models reject `temperature`, sometimes wrap JSON in a list or code fence (`extract_json`), count
   hidden reasoning tokens as output (budget accordingly), and planning takes 18–38 s (watchdogs: host 150 s for
   THINKING, device 180 s).
@@ -446,8 +451,14 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
 - Long-meeting summaries: part-by-part notes beat map-reduce on 5 real meetings (ADR-044).
 - Day summary (ADR-050): unit tests (answer rules, script, a whole session over the API, PIP's mic via LISTEN incl.
   the old-firmware fallback; C tests for LISTEN) and a real run on this PC (Piper through the speakers, the
-  microphone listening and timing out, a reminder made). Firmware 1.10.0 (LISTEN) built, **not yet on the board**;
-  **not yet:** Kokoro on this PC (needs `kokoro-onnx` + the 115 MB download).
+  microphone listening and timing out, a reminder made). LISTEN shipped in firmware 1.11.x (on the board, but a
+  spoken answer through PIP's mic is **not yet tested**); **not yet:** Kokoro on this PC (needs `kokoro-onnx` + the
+  115 MB download).
+- Firmware 1.11.0 (COMING UP inverted, end of day ADR-051, + LISTEN) on hardware via in-app OTA over USB (ota_0):
+  233 s uptime, reset SW, heap 33.8 KB, 0 dropped chunks after `/speech/say`, ~19 FPS; end of day switched the
+  board both ways on PIP's own clock. 1.11.1 (wider day/time gap on the end-of-day calendar page) on hardware via
+  OTA (ota_1): 125 s, heap 33.8 KB, 0 dropped chunks, ~20 FPS; its update exposed BUG-023 (host never reconnected),
+  fixed in the transport. **Not yet on hardware:** the end-of-day calendar page itself (needs a real KEY double press).
 - Wake word: stock Espressif words only; a custom "Hey PIP" needs a trained model (paid service) or a PC-side
   detector (rejected by the user in favour of on-device privacy).
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.

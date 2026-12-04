@@ -1,4 +1,4 @@
-import type { DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
+import type { DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
 
 const BASE = "/api/v1";
 
@@ -94,6 +94,8 @@ export const api = {
     req<AwayInfo>("PUT", "/device/away", { enabled, host, port, listen_port, tls }),
   wake: () => req<WakeInfo>("GET", "/device/wake"),
   setWake: (enabled: boolean, word: string) => req<WakeInfo>("PUT", "/device/wake", { enabled, word }),
+  dayEnd: () => req<DayEndInfo>("GET", "/device/day"),
+  setDayEnd: (enabled: boolean, end: string, start: string) => req<DayEndInfo>("PUT", "/device/day", { enabled, end, start }),
   testWake: () => req<{ word: string; phrase: string; detected: boolean }>("POST", "/device/wake/test"),
   firmware: () => req<FirmwareInfo>("GET", "/firmware"),
   updateFirmware: (source: "build" | "upload") => req<FirmwareInfo>("POST", "/firmware/update", { source }),

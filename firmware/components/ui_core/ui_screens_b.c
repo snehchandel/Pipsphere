@@ -55,9 +55,47 @@ static void kind_mark(rlcd_fb_t *fb, int x, int y, const agenda_item_t *it)
     }
 }
 
+/* after the user's end of day the calendar page lists only what's coming up (the next days' open items) */
+static void daily_coming_up(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
+{
+    ui_chrome_mascot(fb, m, PIP_EXPR_READY, "Later", meta);
+    headline(fb, &FONT_20B, 40, "Coming up", meta);
+    fb_hline(fb, CONTENT_X, 66, CONTENT_W, 2, INK_BLACK);
+    int y = 72;
+    if (m->upcoming_count == 0) {
+        int n = text_draw_wrap(fb, &FONT_14B, CONTENT_X, y + 4, CONTENT_W, 2, 2, "Nothing coming up. Rest well.", INK_BLACK);
+        ui_meta_add(meta, "checklist_rows", CONTENT_X, y + 4, CONTENT_W, n * (FONT_14B.line_h + 2), -1);
+    } else {
+        const int row_h = 20, mx = CONTENT_X + 78, title_x = CONTENT_X + 96;
+        int rows = m->upcoming_count > UI_UPCOMING_MAX ? UI_UPCOMING_MAX : m->upcoming_count;
+        fb_vline(fb, mx + 5, y + 4, rows * row_h - 6, 1, INK_BLACK);
+        for (int i = 0; i < rows; i++) {
+            const upcoming_item_t *u = &m->upcoming[i];
+            int ry = y + i * row_h;
+            text_draw(fb, &FONT_12B, CONTENT_X, ry + 1, u->day, INK_BLACK);
+            text_draw(fb, &FONT_12, CONTENT_X + 36, ry + 1, u->hhmm[0] ? u->hhmm : "any", INK_BLACK);
+            agenda_item_t it = {.kind = u->kind};
+            fb_fill_rect(fb, mx - 1, ry + 1, 13, 14, INK_WHITE);
+            kind_mark(fb, mx, ry, &it);
+            text_draw_fit(fb, &FONT_12B, title_x, ry + 1, CONTENT_R - title_x, u->title, INK_BLACK);
+        }
+        ui_meta_add(meta, "checklist_rows", CONTENT_X, y, CONTENT_W, rows * row_h, -1);
+    }
+    char sum[48];
+    snprintf(sum, sizeof sum, "Today is done \xC2\xB7 Parked: %u", (unsigned)m->parked_count);
+    text_draw_fit(fb, &FONT_11, CONTENT_X, 240, CONTENT_W, sum, INK_BLACK);
+    ui_meta_add(meta, "summary_text", CONTENT_X, 240, CONTENT_W, FONT_11.line_h, -1);
+    ui_hint_t h[] = {{ICON_ARROW, "Focus"}, {ICON_CYCLE, "2x: Back"}};
+    ui_chrome_bar(fb, m, h, 2, meta);
+}
+
 void ui_screen_daily(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
 {
     ui_chrome_top(fb, m, meta);
+    if (m->day_over) {
+        daily_coming_up(fb, m, meta);
+        return;
+    }
     ui_chrome_mascot(fb, m, PIP_EXPR_READY, "Today", meta);
     const char *date = m->date_label[0] ? m->date_label : "Today";
     headline(fb, &FONT_20B, 40, date, meta);

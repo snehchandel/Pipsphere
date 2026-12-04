@@ -19,6 +19,7 @@ from .alarms.audio import AlarmAudio
 from .alarms.nudges import NudgeScheduler
 from .alarms.scheduler import AlarmScheduler
 from .api.ws import WsHub
+from .calendar.agenda import day_window
 from .capture.pc import PcRecorder
 from .capture.stream import StreamRecorder
 from .config import Settings
@@ -80,6 +81,7 @@ class Services:
         data_dir = Path(settings.pip_db_path).parent if settings.pip_db_path != ":memory:" else Path(settings.pip_voices_dir).parent
         self.alarm_audio = AlarmAudio(self, data_dir / "alarm_audio")
         self.manager.voice_for_style = self.alarm_voice
+        self.apply_day_settings()
         self.weather = WeatherService(settings, self.manager)
         self.cost = CostMeter(self.db, settings)
         self.link.on_link_up = self._on_link_up
@@ -224,6 +226,19 @@ class Services:
         p = self.settings.prefs()
         word = str(p.get("wake_word") or "hiesp")
         return {"enabled": bool(p.get("wake_enabled", True)), "word": word if word in self.WAKE_WORDS else "hiesp"}
+
+    DAY_END_DEFAULT, DAY_START_DEFAULT = "21:00", "06:00"
+
+    def day_settings(self) -> dict[str, Any]:
+        """End of day on PIP: from `end` until `start` the next day, PIP shows only what's coming up."""
+        p = self.settings.prefs()
+        return {"enabled": bool(p.get("day_end_enabled", False)),
+                "end": str(p.get("day_end") or self.DAY_END_DEFAULT),
+                "start": str(p.get("day_start") or self.DAY_START_DEFAULT)}
+
+    def apply_day_settings(self) -> None:
+        d = self.day_settings()
+        self.manager.day_window = day_window(d["end"], d["start"]) if d["enabled"] else ("", "")
 
     def away_settings(self) -> dict[str, Any]:
         """Away link: the public address PIP dials when it is not on the home network, and where we listen."""

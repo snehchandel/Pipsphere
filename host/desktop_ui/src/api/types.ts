@@ -206,6 +206,9 @@ export interface WakeInfo {
   device: { enabled?: boolean; ready?: boolean; word?: string; hits?: number; words?: string[] };
 }
 
+/** End of day on PIP: from `end` until `start` the next day PIP shows only what's coming up ("HH:MM"). */
+export interface DayEndInfo { enabled: boolean; end: string; start: string }
+
 export type Activity = "BRAIN_DUMP" | "CALENDAR" | "FOCUS" | "ALARMS";
 export interface Place { name: string; admin1: string; country: string; latitude: number; longitude: number }
 export interface WeatherInfo {

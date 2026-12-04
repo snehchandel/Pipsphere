@@ -66,7 +66,9 @@ class DeviceTransport(ABC):
             try:
                 self._write(data)
             except OSError as e:
-                self._mark_down(e)
+                # only the reader thread closes the link: closing a serial port under a read in progress killed
+                # the reader on Windows (write timeout during an OTA reboot), and nothing ever reconnected
+                self._mark_down(e, close=False)
                 raise ConnectionError(str(e)) from e
             return seq
 
@@ -78,29 +80,38 @@ class DeviceTransport(ABC):
             pass
         self.connected = False
 
-    def _mark_down(self, err: Exception) -> None:
+    def _mark_down(self, err: Exception, close: bool = True) -> None:
         self.down_at = time.monotonic()
         if self.connected:
             log.info("%s link down: %s", self.kind, err)
             self.disconnects += 1
-        self._safe_close()
+        if close:
+            self._safe_close()
+        else:
+            self.connected = False  # the reader thread closes it and opens it again
 
     def _run(self) -> None:
         while not self._stop.is_set():
             if not self.connected:
                 try:
+                    self._safe_close()  # a link a sender marked down is closed here, by this thread
                     self._open()
                     self.parser = FrameParser()
                     self.connected = True
                     log.info("%s link up", self.kind)
-                except OSError as e:
-                    log.debug("%s open failed: %s", self.kind, e)
+                except Exception as e:  # noqa: BLE001 - the reader must never die: it is the only one that reconnects
+                    (log.debug if isinstance(e, OSError) else log.exception)("%s open failed: %s", self.kind, e)
                     self._stop.wait(1.0)
                     continue
             try:
                 data = self._read()
             except OSError as e:
                 self._mark_down(e)
+                continue
+            except Exception as e:  # noqa: BLE001 - e.g. a driver error from a port that vanished mid-read
+                log.exception("%s read failed", self.kind)
+                self._mark_down(e)
+                self._stop.wait(0.2)
                 continue
             if not data:
                 if self.parser.buf and time.monotonic() - self.last_rx >= 0.02:

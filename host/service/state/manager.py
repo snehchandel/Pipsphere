@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -47,6 +47,9 @@ class DeviceStateManager(ActionsMixin, ReconcileMixin):
         self.weather: dict[str, Any] = {}            # outdoor conditions pushed to the device
         self.ack: dict[str, Any] | None = None       # "Alarm set · Wed 05:00" confirmation toast
         self.voice_detect: dict[str, Any] | None = None  # activity heard after the wake word {stream, activity}
+        # the user's day ("HH:MM" end, "HH:MM" start) or ("", ""): PIP shows only what's coming up in between
+        self.day_window: tuple[str, str] = ("", "")
+        self._day_key: date | None = None  # the user's current day; a new one re-sends the calendar
         self._ack_seq = int(time.time()) % 1_000_000_000  # unique across host restarts: the device shows each id once
         # chooses the Piper voice for a voice alarm ("female"/"male"); Services wires this to user prefs
         self.voice_for_style: Callable[[str], str | None] = lambda style: None

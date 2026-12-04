@@ -14,6 +14,21 @@ static void ack(app_t *a, uint16_t ref, uint8_t status)
 
 #define GETS(key, field) (void)jm_get_str(j, n, key, field, sizeof(field))
 
+/* "HH:MM" -> minutes after midnight, -1 when empty or malformed */
+static int parse_hhmm(const char *s)
+{
+    for (int i = 0; i < 5; i++) {
+        if (i == 2 ? s[i] != ':' : (s[i] < '0' || s[i] > '9')) {
+            return -1;
+        }
+    }
+    if (s[5] != 0) {
+        return -1;
+    }
+    int h = (s[0] - '0') * 10 + (s[1] - '0'), mi = (s[3] - '0') * 10 + (s[4] - '0');
+    return h < 24 && mi < 60 ? h * 60 + mi : -1;
+}
+
 void app_apply_ui_update(app_t *a, const char *j, size_t n)
 {
     ui_model_t *m = &a->m;
@@ -125,6 +140,17 @@ void app_apply_calendar(app_t *a, const char *j, size_t n)
         a->calendar_rev = (uint32_t)v;
     }
     GETS("date_label", m->date_label);
+    /* the user's day: "HH:MM" end and start; missing or "" = off (an older host never hides today) */
+    char hm[8] = "";
+    int end_min = jm_get_str(j, n, "day_end", hm, sizeof hm) ? parse_hhmm(hm) : -1;
+    hm[0] = 0;
+    int start_min = jm_get_str(j, n, "day_start", hm, sizeof hm) ? parse_hhmm(hm) : -1;
+    a->day_win = end_min >= 0 && start_min >= 0 && end_min != start_min;
+    a->day_end_min = (uint16_t)(end_min > 0 ? end_min : 0);
+    a->day_start_min = (uint16_t)(start_min > 0 ? start_min : 0);
+    if (!a->day_win && m->day_over) {
+        m->day_over = false;
+    }
     if (jm_get_long(j, n, "tomorrow_count", &v)) m->tomorrow_count = (uint8_t)v;
     if (jm_get_long(j, n, "parked_count", &v)) m->parked_count = (uint16_t)v;
     jm_span_t arr, el;

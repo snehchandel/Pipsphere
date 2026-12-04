@@ -1,7 +1,7 @@
-import { CheckCircle2, CloudUpload, Globe, Mic, RefreshCw, Wifi, WifiOff, X } from "lucide-react";
+import { CheckCircle2, CloudUpload, Globe, Mic, Moon, RefreshCw, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { AwayInfo, FirmwareInfo, NetworkInfo, WakeInfo } from "../api/types";
+import type { AwayInfo, DayEndInfo, FirmwareInfo, NetworkInfo, WakeInfo } from "../api/types";
 import { useLive } from "../api/live";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select } from "./ui/primitives";
@@ -217,6 +217,42 @@ export function FirmwareCard() {
       <Button size="sm" disabled={running} onClick={() => file.current?.click()}><CloudUpload size={14} aria-hidden /> Upload .bin</Button>
       <p className="mt-2 text-xs text-muted">Works over USB or Wi-Fi (about 10-20 s). PIP checks the image, restarts into it, and goes back to the
         previous version by itself if the new one doesn't start properly.</p>
+    </Card>
+  );
+}
+
+/** End of day: from this time until the next day starts, PIP's screens show only what's coming up. */
+export function DayEndCard() {
+  const { run } = useLive();
+  const [d, setD] = useState<DayEndInfo | null>(null);
+  const [end, setEnd] = useState("21:00");
+  const [start, setStart] = useState("06:00");
+  const load = (r: DayEndInfo) => { setD(r); setEnd(r.end); setStart(r.start); };
+  useEffect(() => { void api.dayEnd().then(load).catch(() => undefined); }, []);
+  if (!d) return null;
+  const save = async (enabled: boolean) => { const r = await run(() => api.setDayEnd(enabled, end, start)); if (r) load(r); };
+  const same = end === start;
+  const changed = end !== d.end || start !== d.start;
+  return (
+    <Card aria-label="End of day">
+      <CardTitle aside={<Badge tone={d.enabled ? "ok" : "neutral"}>{d.enabled ? `Ends ${d.end}` : "Off"}</Badge>}>
+        <span className="inline-flex items-center gap-1.5"><Moon size={15} aria-hidden /> End of day</span></CardTitle>
+      <div className="mb-3 flex items-center gap-2 text-sm">
+        <input id="day-end-on" type="checkbox" className="h-4 w-4 accent-ink" checked={d.enabled} disabled={same}
+          onChange={(e) => void save(e.target.checked)} />
+        <label htmlFor="day-end-on">After my day ends, show only what's coming up on PIP</label>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[9rem_9rem_auto] sm:items-end">
+        <div><Label htmlFor="day-end">My day ends at</Label>
+          <Input id="day-end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+        <div><Label htmlFor="day-start">Next day starts at</Label>
+          <Input id="day-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+        {d.enabled && <Button variant="primary" className="sm:justify-self-start" disabled={!changed || same || !end || !start} onClick={() => void save(true)}>Save</Button>}
+      </div>
+      {same && <p className="mt-2 text-xs text-danger" role="alert">The day can't end at the same time it starts.</p>}
+      <p className="mt-2 text-xs text-muted">From {end || "--:--"} until {start || "--:--"} PIP hides today's list: the board and the
+        calendar page show only what's coming up. When your next day starts, today and coming up are back. PIP switches by its
+        own clock, so it works without this PC too.</p>
     </Card>
   );
 }

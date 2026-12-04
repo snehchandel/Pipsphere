@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
-import { AwayCard, ConnectionCard, FirmwareCard } from "../components/DeviceCards";
+import { AwayCard, ConnectionCard, DayEndCard, FirmwareCard } from "../components/DeviceCards";
 import { RlcdMirror } from "../components/RlcdMirror";
 import { PipWizard } from "../components/wizards";
 import { Button } from "../components/ui/button";
@@ -74,6 +74,7 @@ export default function DeviceView() {
         </div>
         <div className="space-y-5">
         <ConnectionCard />
+        <DayEndCard />
         <AwayCard />
         <FirmwareCard />
         <Card aria-label="Telemetry">

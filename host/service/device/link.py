@@ -180,7 +180,7 @@ class DeviceLink:
         self.send_json(FrameType.UI_UPDATE, self.m.snapshot())
         self.send_json(FrameType.CALENDAR_SYNC, calendar_sync(
             self.m.tasks.list_tasks(), self.m.tasks.reminders(), self.m.alarms.list(), len(self.m.tasks.parked()),
-            self.m.tz, self.m.revision))
+            self.m.tz, self.m.revision, *self.m.day_window))
 
     def _check_device_state(self, hb: Heartbeat) -> None:
         """PIP restarted (uptime went backwards) or is behind on state: send everything again.

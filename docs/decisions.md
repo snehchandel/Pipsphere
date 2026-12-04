@@ -882,3 +882,23 @@ random picks from a library.
   daily time (prefs `daily_summary_time`; waits while a focus timer, recording, alarm or overlay is on, up to 1 h).
 - **Not yet:** LISTEN on the real board (firmware 1.10.0 built, not installed); a local-AI
   (Ollama) retelling of the script; real Kokoro timing on this PC (the files were not downloaded yet).
+
+## ADR-051 — End of day on PIP: only what's coming up until the next day starts
+- **Why:** the owner wants to set an end-of-day time in the app; after it PIP should show only what's coming up,
+  and once their next day starts (a time they also set), today and coming up again. In the evening the day's
+  leftovers are noise; tomorrow is what matters.
+- **How:** prefs `day_end_enabled`, `day_end`, `day_start` ("HH:MM", default off, 21:00 / 06:00), Device ->
+  End of day, `GET/PUT /api/v1/device/day`. CALENDAR_SYNC carries `day_end`/`day_start` ("" = off; JSON, so no new
+  frame type and older firmware ignores them). **PIP decides by its own clock** (`app_day_over`, window from
+  end until start, wrapping midnight; `ui_model_t.day_over`), so the switch happens on time without the PC. While
+  the day is over the board drops TODAY ("Your day is done. Here's what's coming up.") and the calendar page
+  (KEY double) lists COMING UP instead of today's timeline. A focus step in progress still shows as "Next:".
+- **Which day is "today":** the PC's, with the user's day as the boundary (`calendar/agenda.py: logical_today`):
+  before `day_start` it is still yesterday, so at 01:30 with a 06:00 start the new date's items are in COMING UP,
+  not hidden in a TODAY PIP doesn't show. The footer date is the calendar date. The host's 1 Hz tick re-sends the
+  calendar when that day changes (at midnight too when the feature is off; before, a PIP left on overnight kept
+  yesterday's list until something else changed).
+- **Alternatives rejected:** the PC filtering the lists and pushing at the right moments (a PIP away from the PC or
+  on battery would never switch); an end time only, with midnight as the new day (the owner wants their own start).
+- **Verified:** firmware 1.11.0 on the board via OTA: a just-passed end time hid TODAY and moved today's open item
+  into COMING UP within a few seconds; at the start time the normal board came back with the real date.

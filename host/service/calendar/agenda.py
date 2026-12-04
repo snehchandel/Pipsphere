@@ -1,6 +1,7 @@
 """Builds the device CALENDAR_SYNC payload and the desktop Today/Tomorrow/calendar views."""
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -62,15 +63,38 @@ def upcoming_items(tasks: list[dict[str, Any]], reminders: list[dict[str, Any]],
     return out
 
 
+HHMM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def day_window(day_end: str, day_start: str) -> tuple[str, str]:
+    """The user's day as ("HH:MM" end, "HH:MM" start), or ("", "") when off or not a usable window."""
+    if HHMM_RE.match(day_end or "") and HHMM_RE.match(day_start or "") and day_end != day_start:
+        return day_end, day_start
+    return "", ""
+
+
+def logical_today(now: datetime, day_start: str = "") -> date:
+    """The user's "today": before their day starts (e.g. 01:30 with a 06:00 start) it is still yesterday, so the
+    new date's items stay in "coming up" until the day begins."""
+    if day_start and HHMM_RE.match(day_start) and now.strftime("%H:%M") < day_start:
+        return now.date() - timedelta(days=1)
+    return now.date()
+
+
 def calendar_sync(tasks: list[dict[str, Any]], reminders: list[dict[str, Any]], alarms: list[dict[str, Any]],
-                  parked_count: int, tz: ZoneInfo, rev: int) -> dict[str, Any]:
-    today = datetime.now(tz).date()
+                  parked_count: int, tz: ZoneInfo, rev: int, day_end: str = "", day_start: str = "",
+                  now: datetime | None = None) -> dict[str, Any]:
+    day_end, day_start = day_window(day_end, day_start)
+    now = now or datetime.now(tz)
+    today = logical_today(now, day_start)
     t_items = day_items(tasks, reminders, alarms, today, tz)
     tomorrow = day_items(tasks, reminders, alarms, today + timedelta(days=1), tz)
     return {
         "upcoming": upcoming_items(tasks, reminders, alarms, today, tz),
+        # PIP hides today from day_end until day_start by its own clock ("" = never)
+        "day_end": day_end, "day_start": day_start,
         "rev": rev,
-        "date_label": today.strftime("%a, %b ") + str(today.day),
+        "date_label": now.strftime("%a, %b ") + str(now.day),  # the calendar date, even before the user's day starts
         "today": [{"id": i["id"][:23], "title": i["title"][:39], "hhmm": i["hhmm"], "kind": i["kind"],
                    "done": i["done"]} for i in t_items[:8]],
         "tomorrow_count": len(tomorrow),

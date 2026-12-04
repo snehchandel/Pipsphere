@@ -273,6 +273,12 @@ static int agenda_open(const ui_model_t *m)
 #define BOARD_SEC_H (FONT_11.line_h + 1)
 #define BOARD_FOOT_Y (BOARD_B - 7 - FONT_11.line_h)
 #define BOARD_LIST_B (BOARD_B - 5)
+/* COMING UP is inverted (white on a chamfered black band) so the next days never read as today. The band
+ * ends 2 px higher than the list could, so its corners clear the bezel's chamfered inner line */
+#define UP_BAND_X (BOARD_TX - 3)
+#define UP_BAND_W (BOARD_R - 7 - UP_BAND_X + 1)
+#define UP_BAND_C 5
+#define UP_LIST_B (BOARD_LIST_B - 2)
 
 /* lay the board out: today's open items, then what's coming up (at least one row of it when there is any),
  * then the date if there is room left */
@@ -280,6 +286,9 @@ static void board_layout(const ui_model_t *m, board_t *b)
 {
     if (m->has_active_step) {
         snprintf(b->msg, sizeof b->msg, "Next: %s (%um)", m->step_title, (unsigned)((m->remaining_ms + 59999u) / 60000u));
+    } else if (m->day_over) { /* after the user's end of day only what's coming up is on the board */
+        snprintf(b->msg, sizeof b->msg, "%s", m->upcoming_count ? "Your day is done. Here's what's coming up."
+                                                                : "Your day is done. Rest well.");
     } else {
         snprintf(b->msg, sizeof b->msg, "%s",
                  m->link == LINK_TETHERED ? "Hold KEY and tell me what's on your mind."
@@ -287,19 +296,19 @@ static void board_layout(const ui_model_t *m, board_t *b)
     }
     b->msg_lines = text_draw_wrap(NULL, &FONT_12B, 0, 0, BOARD_TW, 3, 2, b->msg, INK_BLACK);
     int y = BOARD_HEAD_Y + FONT_24B.line_h + 3 + b->msg_lines * (FONT_12B.line_h + 2);
-    int open = agenda_open(m), up = m->upcoming_count;
+    int open = m->day_over ? 0 : agenda_open(m), up = m->upcoming_count;
     b->today_rows = b->up_rows = 0;
     if (open > 0) {
         y += 6 + BOARD_SEC_H;
-        int reserve = up > 0 ? 4 + BOARD_SEC_H + BOARD_ROW_H : 0;
+        int reserve = up > 0 ? 4 + BOARD_SEC_H + BOARD_ROW_H + (BOARD_LIST_B - UP_LIST_B) : 0;
         int fit = (BOARD_LIST_B - y - reserve) / BOARD_ROW_H;
         b->today_rows = open < fit ? open : (fit > 1 ? fit : 1);
         y += b->today_rows * BOARD_ROW_H;
     }
     int gap = open > 0 ? 4 : 6;
-    if (up > 0 && y + gap + BOARD_SEC_H + BOARD_ROW_H <= BOARD_LIST_B) {
+    if (up > 0 && y + gap + BOARD_SEC_H + BOARD_ROW_H <= UP_LIST_B) {
         y += gap + BOARD_SEC_H;
-        int fit = (BOARD_LIST_B - y) / BOARD_ROW_H;
+        int fit = (UP_LIST_B - y) / BOARD_ROW_H;
         b->up_rows = up < fit ? up : fit;
         y += b->up_rows * BOARD_ROW_H;
     }
@@ -307,17 +316,17 @@ static void board_layout(const ui_model_t *m, board_t *b)
 }
 
 /* "TODAY -------------- +2 more" */
-static void section_head(rlcd_fb_t *fb, int y, const char *label, int more)
+static void section_head(rlcd_fb_t *fb, int y, const char *label, int more, ink_t ink)
 {
     int lw = text_width(&FONT_11, label), mw = 0;
-    text_draw(fb, &FONT_11, BOARD_TX, y, label, INK_BLACK);
+    text_draw(fb, &FONT_11, BOARD_TX, y, label, ink);
     if (more > 0) { /* the rest is one double press away */
         char buf[24];
         snprintf(buf, sizeof buf, "+%d more", more);
         mw = text_width(&FONT_11, buf) + 6;
-        text_draw(fb, &FONT_11, BOARD_TX + BOARD_TW - mw + 6, y, buf, INK_BLACK);
+        text_draw(fb, &FONT_11, BOARD_TX + BOARD_TW - mw + 6, y, buf, ink);
     }
-    fb_hline(fb, BOARD_TX + lw + 6, y + 7, BOARD_TW - lw - 6 - mw, 1, INK_BLACK);
+    fb_hline(fb, BOARD_TX + lw + 6, y + 7, BOARD_TW - lw - 6 - mw, 1, ink);
 }
 
 /* free-standing holo-monitor on short legs: PIP can walk behind it (only its feet show underneath) */
@@ -341,7 +350,7 @@ static void board_draw(rlcd_fb_t *fb, const ui_model_t *m, const board_t *b, ui_
     if (b->today_rows > 0) {
         y += 6;
         int y0 = y;
-        section_head(fb, y, "TODAY", agenda_open(m) - b->today_rows);
+        section_head(fb, y, "TODAY", agenda_open(m) - b->today_rows, INK_BLACK);
         y += BOARD_SEC_H;
         int shown = 0;
         for (int i = 0; i < m->today_count && shown < b->today_rows; i++) {
@@ -359,15 +368,16 @@ static void board_draw(rlcd_fb_t *fb, const ui_model_t *m, const board_t *b, ui_
     if (b->up_rows > 0) {
         y += b->today_rows > 0 ? 4 : 6;
         int y0 = y;
-        section_head(fb, y, "COMING UP", m->upcoming_count - b->up_rows);
+        chamfer_fill(fb, UP_BAND_X, y0 - 2, UP_BAND_W, 2 + BOARD_SEC_H + b->up_rows * BOARD_ROW_H, UP_BAND_C, INK_BLACK);
+        section_head(fb, y, "COMING UP", m->upcoming_count - b->up_rows, INK_WHITE);
         y += BOARD_SEC_H;
         for (int i = 0; i < b->up_rows; i++) {
             const upcoming_item_t *it = &m->upcoming[i];
-            text_draw(fb, &FONT_12B, BOARD_TX, y, it->day, INK_BLACK);
+            text_draw(fb, &FONT_12B, BOARD_TX, y, it->day, INK_WHITE);
             int tx = BOARD_TX + 32;
-            text_draw(fb, &FONT_12, tx, y, it->hhmm[0] ? it->hhmm : "any", INK_BLACK);
+            text_draw(fb, &FONT_12, tx, y, it->hhmm[0] ? it->hhmm : "any", INK_WHITE);
             tx += 40;
-            text_draw_fit(fb, &FONT_12, tx, y, BOARD_TX + BOARD_TW - tx, it->title, INK_BLACK);
+            text_draw_fit(fb, &FONT_12, tx, y, BOARD_TX + BOARD_TW - tx, it->title, INK_WHITE);
             y += BOARD_ROW_H;
         }
         ui_meta_add(meta, "upcoming_preview", BOARD_TX, y0, BOARD_TW, y - y0, board);

@@ -120,6 +120,7 @@ typedef struct {
     uint8_t tomorrow_count;
     upcoming_item_t upcoming[UI_UPCOMING_MAX];
     uint8_t upcoming_count;
+    bool day_over; /* past the user's end of day (until their next day starts): show only what's coming up */
 
     bool batt_valid;
     uint8_t batt_pct;

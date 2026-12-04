@@ -514,6 +514,38 @@ int main(void)
     CHECK(strcmp(A.m.upcoming[0].day, "Wed") == 0 && strcmp(A.m.upcoming[0].hhmm, "05:00") == 0);
     CHECK(strcmp(A.m.upcoming[1].title, "Dentist") == 0 && A.m.upcoming[1].hhmm[0] == 0);
 
+    /* the user's day: from day_end until day_start PIP shows only what's coming up (the window may wrap midnight) */
+    CHECK(!app_day_over(20 * 60 + 59, 21 * 60, 6 * 60));
+    CHECK(app_day_over(21 * 60, 21 * 60, 6 * 60));
+    CHECK(app_day_over(2 * 60, 21 * 60, 6 * 60));
+    CHECK(!app_day_over(6 * 60, 21 * 60, 6 * 60));
+    CHECK(app_day_over(3 * 60, 2 * 60, 8 * 60)); /* a night owl: day ends at 02:00, starts at 08:00 */
+    CHECK(!app_day_over(1 * 60, 2 * 60, 8 * 60));
+    CHECK(!app_day_over(9 * 60, 9 * 60, 9 * 60));
+    CHECK(!A.m.day_over && !A.day_win); /* a calendar without day_end/day_start (older host): never hidden */
+    frame(&A, PIP_UI_UPDATE, 0, 55, "{\"rev\":99,\"tz_offset_min\":0}");
+    frame(&A, PIP_CALENDAR_SYNC, 0, 56,
+          "{\"rev\":3,\"day_end\":\"21:00\",\"day_start\":\"06:00\",\"today\":[{\"id\":\"t2\",\"title\":\"Call mum\","
+          "\"hhmm\":\"\",\"kind\":0,\"done\":false}],\"upcoming\":[{\"day\":\"Wed\",\"hhmm\":\"\",\"title\":\"Dentist\","
+          "\"kind\":0}]}");
+    CHECK(A.day_win && A.day_end_min == 21 * 60 && A.day_start_min == 6 * 60);
+    app_set_epoch(&A, 1763928000u - 60u); /* 19:59 UTC */
+    app_tick(&A, A.now_ms + 10u);
+    CHECK(!A.m.day_over);
+    app_set_epoch(&A, 1763928000u + 3600u); /* 21:00: the day is over, by PIP's own clock */
+    app_tick(&A, A.now_ms + 10u);
+    CHECK(A.m.day_over);
+    app_set_epoch(&A, 1763928000u + 10u * 3600u); /* 06:00 the next morning: a new day */
+    app_tick(&A, A.now_ms + 10u);
+    CHECK(!A.m.day_over);
+    app_set_epoch(&A, 1763928000u + 3600u);
+    app_tick(&A, A.now_ms + 10u);
+    CHECK(A.m.day_over);
+    frame(&A, PIP_CALENDAR_SYNC, 0, 57, "{\"rev\":4,\"day_end\":\"\",\"day_start\":\"\",\"today\":[],\"upcoming\":[]}");
+    CHECK(!A.day_win && !A.m.day_over); /* turned off in the app: today shows again at once */
+    frame(&A, PIP_CALENDAR_SYNC, 0, 58, "{\"rev\":5,\"day_end\":\"7:00\",\"day_start\":\"06:00\",\"today\":[],\"upcoming\":[]}");
+    CHECK(!A.day_win); /* malformed time: off */
+
     /* screen changes slide: frames keep coming for SLIDE_MS, then the plain new screen */
     static rlcd_fb_t plain;
     uint32_t t = A.now_ms + 1000u;

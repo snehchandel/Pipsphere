@@ -48,7 +48,13 @@ host**.
   leans in). Its little symbols (focus lines, Zzz, ?, !, hearts, notes, sparkles) are animated too.
 - **Today's calendar:** double-click KEY. A timeline of today (time, task/reminder/alarm mark, title; done items
   crossed out) with a marker for "now". The Let's Focus board also lists today's open items, then **Coming up** (the next days:
-  "Wed 05:00 Gym wake-up"), with "+2 more" when there are more than fit, and today's date when there is room.
+  "Wed 10:30 Dentist", in white on a black band so it never reads as today), with "+2 more" when there are more
+  than fit, and today's date when there is room.
+- **End of day:** in the app, Device → End of day, set when your day ends and when your next day starts (for example
+  21:00 and 06:00) and tick the box. From the end time PIP hides today's list: the board says "Your day is done" and
+  shows only Coming up, and double-clicking KEY shows Coming up instead of today's timeline. When your next day
+  starts, today and Coming up are back. Items dated after midnight count as coming up until your day starts. PIP
+  switches by its own clock, so this works away from the PC too.
 - **Easter eggs:** every now and then PIP vanishes in a puff of smoke and one of its relatives drops by - a wind-up
   tin-toy ancestor, or a 1960s cabinet computer that prints you a "HI!". And on a really bad day (the error screen)
   PIP may lose patience with its posh potato battery (monocle, bow tie, a bulb that won't stay lit) and

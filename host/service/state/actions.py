@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from ..calendar.agenda import logical_today
+
 if TYPE_CHECKING:
     from .manager import DeviceStateManager
 
@@ -292,4 +294,11 @@ class ActionsMixin:
             if self.overlay == "BREAK" and self.brk.expired():
                 self.end_break()
                 return True
+            # a new day (midnight, or the user's own start of day): PIP gets the new today + coming up
+            day = logical_today(datetime.now(self.tz), self.day_window[1])
+            if self._day_key is not None and day != self._day_key:
+                self._day_key = day
+                self.changed("day_changed", day=day.isoformat())
+                return True
+            self._day_key = day
             return False

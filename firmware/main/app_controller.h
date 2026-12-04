@@ -22,7 +22,7 @@
 #define APP_RING_CHIME_FOR_MS 60000u /* ...for one minute */
 #define APP_ALARMS_MAX 8
 #define APP_INDOOR_HOLD_MS (5u * 60u * 1000u) /* keep showing the last good indoor reading this long */
-#define APP_FW_VERSION "1.10.0" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
+#define APP_FW_VERSION "1.11.1" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
 
 typedef enum {
     CHIME_START = 1, CHIME_DONE, CHIME_PAUSE, CHIME_ALARM, CHIME_OFFLINE, CHIME_CONFIRM,
@@ -106,6 +106,10 @@ typedef struct {
     uint32_t epoch_s_at;  /* epoch seconds at epoch_ms_at */
     uint32_t epoch_ms_at;
     int16_t tz_offset_min;
+    /* the user's day (CALENDAR_SYNC day_end/day_start): from day_end until day_start PIP shows only what's coming
+     * up. Minutes after local midnight; the window may wrap past midnight */
+    bool day_win;
+    uint16_t day_end_min, day_start_min;
 
     char next_step_id[24];
     uint32_t idle_since_ms;
@@ -161,6 +165,8 @@ void app_button_sample(app_t *a, btn_id_t btn, bool pressed, uint32_t now_ms);
 void app_on_gesture(app_t *a, const gesture_event_t *e);
 void app_on_frame(app_t *a, const pip_frame_t *f);
 void app_set_epoch(app_t *a, uint32_t epoch_s);
+/* Is the user's day over at local minute now_min? From end_min (inclusive) until start_min, wrapping midnight. */
+bool app_day_over(uint16_t now_min, uint16_t end_min, uint16_t start_min);
 uint32_t app_epoch_now(const app_t *a);
 void app_set_battery(app_t *a, int pct);
 void app_set_audio_level(app_t *a, uint8_t level);

@@ -163,6 +163,15 @@ static void focus_cues(app_t *a, uint32_t before_s, uint32_t after_s)
     }
 }
 
+bool app_day_over(uint16_t now_min, uint16_t end_min, uint16_t start_min)
+{
+    if (end_min == start_min) {
+        return false;
+    }
+    return end_min < start_min ? now_min >= end_min && now_min < start_min /* e.g. 02:00 - 08:00 */
+                               : now_min >= end_min || now_min < start_min; /* e.g. 21:00 - 06:00 */
+}
+
 static void update_clock(app_t *a)
 {
     if (!a->epoch_valid) {
@@ -171,6 +180,11 @@ static void update_clock(app_t *a)
     int64_t local = (int64_t)app_epoch_now(a) + (int64_t)a->tz_offset_min * 60;
     uint32_t sod = (uint32_t)(local % 86400);
     uint8_t hh = (uint8_t)(sod / 3600u), mm = (uint8_t)((sod / 60u) % 60u);
+    bool over = a->day_win && app_day_over((uint16_t)(sod / 60u), a->day_end_min, a->day_start_min);
+    if (over != a->m.day_over) {
+        a->m.day_over = over;
+        a->dirty = true;
+    }
     if (!a->m.clock_valid || hh != a->m.hh || mm != a->m.mm) {
         a->m.clock_valid = true;
         a->m.hh = hh;
