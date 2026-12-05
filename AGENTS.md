@@ -312,6 +312,15 @@ firmware (the image is bundled for the updater). `tools/smoke_exe.py <exe> --gpu
 Runtime dependencies belong in `host/requirements-runtime.txt` (what gets bundled); a new lazily imported module
 or data file may need an entry in `tools/pip.spec`. Install over the old version to update; data is kept.
 
+**macOS app (PIP.app + .dmg, ADR-050):** on a Mac with `.venv` on Python 3.11+ and Node.js 20.19+:
+```bash
+tools/build_mac.sh          # UI -> PyInstaller (same pip.spec) -> smoke test -> build/app/PIP-<version>-macos-<arch>.dmg
+.venv/bin/python tools/pip_tray.pyw   # or run it from the repository (window + menu bar icon)
+```
+Output: `build/app/dist/PIP.app` (~230 MB) and the `.dmg` (~100 MB). Data: `~/Library/Application Support/PIP`.
+A `host/desktop_ui/node_modules` installed on Windows (e.g. a copied folder) lacks the Mac's native build tools
+("Cannot find native binding"): delete it and run `npm ci` on the Mac; the lockfile has every platform.
+
 **Updating firmware on the board:** bump the version (rule 7), build, then either
 - app: Device → Firmware → *Update PIP* (or `POST /api/v1/firmware/update {"source":"build"}`), ~25 s over USB; or
 - USB flash (partition/bootloader changes, recovery): stop the tray app (packaged: `Stop-Process -Name PIP`; repo:
@@ -443,6 +452,10 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
 - Long-meeting summaries: part-by-part notes beat map-reduce on 5 real meetings (ADR-044).
 - Wake word: stock Espressif words only; a custom "Hey PIP" needs a trained model (paid service) or a PC-side
   detector (rejected by the user in favour of on-device privacy).
+- macOS (ADR-050): PIP.app 1.3.0 built on Apple silicon (macOS 27); `smoke_exe.py` passes (service, UI, MCP,
+  4 CoreAudio microphones, Whisper small.en on cpu/int8, second start hands over). From the repository: window +
+  menu bar icon, in-app restart in 3 s; 298 unit/protocol tests pass. **Not yet:** the board over USB/Wi-Fi to a
+  Mac, Piper voices on the Mac, a Developer ID signature + notarization, a universal build.
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.
 - Prices in `ai_cost.py` are list prices from Nov 2026 web sources (the highspeed cached rate is an assumption);
   the user can edit them in Settings.

@@ -840,3 +840,25 @@ random picks from a library.
   settings sections, segmented controls) are a soft blue fill instead of a solid dark block; progress bars use the
   accent. Inner list items are soft grey fills instead of outlined boxes; dialogs and menus float on shadows.
 - **Not changed:** the device UI, the device mirror, meeting speaker colours, the light/dark mechanism (ADR-047).
+
+## ADR-050 — PIP Companion on macOS (PIP.app)
+- **Why:** the owner wants to run PIP on a Mac. The host service, speech and meetings were already portable; only
+  the desktop shell (ADR-034), the data folder and the packaging were Windows-only.
+- **Choice:** the same `service/desktop.py` and `tools/pip.spec` build a `PIP.app` (PyInstaller BUNDLE, ad-hoc
+  signed, Apple silicon or Intel = the building Python) and a `.dmg` via `tools/build_mac.sh`; no separate code path.
+  - Window: pywebview's Cocoa/WKWebView backend. Menu bar icon: pystray in `run_detached` mode on pywebview's main
+    run loop (AppKit is main-thread only), menu updates handed to it with `AppHelper.callAfter`.
+  - Closing the window hides it (as on Windows); a click on the Dock icon brings it back and Cmd+Q quits PIP fully
+    (an `applicationShouldHandleReopen` / `applicationShouldTerminate` hook on pywebview's app delegate).
+  - One PIP per user and port: a Unix socket in the user's temp folder replaces the Windows mutex + events, with
+    the same "show your window" hand-over. Start at login: a LaunchAgent (`~/Library/LaunchAgents/com.pip.companion.plist`).
+  - Data: `~/Library/Application Support/PIP` (PIP_DATA_DIR still overrides).
+  - Speech: Whisper on the CPU (int8). CTranslate2's experimental MPS backend was measured on an M-series Mac:
+    ~15 % faster than the CPU (66 s of speech in 5.5 s vs 6.4 s), not worth an experimental path. onnxruntime is the
+    regular build (marker in `requirements-runtime.txt`); the NVIDIA GPU pack is refused on macOS.
+  - Recording on the Mac: microphones only. CoreAudio has no loopback in `soundcard`; the other side of a call needs
+    a virtual device (e.g. BlackHole) chosen as the microphone. `pc_sound.available` is false on macOS.
+  - Info.plist carries the microphone and local-network usage texts (macOS asks before the first recording and
+    before PIP looks for the board on Wi-Fi) and `_pip._tcp` as a Bonjour service.
+- **Not yet:** a Developer ID signature + notarization (a downloaded, unsigned .dmg needs right-click > Open the
+  first time), the board linked over USB to a Mac, a universal (arm64 + x86_64) build.

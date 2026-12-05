@@ -17,7 +17,8 @@ onnx-asr==0.12.0
 # The GPU build of onnxruntime (same module, runs on the CPU too). Piper and faster-whisper ask for the CPU
 # package "onnxruntime": tools/build_exe.ps1 removes it again so the GPU build owns site-packages/onnxruntime.
 # 1.24.4 = the newest CUDA 12 build onnx-asr accepts (1.27+ need CUDA 13, which Whisper's CTranslate2 doesn't use).
-onnxruntime-gpu==1.24.4
+onnxruntime-gpu==1.24.4; sys_platform != "darwin"
+onnxruntime>=1.20; sys_platform == "darwin"  # macOS: no CUDA; the regular build (CPU, CoreML)
 truststore>=0.10
 piper-tts>=1.2
 # desktop app: tray icon + WebView2 window (service/desktop.py)

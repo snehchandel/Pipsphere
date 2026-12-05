@@ -161,7 +161,7 @@ class SpeechToText:
         if root is not None and not (root / _repo_folder(self.model_name) / "snapshots").is_dir():
             self._downloading = True  # first use of this model in the packaged app: fetched from Hugging Face
         for device, compute in (("cuda", "float16"), ("cpu", "int8")):
-            if device in _DEVICE_FAILED:
+            if device in _DEVICE_FAILED or (device == "cuda" and sys.platform == "darwin"):  # no CUDA on a Mac
                 continue
             try:
                 model = WhisperModel(self.model_name, device=device, compute_type=compute,

@@ -1,14 +1,16 @@
-"""PIP desktop app (ADR-034): PIP.exe when packaged, `pythonw tools/pip_tray.pyw` from the repository.
+"""PIP desktop app (ADR-034): PIP.exe / PIP.app when packaged, `pythonw tools/pip_tray.pyw` from the repository.
 
-Starts the host service in-process, shows the companion app in its own WebView2 window and sits in the tray:
-  Open PIP · Start with Windows · Quit PIP
-Closing the window only hides it; PIP keeps running (alarms, the board link) until Quit.
+Starts the host service in-process, shows the companion app in its own window (WebView2 on Windows, WKWebView on
+macOS) and sits in the tray / menu bar:
+  Open PIP · Start with Windows (Start at login on macOS) · Quit PIP
+Closing the window only hides it; PIP keeps running (alarms, the board link) until Quit (on macOS also Cmd+Q).
 
   PIP.exe [--background] [--install-gpu] [--import-data <old data folder>]
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import logging
 import logging.handlers
@@ -34,14 +36,113 @@ SHOW_EVENT = f"Local\\PIPCompanion.{_PORT}.Show"
 SHOWN_EVENT = f"Local\\PIPCompanion.{_PORT}.Shown"  # the running PIP's answer: "my window is up"
 ACK_WAIT_S = 4.0       # a running PIP answers within this; silence = it is quitting
 EXIT_WAIT_S = 30.0     # then wait this long for it to finish quitting (measured ~9 s) and start in its place
+MAC = sys.platform == "darwin"
 log = logging.getLogger("pip.desktop")
 
 
-# ---- Windows helpers ---------------------------------------------------------------------------------------
+# ---- Windows / macOS helpers -------------------------------------------------------------------------------
 def message_box(text: str, error: bool = False) -> None:
     log.warning("message: %s", text)
     if sys.platform == "win32":
         ctypes.windll.user32.MessageBoxW(0, text, APP_NAME, 0x10 if error else 0x40)  # type: ignore[attr-defined]
+    elif MAC:
+        def q(s: str) -> str:
+            return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        script = (f"display dialog {q(text)} with title {q(APP_NAME)} buttons {{\"OK\"}} default button 1 "
+                  f"with icon {'stop' if error else 'note'}")
+        subprocess.run(["osascript", "-e", script], check=False, capture_output=True, timeout=600)  # noqa: S603, S607
+
+
+class PosixInstance:
+    """macOS (and other POSIX): one PIP per user and port. The first PIP listens on a Unix socket; a second start
+    sends "show" and exits once the first answers "shown" - the same hand-over as the Windows mutex + events.
+    No answer means the first is quitting: wait for its socket to go, then start in its place."""
+
+    def __init__(self) -> None:
+        import tempfile
+
+        self.path = str(Path(tempfile.gettempdir()) / f"pip-companion-{_PORT}.sock")
+        self.sock: socket.socket | None = None
+        self.first = self._claim()
+
+    def _claim(self) -> bool:
+        probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            probe.settimeout(1.0)
+            probe.connect(self.path)
+            return False  # someone answers: another PIP runs
+        except OSError:
+            pass
+        finally:
+            probe.close()
+        try:
+            os.unlink(self.path)  # stale socket of a PIP that crashed
+        except FileNotFoundError:
+            pass
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.bind(self.path)
+            s.listen(4)
+        except OSError:
+            s.close()
+            return False
+        self.sock = s
+        return True
+
+    def signal_show(self) -> bool:
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            c.settimeout(ACK_WAIT_S)
+            c.connect(self.path)
+            c.sendall(b"show\n")
+            return c.recv(16).startswith(b"shown")
+        except OSError:
+            return False
+        finally:
+            c.close()
+
+    def release(self) -> None:
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
+            with contextlib.suppress(OSError):
+                os.unlink(self.path)
+
+    def open_or_show(self, timeout_s: float = EXIT_WAIT_S) -> bool:
+        if self.first:
+            return True
+        deadline = time.monotonic() + timeout_s
+        while True:
+            if self.signal_show():
+                return False
+            if time.monotonic() > deadline:
+                raise TimeoutError("PIP is still closing")
+            log.info("the running PIP did not answer (quitting?) - waiting to start in its place")
+            time.sleep(0.4)
+            if self._claim():
+                self.first = True
+                return True
+
+    def watch_show(self, on_show: Callable[[], bool]) -> None:
+        if self.sock is None:
+            return
+        srv = self.sock
+
+        def run() -> None:
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:  # released
+                    return
+                with conn:
+                    try:
+                        conn.settimeout(2.0)
+                        if conn.recv(16).startswith(b"show") and on_show():
+                            conn.sendall(b"shown\n")
+                    except OSError:
+                        pass
+
+        threading.Thread(target=run, name="pip-show-watch", daemon=True).start()
 
 
 class Instance:
@@ -123,6 +224,15 @@ class Instance:
 def wait_for_exit(pid: int, timeout_s: float = 20.0) -> None:
     """Restart: wait until the previous PIP (which still holds the port and the board) has exited."""
     if sys.platform != "win32":
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            except PermissionError:
+                pass
+            time.sleep(0.2)
         return
     k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     k32.OpenProcess.restype = ctypes.c_void_p
@@ -140,12 +250,29 @@ def launch_command(*args: str) -> list[str]:
     return [str(pythonw if pythonw.exists() else sys.executable), str(paths.REPO_ROOT / "tools" / "pip_tray.pyw"), *args]
 
 
-STARTUP = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup/PIP Companion.lnk"
+if MAC:  # a per-user LaunchAgent starts PIP at login
+    STARTUP = Path.home() / "Library" / "LaunchAgents" / "com.pip.companion.plist"
+else:
+    STARTUP = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup/PIP Companion.lnk"
+AUTOSTART_LABEL = "Start at login" if MAC else "Start with Windows"
+
+
+def autostart_enabled() -> bool:
+    return STARTUP.exists()
 
 
 def set_autostart(on: bool) -> None:
     if not on:
         STARTUP.unlink(missing_ok=True)
+        return
+    if MAC:
+        import plistlib
+
+        STARTUP.parent.mkdir(parents=True, exist_ok=True)
+        with STARTUP.open("wb") as f:
+            plistlib.dump({"Label": "com.pip.companion", "ProgramArguments": launch_command("--background"),
+                           "RunAtLoad": True, "ProcessType": "Interactive",
+                           "WorkingDirectory": str(paths.app_dir())}, f)
         return
     exe, *args = launch_command("--background")
     argline = " ".join(f'"{a}"' if " " in a else a for a in args)
@@ -200,18 +327,27 @@ def setup_logging() -> None:
     logging.basicConfig(level=logging.INFO, handlers=[h])
 
 
-def draw_icon() -> Any:
-    """PIP's head (tray icon; tools/pip.ico is made from it: `python -m service.desktop --write-icon <file>`)."""
+def draw_icon(size: int = 64) -> Any:
+    """PIP's head (tray icon; tools/pip.ico and tools/pip.png are made from it:
+    `python -m service.desktop --write-icon <file>`). Drawn on a 64-unit grid scaled to `size`."""
     from PIL import Image, ImageDraw
 
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    k = size / 64
+
+    def s(*v: float) -> list[float]:
+        return [x * k for x in v]
+
+    def w(n: int) -> int:
+        return max(1, round(n * k))
+
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.line([(24, 18), (17, 5)], fill="#18181b", width=4)
-    d.ellipse([11, 0, 23, 12], fill="#e87a1e", outline="#18181b", width=2)
-    d.ellipse([4, 14, 60, 62], fill="#faf8f4", outline="#18181b", width=5)
-    d.rounded_rectangle([13, 26, 51, 48], radius=8, fill="#18181b")
-    d.rounded_rectangle([21, 30, 27, 44], radius=3, fill="#faf8f4")
-    d.rounded_rectangle([37, 30, 43, 44], radius=3, fill="#faf8f4")
+    d.line(s(24, 18, 17, 5), fill="#18181b", width=w(4))
+    d.ellipse(s(11, 0, 23, 12), fill="#e87a1e", outline="#18181b", width=w(2))
+    d.ellipse(s(4, 14, 60, 62), fill="#faf8f4", outline="#18181b", width=w(5))
+    d.rounded_rectangle(s(13, 26, 51, 48), radius=8 * k, fill="#18181b")
+    d.rounded_rectangle(s(21, 30, 27, 44), radius=3 * k, fill="#faf8f4")
+    d.rounded_rectangle(s(37, 30, 43, 44), radius=3 * k, fill="#faf8f4")
     return img
 
 
@@ -226,6 +362,8 @@ def icon_image() -> Any:
 
 def port_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if sys.platform != "win32":  # as uvicorn binds: a just-closed port (TIME_WAIT, after a restart) is free
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", port))
             return True
@@ -298,12 +436,13 @@ class DesktopApp:
         return True
 
     def pick_folder(self, start: str = "") -> str | None:
-        """Windows' folder dialog over PIP's window (Settings > Meetings > recordings folder)."""
+        """The system's folder dialog over PIP's window (Settings > Meetings > recordings folder)."""
         if self.window is None:
             return None
         import webview
 
-        got = self.window.create_file_dialog(webview.FOLDER_DIALOG, directory=start or "")
+        kind = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+        got = self.window.create_file_dialog(kind, directory=start or "")
         return str(got[0]) if got else None
 
     # window
@@ -332,6 +471,37 @@ class DesktopApp:
             return True
         threading.Thread(target=self.window.hide, daemon=True).start()  # keep running in the tray
         return False
+
+    def _mac_app_hooks(self) -> None:
+        """macOS: a click on the Dock icon brings the hidden window back, and Cmd+Q (or Quit from the Dock) quits
+        PIP the same way the menu bar's Quit does - pywebview alone would only hide the window on Cmd+Q, since our
+        closing handler keeps PIP running."""
+        try:
+            import objc
+            from webview.platforms.cocoa import BrowserView
+        except Exception as e:  # pragma: no cover - pywebview without Cocoa
+            log.info("macOS app hooks unavailable: %s", e)
+            return
+        app = self
+
+        def reopen(_self: Any, _nsapp: Any, _visible: bool) -> bool:
+            app.show()
+            return True
+
+        def should_terminate(_self: Any, _nsapp: Any) -> int:
+            if app.quitting:
+                return 1  # NSTerminateNow
+            threading.Thread(target=app.quit, daemon=True).start()  # tidy shutdown: board port, server thread
+            return 0  # NSTerminateCancel: webview.start() returns once the window is gone
+
+        try:
+            term_sig = BrowserView.AppDelegate.applicationShouldTerminate_.signature  # keep pywebview's own types
+            objc.classAddMethods(BrowserView.AppDelegate, [
+                objc.selector(reopen, selector=b"applicationShouldHandleReopen:hasVisibleWindows:", signature=b"Z@:@Z"),
+                objc.selector(should_terminate, selector=b"applicationShouldTerminate:", signature=term_sig),
+            ])
+        except Exception as e:  # never cost PIP its window over a convenience
+            log.warning("macOS app hooks not installed: %s", e)
 
     # tray
     def start_tray(self) -> None:
@@ -365,13 +535,22 @@ class DesktopApp:
             pystray.MenuItem(lambda _: "Resume recording" if (rec() and rec().paused) else "Pause recording", pause,
                              visible=lambda _: bool(rec() and rec().active)),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Start with Windows", lambda *_: (set_autostart(not STARTUP.exists()), self.tray.update_menu()),
-                             checked=lambda _: STARTUP.exists()),
+            pystray.MenuItem(AUTOSTART_LABEL, lambda *_: (set_autostart(not autostart_enabled()), self.tray.update_menu()),
+                             checked=lambda _: autostart_enabled()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit PIP", lambda *_: self.quit()),
         )
         self.tray = pystray.Icon("pip", icon_image(), APP_NAME, menu)
-        threading.Thread(target=self.tray.run, name="pip-tray", daemon=True).start()
+        if MAC:
+            # AppKit lives on the main thread, whose run loop pywebview owns: the menu bar icon joins that loop
+            # (run_detached) and every later menu update is handed to it.
+            from PyObjCTools import AppHelper
+
+            self.tray.run_detached()
+            raw_update = self.tray.update_menu
+            self.tray.update_menu = lambda: AppHelper.callAfter(raw_update)  # type: ignore[method-assign]
+        else:
+            threading.Thread(target=self.tray.run, name="pip-tray", daemon=True).start()
 
         def follow() -> None:  # a recording started or stopped in the app: the tray menu follows
             seen = None
@@ -414,10 +593,12 @@ class DesktopApp:
             self.window = webview.create_window("PIP", start, width=1440, height=900, min_size=(900, 600),
                                                 hidden=self.background, background_color="#faf8f4")
             self.window.events.closing += self._on_closing
+            if MAC:
+                self._mac_app_hooks()
             self.started = True
             webview.start(private_mode=False, storage_path=str(paths.data_dir() / "webview"))
         except Exception as e:  # no WebView2 runtime: browser window + tray
-            log.warning("WebView2 window unavailable (%s) - using the browser", e)
+            log.warning("app window unavailable (%s) - using the browser", e)
             self.window = None
             self.started = True
             if not self.background:
@@ -459,7 +640,10 @@ def main(argv: list[str] | None = None) -> int:
         mcp_main()
         return 0
     if a.write_icon:
-        draw_icon().save(a.write_icon, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+        if a.write_icon.lower().endswith(".png"):  # macOS app icon (PyInstaller turns it into .icns)
+            draw_icon(1024).save(a.write_icon)
+        else:
+            draw_icon().save(a.write_icon, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
         return 0
     setup_logging()
     if a.after:
@@ -468,7 +652,7 @@ def main(argv: list[str] | None = None) -> int:
         msg = import_data(Path(a.import_data), paths.data_dir())
         log.info(msg)
         message_box(msg)
-    inst = Instance()
+    inst: Instance | PosixInstance = Instance() if sys.platform == "win32" else PosixInstance()
     try:
         if not inst.open_or_show():  # PIP is already running: its window is up
             return 0

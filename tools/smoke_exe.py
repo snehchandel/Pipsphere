@@ -3,7 +3,8 @@ and checks that it really runs on its own - service, companion UI, Piper speech,
 single-instance guard - and that no test doubles or CUDA DLLs were bundled.
 
   python tools/smoke_exe.py build/app/dist/PIP/PIP.exe [--skip-stt] [--gpu]
-Run by tools/build_exe.ps1 after every build. Never touches the real data folder, keyring or the board.
+  python tools/smoke_exe.py build/app/dist/PIP.app/Contents/MacOS/PIP [--skip-stt]      (macOS)
+Run by tools/build_exe.ps1 / tools/build_mac.sh after every build. Never touches the real data folder, keyring or the board.
 """
 from __future__ import annotations
 
@@ -42,14 +43,23 @@ def wait(pred, timeout: float, step: float = 0.5) -> bool:  # type: ignore[no-un
     return False
 
 
+def internal_dir(exe: Path) -> Path:
+    """The bundle folder (sys._MEIPASS): _internal/ next to PIP.exe, Contents/Frameworks in PIP.app."""
+    return exe.parent.parent / "Frameworks" if exe.parent.name == "MacOS" else exe.parent / "_internal"
+
+
+def app_root(exe: Path) -> Path:
+    return exe.parents[2] if exe.parent.name == "MacOS" else exe.parent
+
+
 def bundle_checks(exe: Path) -> None:
-    internal = exe.parent / "_internal"
-    names = {p.name.lower() for p in internal.rglob("*")}
+    internal = internal_dir(exe)
+    names = {p.name.lower() for p in app_root(exe).rglob("*")}
     check(not any(n.startswith(("fake_kimi", "fake_ollama")) for n in names), "no test doubles bundled")
     check(not (internal / "nvidia").exists() and "cublas64_12.dll" not in names, "CUDA DLLs not bundled (GPU add-on)")
     check((internal / "ui" / "index.html").exists(), "companion UI bundled")
     check(any((internal / "service" / "storage" / "migrations").glob("*.sql")), "migrations bundled")
-    size = sum(p.stat().st_size for p in exe.parent.rglob("*") if p.is_file()) / 1e6
+    size = sum(p.stat().st_size for p in app_root(exe).rglob("*") if p.is_file() and not p.is_symlink()) / 1e6
     print(f"       app folder: {size:.0f} MB")
 
 
@@ -97,7 +107,7 @@ def main() -> int:
             check(w.status_code == 200 and w.content[:4] == b"RIFF" and len(w.content) > 20_000,
                   f"Piper speaks ({len(w.content) // 1000} KB WAV)")
         fw = httpx.get(URL + "/api/v1/firmware", timeout=5)
-        bundled = (exe.parent / "_internal" / "firmware" / "pip_firmware.bin").exists()
+        bundled = (internal_dir(exe) / "firmware" / "pip_firmware.bin").exists()
         check(fw.status_code == 200 and (bool(fw.json()["available"]) or not bundled),
               f"firmware updater offers the bundled image ({str(fw.json()['available'])[:90]})")
         ph = httpx.get(URL + "/phone/", timeout=5)
@@ -125,7 +135,10 @@ def main() -> int:
         check((data / "pip.db").exists() and (data / "logs" / "pip.log").exists(), "data + logs in the data folder")
         check(proc.poll() is None, "still running")
     finally:
-        subprocess.run(["taskkill", "/pid", str(proc.pid), "/t", "/f"], capture_output=True, check=False)
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/pid", str(proc.pid), "/t", "/f"], capture_output=True, check=False)
+        else:
+            proc.kill()
         proc.wait(10)
         shutil.rmtree(data, ignore_errors=True)
     print("smoke test passed")

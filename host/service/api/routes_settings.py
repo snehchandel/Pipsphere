@@ -4,6 +4,7 @@ The key is write-only over the API: responses only ever reveal whether it is set
 from __future__ import annotations
 
 import asyncio
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -159,6 +160,8 @@ def gpu_pack(req: Request) -> dict[str, Any]:
 def install_gpu_pack(req: Request) -> dict[str, Any]:
     """Download NVIDIA's CUDA DLLs (~1.3 GB, pinned + checksummed) so Whisper can use the GPU after a restart."""
     s = svc(req)
+    if sys.platform != "win32":
+        raise HTTPException(409, "the GPU speech pack is for Windows PCs with an NVIDIA card")
     if s.gpu_pack.installed():
         raise HTTPException(409, "the GPU speech pack is already installed")
     s.gpu_pack.start()

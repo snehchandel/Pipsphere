@@ -48,6 +48,7 @@ class ToneSource:  # TEST DOUBLE: stands in for a capture thread (a sine on the 
 
 def test_pc_recording_writes_a_meeting_and_both_tracks(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(pc, "_Source", ToneSource)
+    monkeypatch.setattr(pc, "PC_SOUND_SUPPORTED", True)  # loopback as on Windows (the test source stands in)
     with TestClient(create_app(_settings(tmp_path))) as c:
         ms = c.app.state.services.meetings  # type: ignore[attr-defined]
         ms.stt = ScriptedSegmentsSTT([(0.0, 0.8, "Hello from the PC.")])
@@ -72,6 +73,21 @@ def test_pc_recording_writes_a_meeting_and_both_tracks(tmp_path, monkeypatch) ->
         assert tracks.stat().st_size == int(m["duration_s"] * 16000) * 4 or abs(tracks.stat().st_size / 4 / 16000 - m["duration_s"]) < 0.2
         assert channel_of(tracks, 0.0, 0.8) == "room"
         assert c.post("/api/v1/recording/stop").status_code == 409
+
+
+def test_mac_records_the_microphone_only(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """macOS has no loopback in soundcard: PC sound is offered as unavailable and a request for it is ignored."""
+    monkeypatch.setattr(pc, "_Source", ToneSource)
+    monkeypatch.setattr(pc, "PC_SOUND_SUPPORTED", False)
+    with TestClient(create_app(_settings(tmp_path))) as c:
+        ms = c.app.state.services.meetings  # type: ignore[attr-defined]
+        ms.stt = ScriptedSegmentsSTT([(0.0, 0.8, "Hello from the Mac.")])
+        c.post("/api/v1/recording/start", json={"title": "Mic only"})
+        time.sleep(0.6)
+        st = c.get("/api/v1/recording").json()["pc"]
+        assert st["active"] and not st["pc_sound"]["on"]
+        assert c.post("/api/v1/recording/stop").json()["queued"]
+        assert ms.wait_idle(30)
 
 
 def test_room_and_call_are_clustered_apart(tmp_path) -> None:  # type: ignore[no-untyped-def]

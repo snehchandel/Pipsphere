@@ -30,6 +30,7 @@ def test_development_paths_stay_in_the_repository(monkeypatch) -> None:  # type:
 def test_packaged_paths_split_bundle_and_user_data(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(paths, "FROZEN", True)
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "bundle"), raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.delenv("PIP_DATA_DIR", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     assert paths.ui_dist() == tmp_path / "bundle" / "ui"
@@ -40,6 +41,17 @@ def test_packaged_paths_split_bundle_and_user_data(monkeypatch, tmp_path) -> Non
     monkeypatch.setenv("PIP_DATA_DIR", str(tmp_path / "elsewhere"))
     assert paths.logs_dir() == tmp_path / "elsewhere" / "logs"
     assert launch_command("--after", "5") == [sys.executable, "--after", "5"]
+
+
+def test_packaged_mac_app_keeps_data_in_application_support(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(paths, "FROZEN", True)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "PIP.app" / "Contents" / "Frameworks"), raising=False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.delenv("PIP_DATA_DIR", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert paths.data_dir() == tmp_path / "home" / "Library" / "Application Support" / "PIP"
+    assert paths.icon_path() == tmp_path / "PIP.app" / "Contents" / "Frameworks" / "pip.png"
+    assert paths.ui_dist() == tmp_path / "PIP.app" / "Contents" / "Frameworks" / "ui"
 
 
 # ---- GPU speech add-on --------------------------------------------------------------------------------------

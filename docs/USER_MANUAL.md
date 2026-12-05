@@ -24,6 +24,48 @@ again any time from **Settings → System → Run the setup again**.
 Starting from a terminal, restarting, and checking that it runs: see **9. Starting, restarting and checking the
 host**.
 
+## 1a. PIP on a Mac
+PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows app, with these differences.
+
+**Install**
+1. Open **PIP-<version>-macos-<arch>.dmg** and drag **PIP** onto **Applications**, then eject the disk image.
+   There is no download yet: build the disk image from the PIP folder with `tools/build_mac.sh` (see the README).
+   A disk image built on an Apple-silicon Mac runs only on Apple-silicon Macs; an Intel Mac needs its own build.
+2. Open **PIP** from Launchpad, Spotlight or the Applications folder. The app isn't signed with an Apple Developer
+   ID yet, so on a Mac that didn't build it macOS refuses the first time: right-click **PIP** → **Open** → **Open**.
+   After that it opens normally.
+3. The **setup** runs as on Windows (see 1).
+4. macOS asks for permission twice, each time only once:
+   - **Microphone** - the first time you record. Click **Allow**. Changed your mind? **System Settings → Privacy &
+     Security → Microphone → PIP**.
+   - **Local network** - the first time PIP looks for your PIP board on Wi-Fi. Click **Allow** if you use the board
+     over Wi-Fi. To change it later: **System Settings → Privacy & Security → Local Network**.
+
+**Every day**
+- PIP lives in the **menu bar** (top right) instead of the tray. Its menu has **Open PIP**, **Record a meeting on
+  this PC**, **Start at login** and **Quit PIP**.
+- Closing the window only hides it; PIP keeps running (alarms, meetings, the link to PIP). Click PIP in the **Dock**
+  or **Open PIP** in the menu bar to bring the window back.
+- **Cmd+Q** (or **Quit PIP** in the menu bar) closes PIP completely.
+- **Start at login** (menu bar) starts PIP in the background every time you log in.
+- To update, drag the new version onto **Applications** and replace the old one. Your data is kept.
+
+**What is different on a Mac**
+- Your tasks, settings, voices and meetings are kept in `~/Library/Application Support/PIP` (in Finder: **Go → Go to
+  Folder…** and paste the path). Logs are in its `logs` folder.
+- The Kimi API key is kept in the macOS **Keychain** instead of Windows Credential Manager.
+- Speech-to-text runs on the processor; there is no GPU speech add-on on a Mac. On an Apple-silicon Mac a minute of
+  speech takes about 6 seconds.
+- **Recording on this Mac uses microphones only:** macOS doesn't let apps record what the Mac plays, so *what this
+  PC plays* is greyed out. To also record the other people on a call, install a free virtual audio device such as
+  **BlackHole**, set up a *Multi-Output Device* in **Audio MIDI Setup** (your speakers + BlackHole) as the Mac's
+  output, and pick **BlackHole** as PIP's microphone. That records only the call, not your own voice. To get both
+  on a Mac, play the call through the speakers (not headphones) and record with the microphone, so it hears
+  everyone - or record on PIP or a phone.
+- Some labels still say *Windows* (*Windows default* next to a microphone, *Like Windows* for the theme): on a Mac
+  they mean the Mac's default microphone and the Mac's light/dark setting.
+- The PIP board connected to a Mac (USB or Wi-Fi) has not been tested yet.
+
 ## 2. Reading the screen
 - **Top bar:** a big clock · 🔔 next alarm · 🏠 inside temperature and humidity (PIP's own sensor) · outside
   weather in °C with humidity (from the PC). The weather icon matches the sky and moves: spinning sun, moon and
@@ -204,6 +246,7 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
   room from the people on the call (and names the one voice on your microphone after you). The tray icon also has
   **Record a meeting on this PC / Pause / Stop recording**. Headphones give the cleanest result; with a Bluetooth
   headset's microphone PIP warns you that it records at phone-call quality.
+  **On a Mac** only the microphone is recorded (*what this PC plays* is greyed out); see **1a** for recording a call.
 - **On PIP**: hold KEY, pick **Meeting**, hold KEY again to start; hold KEY once more to stop.
 - **With a phone** (iPhone or Android, on the same Wi-Fi; no app to install): **Connect a phone** shows a QR code.
   Scan it with the phone's camera; a PIP page opens and connects by itself. The first time, the phone's browser warns
@@ -291,7 +334,8 @@ recording. **Webhooks** tell your own server when a meeting is recorded, transcr
 
 ## 6. Kimi AI (required for planning)
 PIP uses Kimi to break tasks into steps. Set it up once: **Settings → Kimi API key → paste → Test this key →
-Save key**. The key is kept in Windows Credential Manager; the app shows only its last 4 characters. The model is
+Save key**. The key is kept in Windows Credential Manager (on a Mac: the Keychain); the app shows only its last 4
+characters. The model is
 picked automatically: the newest *standard* Kimi model (never the pricier "highspeed"/turbo variants); you
 can pin one under **Kimi model**. Your brain-dump text is sent to
 Moonshot for planning.
@@ -461,8 +505,13 @@ After 15 idle minutes offline PIP rests (sleep screen); press any button to wake
      in the app and use the same number in the Funnel command or port forward.
   5. The Away card's *PIP* line says *Off*: PIP never received the address (it only learns it while connected).
      Connect PIP at home, press **Turn on** again and check that the line changes to *Standing by*.
-- **Logs:** `data/logs/pip.log` (everything) and `data/logs/errors.log` (only problems).
+- **Logs:** `data/logs/pip.log` (everything) and `data/logs/errors.log` (only problems). Installed app: the `logs`
+  folder in `%LOCALAPPDATA%\PIP` (Windows) or `~/Library/Application Support/PIP` (Mac).
   **Restore Waveshare demo firmware:** see README.
+- **Mac: "PIP can't be opened because Apple cannot check it":** right-click **PIP** in Applications → **Open** →
+  **Open** (needed once, the app isn't signed yet).
+- **Mac: recordings are silent:** PIP has no microphone permission. **System Settings → Privacy & Security →
+  Microphone** → turn **PIP** on, then quit PIP (Cmd+Q) and open it again.
 
 ## 9. Starting, restarting and checking the host
 The **host** is the part of PIP that runs on your PC: it talks to PIP over USB or Wi-Fi, runs Kimi planning, speech
@@ -470,7 +519,8 @@ recognition, meetings and alarms, and serves the Companion app at **http://127.0
 **PIP Companion** tray app. PIP keeps working on its own while the host is off (see 7), but voice, planning,
 meetings and spoken alarms need it.
 
-Terminal commands below are for **PowerShell**, run from the PIP folder (where you cloned or unpacked it).
+Terminal commands below are for **PowerShell**, run from the PIP folder (where you cloned or unpacked it). On a Mac,
+see **On a Mac** at the end of this section.
 
 ### Start it
 - **Normal:** double-click **PIP Companion** (Desktop or Start menu). The app window opens and the PIP icon appears
@@ -519,3 +569,30 @@ PIP's USB port:
 .venv\Scripts\python -m uvicorn service.main:create_app --factory --app-dir host --port 18421
 ```
 Press **Ctrl+C** to stop it, then start PIP Companion normally again.
+
+### On a Mac
+Commands for **Terminal**, run from the PIP folder.
+- **Installed app:** open **PIP** (Launchpad, Spotlight or `open -a PIP`); **Start at login** in its menu bar
+  menu starts it at every login. Quit with **Cmd+Q** or **Quit PIP** in the menu bar. From Terminal:
+  ```bash
+  open -a PIP                      # start (add: --args --background  for the menu bar icon only)
+  osascript -e 'quit app "PIP"'    # quit
+  ```
+  The quit command may print *User cancelled (-128)*: PIP still quits (it closes down itself, a second later).
+  Logs: `~/Library/Application Support/PIP/logs`. Only one PIP can run at a time.
+- **From the source folder, with the app window:**
+  ```bash
+  .venv/bin/python tools/pip_tray.pyw
+  ```
+  Add `--background` for the menu bar icon only. It uses the folder's own `data/` (not the installed app's data).
+- **Stop it from Terminal** (the menu bar icon is gone but the host still runs):
+  ```bash
+  pkill -f pip_tray.pyw            # source folder
+  pkill -x PIP                     # installed app
+  ```
+- **In a console (for troubleshooting):** quit PIP first, then
+  ```bash
+  .venv/bin/python -m uvicorn service.main:create_app --factory --app-dir host --port 18421
+  ```
+- **Check that it runs:** the same as above - http://127.0.0.1:18421 loads and **Settings** shows Speech-to-text
+  **Ready**.
