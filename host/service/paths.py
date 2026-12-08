@@ -4,7 +4,8 @@ Two kinds of files:
   * resources: shipped with the app, read only (desktop UI, SQL migrations, icon, bundled firmware).
     Repository: the checkout itself. Packaged: the PyInstaller bundle folder (sys._MEIPASS).
   * user data: database, settings, logs, voices, meetings, Whisper models, the GPU speech pack.
-    Repository: <repo>/data (as always). Packaged: %LOCALAPPDATA%/PIP. PIP_DATA_DIR overrides both.
+    Repository: <repo>/data (as always). Packaged: %LOCALAPPDATA%/PIP (Windows) or
+    ~/Library/Application Support/PIP (macOS). PIP_DATA_DIR overrides both.
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ def data_dir() -> Path:
     if env:
         return Path(env)
     if FROZEN:
+        if sys.platform == "darwin":  # PIP.app on a Mac
+            return Path.home() / "Library" / "Application Support" / "PIP"
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         return Path(base) / "PIP"
     return REPO_ROOT / "data"
@@ -57,7 +60,8 @@ def bundled_firmware() -> Path:
 
 
 def icon_path() -> Path:
-    return resource_root() / ("pip.ico" if FROZEN else "tools/pip.ico")
+    name = "pip.png" if sys.platform == "darwin" else "pip.ico"
+    return resource_root() / (name if FROZEN else f"tools/{name}")
 
 
 def env_file() -> Path:

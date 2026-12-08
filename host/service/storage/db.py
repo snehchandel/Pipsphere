@@ -96,7 +96,10 @@ class Database:
             c.execute("DELETE FROM event_log WHERE id <= (SELECT MAX(id) FROM event_log) - ?", (EVENT_LOG_MAX,))
 
     def close(self) -> None:
-        self.conn.close()
+        # under the lock: closing while a worker thread is inside a statement crashed the process (segfault in
+        # sqlite3); a worker that comes after the close gets a ProgrammingError instead
+        with self.lock:
+            self.conn.close()
 
 
 class Cursor:

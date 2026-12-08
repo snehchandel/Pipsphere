@@ -13,10 +13,14 @@ How:
   can keep the people in the room and the people on the call apart (meetings/service.py `_assign_speakers`).
 
 Pause drops the audio (the recording is shorter, not silent). A source that disappears (unplugged headset) is
-reopened every 2 s - first the same device, then the Windows default."""
+reopened every 2 s - first the same device, then the Windows default.
+
+macOS: microphones only. CoreAudio has no loopback in `soundcard`; to record a call's other side, route the
+system output through a virtual device (e.g. BlackHole) and pick that as the microphone."""
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -35,6 +39,7 @@ SILENT_RMS = 0.0008       # below this the microphone counts as silent
 SILENT_WARN_S = 12.0
 STREAM_BASE = 1_000_000   # stream ids for MeetingService (PIP's own are u16)
 BT_WORDS = ("hands-free", "handsfree", "headset", "bluetooth", "airpods", "buds", "bt ")
+PC_SOUND_SUPPORTED = sys.platform != "darwin"  # soundcard's loopback: WASAPI (Windows), PulseAudio monitors (Linux)
 
 
 def _sc() -> Any:
@@ -56,7 +61,7 @@ def list_sources() -> dict[str, Any]:
         mics = [{"id": m.id, "name": m.name, "default": m.id == default.id, "bluetooth": looks_bluetooth(m.name)}
                 for m in sc.all_microphones()]
         spk = sc.default_speaker()
-        return {"microphones": mics, "pc_sound": {"available": True, "name": spk.name,
+        return {"microphones": mics, "pc_sound": {"available": PC_SOUND_SUPPORTED, "name": spk.name,
                                                   "bluetooth": looks_bluetooth(spk.name)}}
     except Exception as e:  # no sound card, COM failure, missing package
         log.warning("listing audio devices failed: %s", e)
@@ -141,6 +146,7 @@ class PcRecorder:
         return self.mid is not None
 
     def start(self, mic: str | None = None, system_audio: bool = True, title: str = "") -> str:
+        system_audio = system_audio and PC_SOUND_SUPPORTED
         with self._lock:
             if self.mid is not None:
                 raise RuntimeError("a recording is already running on this PC")
