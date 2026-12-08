@@ -86,6 +86,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           else setPcRec(msg.data as unknown as PcRecording);
           return;
         }
+        if (msg.event === "chats_updated") { // the chat list under Recent (lib/chats.ts reloads it)
+          window.dispatchEvent(new Event("pip-chats"));
+          return;
+        }
         if (msg.event === "daily_summary_updated") {
           setDaySession(msg.data as unknown as DaySession);
           return;

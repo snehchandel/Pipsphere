@@ -82,6 +82,15 @@ def gate_builds(fails: list[str]) -> None:
     run(["npm", "run", "build"], ui, fails, "vite build")
 
 
+def gate_wiring(fails: list[str]) -> None:
+    """UI calls match real routes and bodies, WebSocket events are published, frames match (tools/check_wiring.py)."""
+    r = subprocess.run([PY, str(ROOT / "tools/check_wiring.py")], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        lines = [ln for ln in (r.stdout + r.stderr).splitlines() if ln.startswith("FAIL")] or \
+            (r.stdout + r.stderr).strip().splitlines()[-3:]
+        fails.extend(f"wiring: {ln.removeprefix('FAIL ')}" for ln in lines)
+
+
 def gate_traceability(fails: list[str]) -> None:
     for e in EXPRESSIONS:
         if not (ROOT / f"artifacts/pip/png/{e}.png").exists():
@@ -120,6 +129,7 @@ def main() -> int:
     warns: list[str] = []
     gate_mocks(fails)  # file-size gate removed by the user (ADR-012)
     gate_secrets(fails)
+    gate_wiring(fails)
     if a.phase >= 2 and not a.skip_builds:
         gate_builds(fails)
     if a.phase >= 7:

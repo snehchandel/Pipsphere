@@ -1,4 +1,4 @@
-import { Bot, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
+import { Bot, CalendarDays, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -13,6 +13,8 @@ import { RecordingsFolderCard } from "../components/RecordingsFolderCard";
 import { ApiKeyCard, GpuSpeechCard, MeetingAiCard, SpeechCard, VocabularyCard } from "../components/SettingsCards";
 import { TemplatesCard } from "../components/TemplatesCard";
 import { WeatherCard } from "../components/WeatherCard";
+import { CalendarAccountsCard } from "../components/CalendarAccounts";
+import { CalendarWizard } from "../components/CalendarWizard";
 import { AwayWizard, PipWizard } from "../components/wizards";
 import { Button } from "../components/ui/button";
 import { Card, CardTitle } from "../components/ui/primitives";
@@ -22,7 +24,7 @@ import { cn } from "../lib/utils";
 
 /* Settings, one topic at a time: a short list of sections on the left, that section's cards on the right. */
 
-type Sec = "general" | "meetings" | "speech" | "ai" | "connections" | "pip" | "weather";
+type Sec = "general" | "meetings" | "speech" | "ai" | "connections" | "calendars" | "pip" | "weather";
 
 const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] = [
   { id: "general", label: "General", icon: Settings2, hint: "Setup, privacy, this PC" },
@@ -30,6 +32,7 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
   { id: "speech", label: "Voice & speech", icon: Mic, hint: "Speech-to-text, voices, your words" },
   { id: "ai", label: "AI planning", icon: Bot, hint: "Kimi key, usage and budget" },
   { id: "connections", label: "Connections", icon: Link2, hint: "Phones, apps, AI assistants" },
+  { id: "calendars", label: "Calendars", icon: CalendarDays, hint: "Google and iCloud, both ways" },
   { id: "pip", label: "PIP device", icon: Cpu, hint: "Wi-Fi, firmware, wake word" },
   { id: "weather", label: "Weather", icon: CloudSun, hint: "Your location" },
 ];
@@ -37,7 +40,7 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0">
-      <h1 className="text-2xl font-bold tracking-[-0.02em]">{title}</h1>
+      <h1 className="text-2xl font-bold">{title}</h1>
       <p className="mb-5 mt-1 text-sm text-muted">{hint}</p>
       <div className="grid gap-5 xl:grid-cols-2">{children}</div>
     </section>
@@ -56,16 +59,15 @@ function AppearanceCard() {
   return (
     <Card aria-label="Appearance">
       <CardTitle>Appearance</CardTitle>
-      <div role="radiogroup" aria-label="Colour theme" className="inline-flex rounded-full border border-line bg-paper-2 p-0.5">
+      <div role="radiogroup" aria-label="Colour theme" className="inline-flex rounded-[10px] bg-paper-2 p-0.5">
         {THEMES.map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={pref === t.id} onClick={() => setPref(t.id)}
-            className={cn("flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold",
-              pref === t.id ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:text-ink")}>
+            className={cn("flex items-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold",
+              pref === t.id ? "bg-surface text-ink" : "text-ink-2 hover:text-ink")}>
             <t.icon size={15} aria-hidden /> {t.label}</button>
         ))}
       </div>
-      <p className="mt-3 text-sm text-muted">Light is a navy sidebar with soft pastel cards on near-white; dark is the same on deep navy, easier on the eyes
-        at night.</p>
+      <p className="mt-3 text-sm text-muted">Light is a light sidebar and white panels with dark type. Dark turns both black with light type. Today keeps its red mark in both.</p>
     </Card>
   );
 }
@@ -77,7 +79,8 @@ export default function SettingsView() {
   const sec = (SECTIONS.some((x) => x.id === params.get("section")) ? params.get("section") : "general") as Sec;
   const [s, setS] = useState<Settings | null>(null);
   const [diag, setDiag] = useState<Record<string, unknown> | null>(null);
-  const [wiz, setWiz] = useState<"" | "pip" | "away">("");
+  const [wiz, setWiz] = useState<"" | "pip" | "away" | "cal">("");
+  const [calKey, setCalKey] = useState(0);  // bumped when the calendar wizard closes: the list reloads
   useEffect(() => {
     void api.settings().then(setS).catch(() => undefined);
     if (pip.known) void api.diagnostics().then((d) => setDiag(d.diag)).catch(() => undefined);
@@ -140,6 +143,7 @@ export default function SettingsView() {
           {sec === "speech" && <><SpeechCard s={s} onChange={update} /><DaySummarySettingsCard /><GpuSpeechCard /></>}
           {sec === "ai" && <><ApiKeyCard s={s} onChange={update} /><AiUsageCard /></>}
           {sec === "connections" && <div className="xl:col-span-2"><ConnectionsPanel /></div>}
+          {sec === "calendars" && <CalendarAccountsCard onConnect={() => setWiz("cal")} reloadKey={calKey} />}
           {sec === "pip" && (pip.known ? <>
             <ConnectionCard />
             <Card aria-label="Use PIP away from home">
@@ -168,6 +172,7 @@ export default function SettingsView() {
       )}
       {wiz === "pip" && <PipWizard open onOpenChange={(o) => { if (!o) setWiz(""); }} onDone={() => void refresh()} />}
       {wiz === "away" && <AwayWizard open onOpenChange={(o) => { if (!o) setWiz(""); }} />}
+      {wiz === "cal" && <CalendarWizard open onOpenChange={(o) => { if (!o) { setWiz(""); setCalKey((k) => k + 1); } }} />}
     </div>
   );
 }

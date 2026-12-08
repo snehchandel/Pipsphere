@@ -15,7 +15,7 @@ export function PlanningNotice() {
   if (job?.phase === "done") {
     return (
       <div role="status" data-testid="planning-done"
-        className="sticky top-3 z-30 mb-4 flex items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 shadow-card">
+        className="flex items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 shadow-raised">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface text-ok"><Check size={17} aria-hidden /></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ok [overflow-wrap:anywhere]">{job.result}</p>
@@ -45,7 +45,7 @@ function Running({ label, transcribing }: { label: string; transcribing: boolean
   }, []);
   return (
     <div role="status" aria-live="polite" data-testid="planning-notice"
-      className="sticky top-3 z-30 mb-4 overflow-hidden rounded-xl bg-surface shadow-raised">
+      className="overflow-hidden rounded-xl bg-surface shadow-raised">
       <div className="flex items-center gap-3 px-4 py-3">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
           <Sparkles size={16} aria-hidden className="motion-safe:animate-pulse" /></span>

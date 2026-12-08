@@ -9,10 +9,38 @@ export interface Step {
   is_starter: number; remaining_sec: number; status: "PENDING" | "ACTIVE" | "COMPLETED"; completed_at: string | null;
 }
 
+export interface Tag { id: string; name: string; color: string }
+export interface NoteBrief {
+  id: string; title: string; folder_id: string | null; folder?: string | null; icon: string; cover: string;
+  starred: number; updated_at: string;
+}
+export interface NoteBlock { id: string; kind: string; body: string; position?: number }
+export interface NotePage extends NoteBrief { blocks: NoteBlock[]; tags?: Tag[] }
+export interface CalendarAccount {
+  id: string; provider: "google" | "icloud" | string; label: string; export_enabled: number;
+  last_sync_at: string | null; last_error: string | null;
+  calendars: { remote_id: string; name: string; selected: number }[];
+}
 export interface Task {
   id: string; title: string; status: "ACTIVE" | "SCHEDULED" | "COMPLETED" | "ARCHIVED"; target_date: string;
   timezone: string; if_then_cue: string | null; priority: number; revision: number; steps: Step[];
-  start_hhmm: string | null;
+  start_hhmm: string | null; note?: string | null; rrule_days?: string | null; tags?: Tag[];
+  done_dates?: string[];
+  /** where it came from: manual, brain_dump, meeting (source_ref = meeting id), note (note id), reminder */
+  source?: string | null; source_ref?: string | null;
+  /** the board column a user dragged it to (todo / doing); null = from its status */
+  board?: "todo" | "doing" | null; folder_id?: string | null; block_min?: number | null; created_at?: string;
+}
+
+export interface Folder { id: string; name: string; counts: { notes: number; tasks: number; reminders: number } }
+export interface FolderPage {
+  folder: { id: string; name: string }; notes: NoteBrief[]; tasks: Task[]; reminders: (Reminder & { tags?: Tag[] })[];
+}
+/** GET /tasks/{id}/related: its meeting, linked notes first, then notes and tasks sharing a tag. */
+export interface TaskRelated {
+  meeting: { id: string; title: string; started_at: string } | null;
+  notes: { id: string; title: string; updated_at: string; linked: boolean; shared?: number }[];
+  tasks: { id: string; title: string; target_date: string; status: string; shared: number }[];
 }
 
 export interface Parked {
@@ -62,11 +90,14 @@ export interface MeetingHit {
   meeting_id: string; kind: string; start_s: number; speaker: string; text: string; snippet: string; title: string;
   date: string; at: string;
 }
+/** A place an answer about meetings cites: the meeting and, for a transcript line, the time in it. */
+export interface MeetingSource { meeting_id: string; title: string; date: string; kind: string; start_s: number | null; at: string }
 export interface MeetingAnswer {
-  answer: string; engine: string; context_chars: number;
-  sources: { meeting_id: string; title: string; date: string; kind: string; start_s: number | null; at: string }[];
+  answer: string; engine: string; context_chars: number; prompt_tokens?: number; meetings_read?: number;
+  sources: MeetingSource[];
+  chat_id?: string;  // the chat under Recent this question was saved in
 }
-export type GraphNodeKind = "meeting" | "summary" | "person" | "topic";
+export type GraphNodeKind = "meeting" | "summary" | "person" | "topic" | "note";
 export interface GraphNode {
   id: string; kind: GraphNodeKind; label: string;
   meeting_id?: string; archived?: boolean;
@@ -78,6 +109,7 @@ export interface GraphNode {
   meetings?: string[]; mentioned?: string[];
   // topic: other wordings joined into it ("Regression testing challenges" -> "Report regression testing")
   aliases?: string[];
+  note_id?: string;
 }
 export type GraphEdgeKind = "summary" | "attended" | "topic" | "mentioned" | "related";
 export interface MeetingGraph {
@@ -107,7 +139,8 @@ export interface MeetingSettings {
   recordings_dir: string; recordings_dir_default: string; recordings_dir_custom: boolean; can_pick_folder: boolean;
 }
 export interface VoiceProfile { id: string; name: string; samples: number; updated_at: string }
-export interface Reminder { id: string; title: string; due_utc: string; timezone: string; done: number }
+export interface Reminder { id: string; title: string; due_utc: string; timezone: string; done: number; if_then_cue?: string | null; folder_id?: string | null;
+  note?: string | null; tags?: Tag[] }
 
 export interface Alarm {
   id: string; task_id: string | null; title: string; schedule_kind: "ONCE" | "RECURRING"; fire_utc: string | null;
@@ -154,7 +187,10 @@ export interface PlanResult {
 
 export interface CalItem {
   id: string; title: string; hhmm: string; kind: number; done: boolean; active: boolean;
-  duration_min: number; recurring?: boolean;
+  duration_min: number; recurring?: boolean; tags?: Tag[];
+  priority?: number; note?: string;
+  // kind 4: an event from a synced calendar (read-only here)
+  external?: boolean; source?: string;
   // kind 3: an undecided action item from a meeting
   meeting_id?: string; meeting?: string; index?: number; owner?: string | null; mine?: boolean; exact?: boolean;
 }
@@ -277,12 +313,21 @@ export interface DayFacts {
 }
 export interface DaySession {
   status: "idle" | "speaking" | "listening" | "stopping" | "done" | "stopped" | "error";
+  started_at?: string;
   output?: "pip" | "pc"; mic?: "pip" | "pc" | "wake" | null; source?: string; waiting: boolean; question?: number | null;
   questions?: DayQuestion[]; lines?: { who: "pip" | "you"; text: string }[];
   answers?: { index: number; action: string; date: string | null; time: string | null }[]; error?: string;
 }
 export interface DaySettings { voice: string; output: "auto" | "pip" | "pc"; time: string; ask_actions: boolean }
-export interface DaySummaryInfo { session: DaySession; settings: DaySettings; preview?: { facts: DayFacts; script: string[] } }
+export interface DaySummaryInfo {
+  session: DaySession; settings: DaySettings; preview?: { facts: DayFacts; script: string[] };
+  history?: ChatSummary[];
+}
+/** A chat under Recent (host service/chats.py): an Ask PIP conversation or a spoken day readout. */
+export interface ChatLine { who: "pip" | "you"; text: string; engine?: string; sources?: MeetingSource[] }
+/** kind "meeting": questions about meetings (their answers keep the places they cite). */
+export interface ChatSummary { id: string; kind: "day" | "ask" | "meeting"; title: string; at: string; updated_at?: string; count?: number }
+export interface ChatThread extends ChatSummary { lines: ChatLine[] }
 export interface KokoroStatus {
   installed: boolean; files: boolean; ready: boolean; error: string; downloading: boolean; progress: number;
   voices: string[]; default: string; size_mb: number; loaded: boolean;

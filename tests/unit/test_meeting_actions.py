@@ -96,6 +96,12 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         assert [x["as"] for x in made] == ["task", "reminder"]
         assert (made[1]["date"], made[1]["time"]) == ("2026-11-30", "10:00") and made[1]["title"]
         assert made[0]["date"] == "2026-11-26" and made[0]["time"] is None
+        # the task knows its meeting (the app links back to it) and carries the summary's topic as a tag
+        svcs = c.app.state.services  # type: ignore[attr-defined]
+        task = svcs.manager.tasks.get_task(made[0]["id"])
+        assert (task["source"], task["source_ref"]) == ("meeting", mid)
+        assert [t["name"] for t in c.get("/api/v1/tasks").json()[0]["tags"]] == ["Q3 budget"]
+        assert c.get(f"/api/v1/tasks/{task['id']}/related").json()["meeting"]["id"] == mid
         assert c.get("/api/v1/state").json()["ack"]["text"] == "1 task, 1 reminder set"  # PIP confirms it
         cal = c.get("/api/v1/calendar?start=2026-11-23&days=14&others=true").json()
         by_day = {d["date"]: d["items"] for d in cal}
@@ -129,6 +135,13 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         assert m2["time"] == "09:00"
         due = datetime.fromisoformat(f"{m2['date']}T09:00").replace(tzinfo=ZoneInfo(c.get("/api/v1/settings").json()["timezone"]))
         assert due > datetime.now(UTC)
+        # that reminder made into a task: the reminder is gone and the item follows it to the task
+        t = c.post(f"/api/v1/reminders/{m2['id']}/task", json={"focus": False}).json()
+        assert t["reused"] is False and c.app.state.services.manager.tasks.get_task(t["task_id"])  # type: ignore[attr-defined]
+        assert all(r["id"] != m2["id"] for r in c.get("/api/v1/reminders").json())
+        a2 = c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"][2]
+        assert (a2["status"], a2["ref_id"]) == ("task", t["task_id"])
+        assert c.post(f"/api/v1/reminders/{m2['id']}/task", json={}).status_code == 404
         assert c.patch(f"/api/v1/meetings/{mid}/actions/9", json={"status": "dismissed"}).status_code == 404
         assert c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 0, "as": "x"}]}).status_code == 422
     ollama.close()

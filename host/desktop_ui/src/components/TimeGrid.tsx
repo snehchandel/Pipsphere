@@ -1,23 +1,29 @@
-import { AlarmClock, Bell, ListTodo, Repeat, Users } from "lucide-react";
+import { AlarmClock, CalendarDays, Check, Repeat, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { CalItem, DayItems } from "../api/types";
 import { cn, todayIso } from "../lib/utils";
 
-/* Outlook-style week/day grid: roomy hours, events as solid blocks with a coloured edge,
-   the title first (wrapping as far as the block allows) and the time range underneath.
+/* The week / 3-day / day grid, in the Today page's language: quiet hour lines, each item a soft rounded card with
+   the same kind mark as Today (a square box for a task, a round one for a reminder, an icon for alarms, meetings
+   and outside events), the name in 14 px and the time under it. A card is never shorter than its two lines, and
+   cards that would touch sit side by side, so no text is hidden under another card.
    Tasks and reminders can be dragged to another time or day; tasks can be resized from their top or bottom edge.
-   Everything snaps to 15 minutes. A press without movement is still a click (opens the editor). */
-const HOUR_PX = 64;
+   Everything snaps to 15 minutes. A press without movement is a click (opens the editor). */
+const HOUR_PX = 76;
 const SNAP = 15;
 const DRAG_START_PX = 4;
-const KIND_ICON = [ListTodo, Bell, AlarmClock, Users];
-const KIND_NAME = ["Task", "Reminder", "Alarm", "From a meeting (not decided yet)"];
-const KIND_STYLE = [
-  "border-l-ink bg-event-soft text-ink",
-  "border-l-ok bg-ok-soft text-ink",
-  "border-l-accent bg-accent-soft text-accent-ink",
-  "border border-dashed border-event-line border-l-event bg-surface text-ink",
+const MIN_CARD_PX = 60;  // two lines of name + the time, always readable
+const MIN_CARD_MIN = Math.ceil((MIN_CARD_PX / HOUR_PX) * 60);
+const KIND_NAME = ["Task", "Reminder", "Alarm", "From a meeting (not decided yet)", "Event"];
+/** Card fill per kind: tasks, reminders and alarms on the neutral card; meeting items dashed (not decided); events
+ *  in their own pastel so a busy day reads at a glance. */
+const CARD = [
+  "bg-paper-2 hover:bg-line",
+  "bg-paper-2 hover:bg-line",
+  "bg-paper-2 hover:bg-line",
+  "border border-dashed border-line-strong bg-surface hover:bg-paper-2",
+  "bg-tint-event/70 text-tint-event-ink hover:bg-tint-event",
 ];
 const ALLDAY_SHOWN = 3;
 
@@ -26,7 +32,8 @@ const fmtHour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString([], { 
 const fmtTime = (min: number) =>
   new Date(2000, 0, 1, Math.floor(min / 60) % 24, min % 60).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-/** Greedy lane assignment so overlapping items sit side by side instead of on top of each other. */
+/** Greedy lane assignment so items that would overlap on screen (their real length or the card's minimum height)
+ *  sit side by side instead of on top of each other. */
 function layout(items: CalItem[]): { item: CalItem; lane: number; lanes: number }[] {
   const timed = items.filter((i) => i.hhmm).sort((a, b) => toMin(a.hhmm) - toMin(b.hhmm));
   const laneEnds: number[] = [];
@@ -34,32 +41,71 @@ function layout(items: CalItem[]): { item: CalItem; lane: number; lanes: number 
     const start = toMin(item.hhmm);
     let lane = laneEnds.findIndex((end) => end <= start);
     if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = start + Math.max(item.duration_min, 30);
+    laneEnds[lane] = start + Math.max(item.duration_min, MIN_CARD_MIN);
     return { item, lane };
   });
   return placed.map((p) => ({ ...p, lanes: Math.max(1, laneEnds.length) }));
 }
 
-function AllDay({ day, selectedId, onSelect }: {
+/** The kind mark, as on Today: tasks and reminders are a box you can tick (it does not start a drag). */
+export function KindMark({ item, onToggle, size = 16 }: { item: CalItem; onToggle?: () => void; size?: number }) {
+  if (item.kind === 0 || item.kind === 1) {
+    const box = cn("grid shrink-0 place-items-center border-2",
+      item.kind === 0 ? "rounded-[5px] border-tint-task-sub" : "rounded-full border-tint-reminder-sub",
+      (item.priority ?? 0) > 0 && !item.done && "border-today",
+      item.done ? "border-ink bg-ink text-paper" : "text-transparent hover:text-muted");
+    return onToggle ? (
+      <button type="button" aria-label={item.done ? `Mark ${item.title} not done` : `Mark ${item.title} done`}
+        title={item.done ? "Mark not done" : "Mark done"} className={box} style={{ width: size, height: size }}
+        onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+        <Check size={size - 6} strokeWidth={3} aria-hidden /></button>
+    ) : <span aria-hidden className={box} style={{ width: size, height: size }} />;
+  }
+  const Icon = item.kind === 2 ? AlarmClock : item.kind === 3 ? Users : CalendarDays;
+  const cls = item.kind === 2 ? "text-tint-alarm-sub" : item.kind === 3 ? "text-muted" : "text-tint-event-sub";
+  return <Icon size={size} aria-hidden className={cn("shrink-0", cls)} />;
+}
+
+function AllDay({ day, selectedId, onSelect, onToggle, narrow, today = false }: {
   day: DayItems; selectedId: string | null; onSelect: (item: CalItem, date: string) => void;
+  onToggle?: (item: CalItem, date: string) => void; narrow: boolean; today?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const items = day.items.filter((i) => !i.hhmm);
   const shown = open ? items : items.slice(0, ALLDAY_SHOWN);
   return (
-    <div className="min-h-9 space-y-1 border-l border-line p-1">
+    <div className={cn("min-h-10 space-y-1 px-1.5 py-1.5", today && "rounded-[12px] bg-today-soft/70")}>
       {shown.map((i) => (
-        <button key={i.id} title={i.title} onClick={() => onSelect(i, day.date)}
-          className={cn("block w-full rounded-[4px] border-l-[3px] px-1.5 py-1 text-left text-xs font-medium leading-snug",
-            "line-clamp-2 break-words hover:brightness-95", KIND_STYLE[i.kind],
-            i.done && "line-through opacity-50", selectedId === i.id && "ring-2 ring-ink")}>
-          {i.title}</button>
+        <div key={i.id} role="button" tabIndex={0} title={i.title} onClick={() => onSelect(i, day.date)}
+          onKeyDown={(e) => { if (e.key === "Enter") onSelect(i, day.date); }}
+          className={cn("flex cursor-pointer items-start gap-2 rounded-[10px] px-2 py-1.5 text-left", CARD[i.kind],
+            selectedId === i.id && "ring-2 ring-ink")}>
+          {!narrow && <span className="mt-px"><KindMark item={i} size={14} onToggle={onToggle && (() => onToggle(i, day.date))} /></span>}
+          <span className={cn("line-clamp-2 min-w-0 flex-1 break-words text-[12px] font-semibold leading-[15px]",
+            i.done && "text-done line-through")}>{i.title}</span>
+        </div>
       ))}
       {items.length > ALLDAY_SHOWN && (
-        <button onClick={() => setOpen(!open)} className="w-full px-1.5 text-left text-xs font-semibold text-muted hover:text-ink">
+        <button type="button" onClick={() => setOpen(!open)} className="w-full px-2 text-left text-xs font-semibold text-muted hover:text-ink">
           {open ? "Show less" : `+${items.length - ALLDAY_SHOWN} more`}</button>
       )}
     </div>
+  );
+}
+
+/** How much of the day is done: a small ring next to the day's name (tasks and reminders). */
+function DayRing({ items, lit = false }: { items: CalItem[]; lit?: boolean }) {
+  const doable = items.filter((i) => i.kind === 0 || i.kind === 1);
+  if (!doable.length) return null;
+  const done = doable.filter((i) => i.done).length;
+  const r = 6, c = 2 * Math.PI * r;
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={`${done} of ${doable.length} done`} className="shrink-0">
+      <title>{`${done} of ${doable.length} done`}</title>
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" className={lit ? "stroke-on-today/35" : "stroke-line"} />
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" className={lit ? "stroke-on-today" : "stroke-today"} strokeLinecap="round"
+        strokeDasharray={`${(done / doable.length) * c} ${c}`} transform="rotate(-90 8 8)" />
+    </svg>
   );
 }
 
@@ -72,9 +118,10 @@ type Drag = {
 
 const hhmmOf = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
+export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggle }: {
   days: DayItems[]; selectedId: string | null; onSelect: (item: CalItem, date: string) => void;
   onSlot: (date: string, hhmm: string) => void; onChange?: (c: CalChange) => void;
+  onToggle?: (item: CalItem, date: string) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
@@ -142,14 +189,15 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
   }, [days.length, startH]);
 
   function renderBlock(item: CalItem, date: string, start: number, durMin: number, lane: number, lanes: number,
-                       ghost: boolean) {
-    const Icon = KIND_ICON[item.kind] ?? ListTodo;
-    const dur = Math.max(durMin, item.kind === 2 ? 15 : 30);
-    const top = (start / 60 - startH) * HOUR_PX + 1;
-    const height = Math.max(42, (dur / 60) * HOUR_PX - 3); // always room for title + time
-    const range = item.kind === 2 ? fmtTime(start) : `${fmtTime(start)} – ${fmtTime(start + durMin)}`;
-    const movable = !!onChange && item.kind !== 2;
+                       ghost: boolean): ReactNode {
+    const top = (start / 60 - startH) * HOUR_PX + 2;
+    const height = Math.max(MIN_CARD_PX, (durMin / 60) * HOUR_PX - 4);
+    const range = item.kind === 2 || durMin <= 0 ? fmtTime(start) : `${fmtTime(start)} – ${fmtTime(start + durMin)}`;
+    const movable = !!onChange && item.kind !== 2 && item.kind !== 4;
     const resizable = !!onChange && item.kind === 0;
+    const narrow = lanes > 2 || (days.length > 3 && lanes > 1) || days.length > 5;  // no room for the mark: the name gets it
+    // title lines that fit above the time line (16 px), at 15 px a line
+    const lines = Math.max(1, Math.floor((height - 12 - 16) / 15));
     return (
       <div key={item.id} role="button" tabIndex={0} title={`${item.title}\n${range} · ${KIND_NAME[item.kind]}${movable ? " · drag to move" : ""}${resizable ? ", drag an edge to resize" : ""}`}
         aria-label={`${item.title}, ${range}, ${KIND_NAME[item.kind]}`} data-testid="cal-block"
@@ -157,22 +205,24 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
         onPointerCancel={() => setD(null)}
         onClick={() => { if (!movable) onSelect(item, date); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(item, date); } }}
-        className={cn("absolute z-20 select-none overflow-hidden rounded-[4px] border-l-[4px] px-1.5 py-1 text-left text-xs",
-          "leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:z-30 hover:brightness-95", KIND_STYLE[item.kind],
+        className={cn("absolute z-20 flex select-none gap-2 overflow-hidden rounded-[10px] text-left hover:z-30",
+          narrow ? "px-1.5 py-1.5" : "px-2 py-1.5", CARD[item.kind], "gap-1.5",
           movable ? "cursor-grab touch-none" : "cursor-pointer",
-          ghost && "z-40 cursor-grabbing opacity-90 shadow-lg ring-2 ring-accent",
-          item.done && "opacity-50", selectedId === item.id && "ring-2 ring-ink")}
-        style={{ top, height, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 5px)` }}>
+          ghost && "z-40 cursor-grabbing shadow-raised ring-2 ring-ink",
+          selectedId === item.id && "ring-2 ring-ink")}
+        style={{ top, height, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
         {resizable && <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize"
           onPointerDown={(e) => begin(e, item, date, "top")} />}
-        <span className={cn("block break-words font-semibold", item.done && "line-through")}
-          style={{ display: "-webkit-box", WebkitBoxOrient: "vertical",
-            WebkitLineClamp: Math.max(1, Math.floor((height - 22) / 16)), overflow: "hidden" }}>
-          {item.title}</span>
-        <span className="mt-0.5 flex items-center gap-1 text-[11px] opacity-80">
-          <Icon size={11} aria-hidden className="shrink-0" />
-          <span className="tabular truncate">{range}</span>
-          {item.recurring && <Repeat size={10} aria-hidden className="shrink-0" />}
+        {!narrow && <span className="mt-px"><KindMark item={item} size={14} onToggle={onToggle && (() => onToggle(item, date))} /></span>}
+        <span className="min-w-0 flex-1">
+          <span className={cn("block break-words text-[12px] font-semibold leading-[15px]", item.done && "text-done line-through")}
+            style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" }}>
+            {item.title}</span>
+          <span className={cn("mt-0.5 flex items-center gap-1 text-[11px] leading-4",
+            item.done ? "text-done" : item.kind === 4 ? "opacity-80" : "font-medium text-today")}>
+            <span className="tabular truncate">{range}</span>
+            {item.recurring && <Repeat size={11} aria-hidden className="shrink-0" />}
+          </span>
         </span>
         {resizable && <span aria-hidden className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
           onPointerDown={(e) => begin(e, item, date, "bottom")} />}
@@ -180,53 +230,70 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange }: {
     );
   }
 
-  const cols = `64px repeat(${days.length}, minmax(${days.length > 1 ? 104 : 0}px, 1fr))`;
+  // a week fits beside the day panel on a laptop screen; fewer days get wider columns
+  const cols = `60px repeat(${days.length}, minmax(${days.length > 5 ? 92 : days.length > 1 ? 116 : 0}px, 1fr))`;
   return (
-    <div className="overflow-x-auto rounded-xl bg-surface shadow-card">
+    <div className="overflow-x-auto">
       <div className="min-w-fit">
-        <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
+        <div className="grid" style={{ gridTemplateColumns: cols }}>
           <div />
           {days.map((d) => {
             const dt = new Date(`${d.date}T12:00:00`);
             const today = d.date === todayIso();
+            const wd = dt.toLocaleDateString([], { weekday: "short" });
             return (
-              <div key={d.date} className={cn("border-l border-line px-2 py-1.5", today && "bg-accent-soft/50")}>
-                <p className={cn("text-[11px] font-semibold text-muted", today && "text-accent-ink")}>
-                  {dt.toLocaleDateString([], { weekday: "short" })}</p>
-                <p className={cn("text-xl font-bold leading-tight", today && "text-accent-ink")}>{dt.getDate()}</p>
+              <div key={d.date} className="px-1 pb-2 pt-1">
+                <div aria-current={today ? "date" : undefined}
+                  className={cn("flex items-center gap-2 rounded-[12px] px-2 py-1.5",
+                    today ? "bg-today text-on-today shadow-card" : "text-ink")}>
+                  <span className="tabular text-[24px] font-bold leading-none tracking-tight">{dt.getDate()}</span>
+                  <span className="min-w-0 leading-tight">
+                    <span className={cn("block text-[13px] font-bold", !today && "text-ink-2")}>{today ? "Today" : wd}</span>
+                    {today && <span className="block text-[11px] font-semibold opacity-85">
+                      {wd} · <span className="tabular">{fmtTime(nowMin)}</span></span>}
+                  </span>
+                  <span className="ml-auto"><DayRing items={d.items} lit={today} /></span>
+                </div>
               </div>
             );
           })}
         </div>
-        <div className="grid border-b border-line bg-paper-2/50" style={{ gridTemplateColumns: cols }}>
-          <div className="px-1.5 py-2 text-right text-[10px] font-semibold leading-tight text-muted">All day /<br />anytime</div>
-          {days.map((d) => <AllDay key={d.date} day={d} selectedId={selectedId} onSelect={onSelect} />)}
+        {/* no lines anywhere: the anytime band is a soft fill, hours are spacing and their labels */}
+        <div className="mb-2 grid rounded-[12px] bg-paper-2/60" style={{ gridTemplateColumns: cols }}>
+          <div className="py-2.5 pr-2 text-right text-[11px] font-semibold leading-tight text-muted">Anytime</div>
+          {days.map((d) => <AllDay key={d.date} day={d} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle}
+            narrow={days.length > 5} today={d.date === todayIso()} />)}
         </div>
-        <div ref={scroller} className="relative max-h-[max(360px,calc(100vh-19rem))] overflow-y-auto">
+        <div ref={scroller} className="relative max-h-[max(380px,calc(100vh-17rem))] overflow-y-auto">
           <div className="grid" style={{ gridTemplateColumns: cols }}>
             <div>
               {hours.map((h) => (
-                <div key={h} className="pr-2 text-right text-[11px] text-muted" style={{ height: HOUR_PX }}>
-                  <span className="relative -top-2">{h === startH ? "" : fmtHour(h)}</span></div>
+                <div key={h} className="pr-2 text-right text-[12px] font-medium text-muted" style={{ height: HOUR_PX }}>
+                  <span className="tabular relative -top-2">{h === startH ? "" : fmtHour(h)}</span></div>
               ))}
             </div>
             {days.map((d, di) => (
-              <div key={d.date} ref={(el) => { columns.current[di] = el; }} className="relative border-l border-line">
+              <div key={d.date} ref={(el) => { columns.current[di] = el; }}
+                className={cn("relative", d.date === todayIso() && "rounded-[12px] bg-today-soft/30")}>
+                {d.date === todayIso() && nowMin / 60 > startH && (
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 rounded-t-[12px] bg-today-soft/45"
+                    style={{ height: (Math.min(nowMin / 60, endH) - startH) * HOUR_PX }} />)}
                 {hours.map((h) => (
-                  <div key={h} className={cn("border-t border-line", (h < 8 || h >= 18) && "bg-paper-2/40")}
-                    style={{ height: HOUR_PX }}>
+                  <div key={h} style={{ height: HOUR_PX }}>
                     {[0, 30].map((mm) => (
                       <button key={mm} aria-label={`Schedule on ${d.date} at ${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`}
+                        title={`Add at ${fmtTime(h * 60 + mm)}`}
                         onClick={() => onSlot(d.date, `${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`)}
-                        className={cn("block w-full hover:bg-accent-soft/50", mm && "border-t border-dotted border-line/80")}
-                        style={{ height: HOUR_PX / 2 }} />
+                        className="block w-full rounded-[8px] hover:bg-paper-2/80" style={{ height: HOUR_PX / 2 }} />
                     ))}
                   </div>
                 ))}
                 {d.date === todayIso() && nowMin / 60 >= startH && nowMin / 60 <= endH && (
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-accent"
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-today"
                     style={{ top: (nowMin / 60 - startH) * HOUR_PX }}>
-                    <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-accent" /></div>
+                    <span className="tabular absolute -top-[10px] right-1 rounded-full bg-today px-1.5 text-[10px] font-bold leading-[18px] text-on-today shadow-card">
+                      {fmtTime(nowMin)}</span>
+                    <span className="absolute -left-[5px] -top-[6px] h-2.5 w-2.5 rounded-full bg-today ring-2 ring-surface" /></div>
                 )}
                 {layout(d.items).map(({ item, lane, lanes }) => {
                   const moving = drag?.moved && drag.item.id === item.id;

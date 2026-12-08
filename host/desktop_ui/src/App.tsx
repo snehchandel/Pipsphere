@@ -8,9 +8,16 @@ import AlarmsView from "./views/AlarmsView";
 import CalendarView from "./views/CalendarView";
 import DeviceView from "./views/DeviceView";
 import FocusView from "./views/FocusView";
+import MeetingChatView from "./views/MeetingChatView";
 import MeetingsView from "./views/MeetingsView";
+import NotesView from "./views/NotesView";
 import SettingsView from "./views/SettingsView";
+import TasksView from "./views/TasksView";
+import RemindersView from "./views/RemindersView";
+import ReviewView from "./views/ReviewView";
+import FolderView from "./views/FolderView";
 import TodayView from "./views/TodayView";
+import UpcomingView from "./views/UpcomingView";
 import VoiceView from "./views/VoiceView";
 
 function isTyping(t: EventTarget | null): boolean {
@@ -43,8 +50,8 @@ export default function App() {
         void run(() => api.timer(state?.timer.state === "RUNNING" ? "pause" : "start"));
       } else if (e.key === "n" || e.key === "N") {
         e.preventDefault();
-        nav("/");
-        window.setTimeout(() => document.getElementById("brain-dump-input")?.focus(), 30);
+        nav("/voice");
+        window.setTimeout(() => document.getElementById("dump-text")?.focus(), 50);
       } else if ((e.key === "s" || e.key === "S") && state?.active_step_id) {
         e.preventDefault();
         nav("/focus?split=1");
@@ -59,10 +66,19 @@ export default function App() {
       {setup === "show" && <Onboarding onFinish={() => setSetup("done")} />}
       <Routes>
         <Route path="/" element={<TodayView />} />
+        <Route path="/upcoming" element={<UpcomingView />} />
         <Route path="/calendar" element={<CalendarView />} />
+        <Route path="/notes/:id" element={<NotesView />} />
+        <Route path="/notes" element={<NotesView />} />
+        <Route path="/tasks" element={<TasksView />} />
+        <Route path="/reminders" element={<RemindersView />} />
+        <Route path="/folders/:id" element={<FolderView />} />
         <Route path="/voice" element={<VoiceView />} />
         <Route path="/focus" element={<FocusView />} />
+        <Route path="/review" element={<ReviewView />} />
         <Route path="/meetings" element={<MeetingsView />} />
+        <Route path="/meetings/ask" element={<MeetingChatView />} />
+        <Route path="/meetings/ask/:id" element={<MeetingChatView />} />
         <Route path="/alarms" element={<AlarmsView />} />
         <Route path="/device" element={<DeviceView />} />
         <Route path="/settings" element={<SettingsView />} />

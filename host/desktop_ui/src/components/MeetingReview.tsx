@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { MadeItem, MeetingDetail, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
 import { actionsText, copyText, summaryText, transcriptText } from "../lib/copy";
-import { clock, speakerColor, when } from "../lib/meetingFormat";
+import { cleanPoint, clock, speakerColor, when } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 import { ActionItems } from "./ActionItems";
 import { MadeNotice } from "./MadeNotice";
@@ -272,7 +272,8 @@ function SpeakersDialog({ m, open, onOpenChange, reload }: { m: MeetingDetail; o
   );
 }
 
-function stamp(k: string, seek: (t: number) => void) {
+function stamp(raw: string, seek: (t: number) => void) {
+  const k = cleanPoint(raw);
   const at = k.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?/);
   if (!at) return <span>{k}</span>;
   const p = at[1].split(":").map(Number);
@@ -556,7 +557,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
       <div className="mb-2 flex gap-1 lg:hidden" role="tablist" aria-label="Review">
         {([["transcript", "Transcript"], ["summary", "Note"]] as const).map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={pane === k} onClick={() => setPane(k)}
-            className={cn("rounded-full px-3 py-1 text-sm font-semibold", pane === k ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
+            className={cn("rounded-[8px] px-3 py-1 text-sm font-semibold", pane === k ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
       </div>
       <div ref={split} className="flex min-h-0 rounded-2xl bg-surface shadow-card p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
         <div className={cn("min-w-0 flex-1 lg:block lg:w-[var(--tw)] lg:flex-none", pane === "transcript" ? "block" : "hidden")}>{transcriptPane}</div>

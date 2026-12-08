@@ -32,6 +32,10 @@ def test_fillers_and_repeats_go_meaning_stays() -> None:
         assert clean_text(raw) == want, raw
     assert clean_text("Mm-hmm.") == "" and clean_text("Uh.") == "" and clean_text("humm hmm") == ""
     assert clean_text("we use sfmc for casl", ["SFMC", "CASL", "Priya"]) == "we use SFMC for CASL"
+    # one-letter near-misses of known names (Parakeet may hear "Tova" as "Tovo")
+    assert clean_text("Hi Tovo. Ask Tovaw next.", ["Tova"]) == "Hi Tova. Ask Tova next."
+    assert clean_text("she said yes", ["Shea"]) == "she said yes"  # common word, not a name
+    assert clean_text("see the plan", ["Tova"]) == "see the plan"
 
 
 def test_whisper_silence_phantoms_are_dropped() -> None:

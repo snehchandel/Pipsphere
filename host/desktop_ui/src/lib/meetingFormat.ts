@@ -20,3 +20,9 @@ export function when(m: { started_at: string; ended_at?: string | null }): strin
 export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 }
+
+/** Summaries saved before the fix may still start with the transcript's "### Section 1 (00:00-04:10)" marker. */
+export function cleanPoint(k: string): string {
+  return k.replace(/^\s*#{1,6}\s*Section\s+\d+\s*(?:\((\d{1,2}:\d{2}(?::\d{2})?)[^)]*\))?\s*[-:–—]?\s*/i,
+    (_m, at?: string) => (at ? `[${at}] ` : ""));
+}

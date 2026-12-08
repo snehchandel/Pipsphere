@@ -1,26 +1,31 @@
 @import "tailwindcss";
 @import "@fontsource-variable/figtree";
 
-/* PIP brand (docs/BRAND.md, ADR-049): a navy sidebar, a clear blue accent and soft pastel cards by kind on a cool,
-   near-white canvas. Colours are named by their job; dark = Navy night with the same token names (below), so
-   components never check the theme. */
+/* PIP brand (docs/BRAND.md, ADR-052). Day: a light sidebar and a cool near-white page with white panels and dark
+   type. Night flips both: a black sidebar and dark panels with light type. One signal red marks today. The same
+   token names work in either theme, so a component never checks which one is on. Figtree stays.
+   No indigo accent, no cream canvas, no SaaS card shadow. */
 @theme {
-  --color-paper: #f5f7fb;
-  --color-paper-2: #eef1f7;
+  --color-paper: #f3f4f6;
+  --color-paper-2: #e9ebef;
   --color-surface: #ffffff;
-  --color-ink: #1b2240;
-  --color-ink-2: #3f4766;
-  --color-ink-3: #2c3452;
-  --color-muted: #596282;
-  --color-done: #626b8a;
-  --color-line: #e3e7f0;
-  --color-line-strong: #cdd3e1;
-  --color-accent: #2468e8;
-  --color-accent-hover: #1a55c9;
-  --color-on-accent: #ffffff;
-  --color-accent-soft: #e7f0ff;
-  --color-accent-line: #bcd3fb;
-  --color-accent-ink: #1a55c9;
+  --color-ink: #17191d;
+  --color-ink-2: #3a3e46;
+  --color-ink-3: #262a30;
+  --color-muted: #585e69;
+  --color-done: #626874;
+  --color-line: #dfe2e7;
+  --color-line-strong: #c6cbd3;
+  --color-accent: #17191d;
+  --color-accent-hover: #30343b;
+  --color-on-accent: #f7f8fa;
+  --color-accent-soft: #eceef2;
+  --color-accent-line: #d1d5dc;
+  --color-accent-ink: #17191d;
+  --color-today: #c42318;
+  --color-today-soft: #f6e2df;
+  --color-on-today: #fff8f6;
+  --color-side-today: #c42318;
   --color-ok: #167a3e;
   --color-ok-soft: #e6f7ee;
   --color-ok-line: #b5e5c8;
@@ -31,16 +36,16 @@
   --color-event-soft: #e3f1fc;
   --color-event-line: #b9dbf5;
   --color-highlight: #fff1a8;
-  /* the coloured sidebar */
-  --color-side: #1c2554;
-  --color-side-hover: #273169;
-  --color-side-active: #34428c;
-  --color-side-ink: #ffffff;
-  --color-side-ink-2: #cdd3ec;
-  --color-side-muted: #a2abd4;
-  --color-side-line: #2e3870;
-  --color-side-ok: #4ade80;
-  --color-side-danger: #f87171;
+  /* Day sidebar is light (owner's choice, ADR-052). Night (below) turns it black. */
+  --color-side: #fbfbfc;
+  --color-side-hover: #eef0f3;
+  --color-side-active: #f6e2df;
+  --color-side-ink: #17191d;
+  --color-side-ink-2: #3a3e46;
+  --color-side-muted: #585e69;
+  --color-side-line: #e3e6ea;
+  --color-side-ok: #167a3e;
+  --color-side-danger: #c22a2a;
   /* pastel cards by kind: fill / title text / secondary text (all text >= 4.5:1 on its fill) */
   --color-tint-task: #c8efd9;
   --color-tint-task-ink: #15402b;
@@ -48,42 +53,52 @@
   --color-tint-event: #cfe6fb;
   --color-tint-event-ink: #12355a;
   --color-tint-event-sub: #285781;
-  --color-tint-reminder: #f5d2eb;
+  --color-tint-reminder: #f7dcef;
   --color-tint-reminder-ink: #4a183c;
   --color-tint-reminder-sub: #7f2f6b;
   --color-tint-alarm: #fbe6b8;
   --color-tint-alarm-ink: #4a3304;
   --color-tint-alarm-sub: #76520c;
+  /* The running timer's pie, and nothing else: one signal orange so the time left is the first thing you see
+     (BRAND.md §3). 3.6:1 on white, 3.1:1 on paper-2 (non-text contrast). */
+  --color-timer: #f24a00;
   --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  /* Corners (BRAND.md §4): cards 12 px, rows and inputs 8 px, buttons and tags full pills. rounded-xl/2xl are
-     remapped so every existing row, input and panel follows the brand without touching each class. */
-  --radius-card: 12px;
-  --radius-xl: 8px;
-  --radius-2xl: 12px;
-  /* Depth instead of outlines: cards float on a soft navy shadow; the focus card a little higher. */
-  --shadow-card: 0 1px 2px rgb(27 34 64 / 0.04), 0 4px 16px rgb(27 34 64 / 0.05);
-  --shadow-raised: 0 2px 4px rgb(27 34 64 / 0.05), 0 12px 32px rgb(27 34 64 / 0.10);
+  /* Corners (BRAND.md §4): paper panels 26 px, rows and inputs 10 px, tags a short radius (never a pill).
+     rounded-xl/2xl are remapped so existing panels follow the brand. */
+  --radius-card: 26px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 26px;
+  --radius-3xl: 26px;
+  --radius-tag: 7px;
+  /* The panel is the depth: white on the day page, a lifted dark panel at night. Dialogs still lift. */
+  --shadow-card: none;
+  --shadow-raised: 0 18px 50px rgb(0 0 0 / 0.35);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #0b1020;
-  --color-paper-2: #1a2340;
-  --color-surface: #131b30;
-  --color-ink: #eef1fa;
-  --color-ink-2: #c3c9de;
-  --color-ink-3: #dde2f0;
-  --color-muted: #98a1bd;
-  --color-done: #8d96b2;
-  --color-line: #222b45;
-  --color-line-strong: #323d5e;
-  --color-accent: #5b9cff;
-  --color-accent-hover: #7db0ff;
-  --color-on-accent: #0b1020;
-  --color-accent-soft: #15264a;
-  --color-accent-line: #24427a;
-  --color-accent-ink: #8ab8ff;
+  --color-paper: #0c0c0c;
+  --color-paper-2: #1c1c1a;
+  --color-surface: #171715;
+  --color-ink: #f3f3ef;
+  --color-ink-2: #c8c8c2;
+  --color-ink-3: #e4e4de;
+  --color-muted: #9a9a92;
+  --color-done: #8e8e86;
+  --color-line: #2a2a26;
+  --color-line-strong: #3a3a34;
+  --color-accent: #f3f3ef;
+  --color-accent-hover: #ffffff;
+  --color-on-accent: #171715;
+  --color-accent-soft: #2a2422;
+  --color-accent-line: #4a3a36;
+  --color-accent-ink: #ffb0a6;
+  --color-today: #ff6a5c;
+  --color-today-soft: #3a221e;
+  --color-on-today: #1a0c0a;
+  --color-side-today: #ff6a5c;
   --color-ok: #4ade80;
   --color-ok-soft: #0d2a1c;
   --color-ok-line: #1c5236;
@@ -94,27 +109,28 @@
   --color-event-soft: #0e2740;
   --color-event-line: #1b4a6e;
   --color-highlight: #6b4f0c;
-  --color-side: #141c3f;
-  --color-side-hover: #1e2852;
-  --color-side-active: #2c3a75;
-  --color-side-ink: #ffffff;
-  --color-side-ink-2: #c3c9e6;
-  --color-side-muted: #97a1cc;
-  --color-side-line: #222b55;
+  --color-side: #080808;
+  --color-side-hover: #161616;
+  --color-side-active: #242422;
+  --color-side-ink: #f7f7f5;
+  --color-side-ink-2: #c8c8c2;
+  --color-side-muted: #8d8d86;
+  --color-side-line: #2a2a2a;
   --color-tint-task: #143b29;
   --color-tint-task-ink: #cdf3dd;
   --color-tint-task-sub: #93d6b0;
   --color-tint-event: #13304f;
   --color-tint-event-ink: #d5e9fb;
   --color-tint-event-sub: #9cc7ef;
-  --color-tint-reminder: #3d1836;
+  --color-tint-reminder: #321a2d;
   --color-tint-reminder-ink: #f7d5ed;
   --color-tint-reminder-sub: #e2a0cf;
   --color-tint-alarm: #3a2a08;
   --color-tint-alarm-ink: #fbe8bf;
   --color-tint-alarm-sub: #e5c27a;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.30), 0 4px 16px rgb(0 0 0 / 0.20);
-  --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.35), 0 12px 32px rgb(0 0 0 / 0.40);
+  --color-timer: #ff6a1f;
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-raised: 0 18px 50px rgb(0 0 0 / 0.55);
 }
 
 :root {
@@ -132,14 +148,14 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-today);
+  outline-offset: 1px;
 }
 
 ::selection {
@@ -175,7 +191,7 @@ body {
 /* Small secondary labels ("Step 2 of 5", the date over the greeting): sentence case, never tracked-out capitals
    (BRAND.md §2). */
 .meta {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--color-muted);
 }

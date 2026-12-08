@@ -1,0 +1,142 @@
+"""Voice notes from PIP (ADR-054): "Note" in the voice picker, or the wake word + "Note: ...".
+
+The recording is transcribed (faster-whisper, speech/stt.py), then tidied by the local AI on this PC (Ollama, the
+client the meeting summaries use): fillers out, punctuation fixed, headings and bullets where the speaker moved to a
+new subject or listed things, nothing added. A check compares the result with what was said - a number that was
+never spoken, or many words that weren't, or half the words gone - and keeps the rule-cleaned words instead
+(speech/cleanup.py). Local AI off, missing or failing gives the same rule-cleaned note. Never Kimi: a note is not a
+plan, and nothing switches to a paid service on its own.
+
+The words as heard are kept with the note (`raw_transcript`), and tags are suggested from the user's own tags,
+their other notes and the meeting topics (tagging.py) - offered, not applied."""
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable
+from typing import Any
+
+from ..meetings.local_ai import LocalAI, LocalAIError
+from ..speech.cleanup import clean_text
+from . import markdown as md
+from .store import NoteStore
+from .tagging import suggest_tags, words
+
+log = logging.getLogger("pip.notes")
+MODES = ("local", "off")
+AI_MAX_CHARS = 12000  # ~10 minutes of speech; longer goes in as spoken (cleaned by rules), never cut
+SYSTEM = (
+    "You tidy a voice note that someone dictated to PIP, their desk companion. Rewrite it as a short Markdown note.\n"
+    "- Remove fillers (um, uh, like, you know, I mean), false starts and repeated words.\n"
+    "- Fix punctuation and capital letters. Keep their own words and their order.\n"
+    "- Structure: use '## ' headings only when the speaker moves to a clearly different subject; use '- ' bullets "
+    "for things they list; use '- [ ] ' only for something they say they need to do. Otherwise plain paragraphs.\n"
+    "- Keep every fact, name, number and date exactly as said. Never add facts, names, dates, numbers, advice or a "
+    "summary that was not said. If something is unclear, keep it as said.\n"
+    "- title: 2 to 6 words naming what the note is about, using the speaker's words.\n"
+    "- tags: at most 3, chosen only from the list of known tags given. An empty list is fine.\n"
+    "Answer with JSON only.")
+SCHEMA = {"type": "object", "properties": {
+    "title": {"type": "string"}, "markdown": {"type": "string"},
+    "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["title", "markdown", "tags"]}
+_NUM = re.compile(r"\d+(?:[.:,]\d+)*")
+
+
+def faithful(spoken: str, written: str) -> tuple[bool, str]:
+    """Does the tidied note say what was said, and only that? (False, reason) when not."""
+    heard = set(_NUM.findall(spoken))
+    for n in _NUM.findall(md.plain_text(written)):
+        if n not in heard and n.replace(",", "") not in {h.replace(",", "") for h in heard}:
+            return False, f"the number {n} was never said"
+    said, kept = words(spoken), words(md.plain_text(written))
+    if len(said) >= 8:
+        new = kept - said
+        if len(new) > max(3, 0.25 * len(kept)):
+            return False, f"{len(new)} words that were never said"
+        if len(kept & said) < 0.5 * len(said):
+            return False, "half of what was said is missing"
+    return True, ""
+
+
+def rules_note(text: str) -> tuple[str, str]:
+    """(title, markdown) without AI: the cleaned words in paragraphs of about three sentences."""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    paras = [" ".join(sentences[i:i + 3]) for i in range(0, len(sentences), 3)] or [text.strip()]
+    first = re.sub(r"[.!?,;:]+$", "", sentences[0] if sentences else text).split()
+    title = " ".join(first[:6]) + ("..." if len(first) > 6 else "")
+    return title or "Voice note", "\n\n".join(paras) + "\n"
+
+
+class VoiceNotes:
+    def __init__(self, store: NoteStore, tags: Any, local_ai: LocalAI | None, mode: Callable[[], str],
+                 vocabulary: Callable[[], list[str]], topics: Callable[[], list[str]]) -> None:
+        self.store = store
+        self.tags = tags  # TagRepo
+        self.local_ai = local_ai
+        self.mode = mode
+        self.vocabulary = vocabulary
+        self.topics = topics
+
+    def _topics(self) -> list[str]:
+        try:
+            return self.topics()
+        except Exception as e:  # a hint, never a reason to lose the note
+            log.warning("meeting topics unavailable: %s", e)
+            return []
+
+    def candidates(self, nid: str | None, title: str, text: str) -> list[dict[str, str]]:
+        """Tag suggestions for a page: the user's tags, meeting topics, tags on similar notes."""
+        others = self.store.texts(exclude=nid)
+        tagged = self.tags.for_items("note", [o["id"] for o in others])
+        for o in others:
+            o["tags"] = [t["name"] for t in tagged.get(o["id"], [])]
+        current = [t["name"] for t in self.tags.for_items("note", [nid]).get(nid, [])] if nid else []
+        return suggest_tags(title, text, [t["name"] for t in self.tags.list()], self._topics(), others, current)
+
+    def tidy(self, spoken: str) -> dict[str, Any]:
+        """{title, markdown, tags, engine, note} for what was said (`spoken` = transcript as heard)."""
+        cleaned = clean_text(spoken, self.vocabulary()) or spoken.strip()
+        title, body = rules_note(cleaned)
+        engine, why, ai_tags = "rules", "", []
+        mode = self.mode() if self.mode() in MODES else "local"
+        if mode == "off":
+            why = "local AI is off for voice notes"
+        elif self.local_ai is None:
+            why = "no local AI"
+        elif len(cleaned) > AI_MAX_CHARS:
+            why = "too long to tidy in one go; kept as spoken"
+        else:
+            known = [t["name"] for t in self.tags.list()][:60] + self._topics()[:30]
+            user = (f"Known tags: {', '.join(known) if known else '(none yet)'}\n"
+                    f"Spellings of names and terms: {', '.join(self.vocabulary()[:40]) or '(none)'}\n\n"
+                    f"Voice note as transcribed:\n{cleaned}")
+            try:
+                out = self.local_ai.chat_json(SYSTEM, user, SCHEMA, purpose="voice_note",
+                                              max_out=min(4000, 300 + len(cleaned) // 2),
+                                              num_ctx=min(16384, 2048 + len(cleaned) // 2))
+                written = str(out.get("markdown") or "").strip()
+                ok, why = faithful(cleaned, written) if written else (False, "the AI returned nothing")
+                if ok:
+                    body = md.to_markdown(md.from_markdown(written))  # one canonical Markdown
+                    title = str(out.get("title") or "").strip()[:80] or title
+                    allowed = {k.lower(): k for k in known}
+                    ai_tags = [allowed[t.lower()] for t in out.get("tags") or [] if str(t).lower() in allowed][:3]
+                    engine, why = self.local_ai.engine, ""
+                else:
+                    log.info("voice note: AI version not used (%s)", why)
+            except LocalAIError as e:
+                why = f"local AI failed: {e}"
+                log.warning("voice note: %s", why)
+        return {"title": title, "markdown": body, "tags": ai_tags, "engine": engine, "note": why}
+
+    def make(self, spoken: str, source: str = "pip", folder_id: str | None = None) -> dict[str, Any]:
+        """Tidy what was said and save it as a page. Returns the page (with `engine` and `engine_note`)."""
+        t = self.tidy(spoken)
+        hints = list(t["tags"])
+        for s in self.candidates(None, t["title"], md.plain_text(t["markdown"])):
+            if s["name"].lower() not in {h.lower() for h in hints}:
+                hints.append(s["name"])
+        note = self.store.create(t["title"], folder_id, icon="mic", body_md=t["markdown"], source=source,
+                                 raw_transcript=spoken.strip(), tag_hints=hints[:5])
+        note["engine"], note["engine_note"] = t["engine"], t["note"]
+        return note

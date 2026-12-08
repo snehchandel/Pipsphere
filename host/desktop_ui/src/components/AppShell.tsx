@@ -1,9 +1,11 @@
-import { AlarmClock, CalendarDays, Check, Cpu, Crosshair, House, Keyboard, Mic, Moon, Settings, Sun, Users } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, Folder as FolderIcon, FolderPlus, House, Keyboard, ListTodo, Mic, Moon, NotebookPen, NotebookTabs, Settings, Sun, Sunrise, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
-import { api } from "../api/client";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { api, ApiError } from "../api/client";
 import { useLive, usePip } from "../api/live";
+import type { Folder } from "../api/types";
+import { deleteChat, openChat, useChats } from "../lib/chats";
 import { useTheme } from "../lib/theme";
 import { usePlanJob } from "../lib/planning";
 import { cn } from "../lib/utils";
@@ -14,9 +16,14 @@ import { Button } from "./ui/button";
 
 export const NAV = [
   { to: "/", label: "Today", icon: House },
+  { to: "/upcoming", label: "Upcoming", icon: Sunrise },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/notes", label: "Notes", icon: NotebookPen },
+  { to: "/tasks", label: "Tasks", icon: ListTodo },
+  { to: "/reminders", label: "Reminders", icon: Bell },
   { to: "/voice", label: "Brain Dump", icon: Mic },
   { to: "/focus", label: "Focus", icon: Crosshair },
+  { to: "/review", label: "Review", icon: NotebookTabs },
   { to: "/meetings", label: "Meetings", icon: Users },
   { to: "/alarms", label: "Alarms", icon: AlarmClock },
   { to: "/device", label: "PIP device", icon: Cpu, pip: true, tool: true },
@@ -26,6 +33,84 @@ export const NAV = [
 /** The views (sidebar) and tools (rail), in key order: "PIP device" only once a board was connected to this app. */
 export function navFor(pipKnown: boolean) {
   return NAV.filter((n) => pipKnown || !("pip" in n));
+}
+
+function NoteRail() {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const { threads, openId } = useChats();
+  const { state } = useLive();
+  const [notes, setNotes] = useState<{ id: string; title: string; starred?: number; folder?: string | null }[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const rev = state?.revision;
+  useEffect(() => {
+    let alive = true;
+    api.notes().then((r) => { if (alive) setNotes(r.notes.slice(0, 8)); }).catch((e: unknown) => {
+      if (!(e instanceof ApiError)) return;
+    });
+    api.folders().then((r) => { if (alive) setFolders(r.folders); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [loc.pathname, rev]);
+  const newFolder = async () => {
+    const name = window.prompt("Name of the new folder")?.trim();
+    if (!name) return;
+    const f = await api.newFolder(name);
+    nav(`/folders/${f.id}`);
+  };
+  const fav = notes.filter((n) => n.starred);
+  const recent = notes.filter((n) => !n.starred).slice(0, 4);
+  return (
+    <div className="mt-4 hidden min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t border-side-line pt-3 lg:flex">
+      <div>
+        <div className="flex items-center justify-between pr-1">
+          <p className="px-3 pb-1 text-[11px] font-semibold text-side-muted">Folders</p>
+          <button type="button" aria-label="New folder" title="New folder" onClick={() => void newFolder()}
+            className="grid h-6 w-6 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink">
+            <FolderPlus size={13} aria-hidden /></button>
+        </div>
+        {folders.length === 0 && <p className="px-3 text-[12px] text-side-muted">Group notes, tasks and reminders.</p>}
+        {folders.map((f) => {
+          const n = f.counts.notes + f.counts.tasks + f.counts.reminders;
+          return (
+            <NavLink key={f.id} to={`/folders/${f.id}`} title={`${f.name}: ${f.counts.tasks} open tasks, ${f.counts.notes} notes, ${f.counts.reminders} reminders`}
+              className={({ isActive }) => cn("flex items-center gap-2 rounded-[10px] px-3 py-1 text-[13px] hover:bg-side-hover hover:text-side-ink",
+                isActive ? "bg-side-active font-semibold text-side-ink" : "text-side-ink-2")}>
+              <FolderIcon size={13} aria-hidden className="shrink-0 text-side-muted" />
+              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              {n > 0 && <span className="tabular text-[11px] text-side-muted">{n}</span>}
+            </NavLink>);
+        })}
+      </div>
+      {fav.length > 0 && <div>
+        <p className="px-3 pb-1 text-[11px] font-semibold text-side-muted">Favorites</p>
+        {fav.map((n) => (
+          <NavLink key={n.id} to={`/notes/${n.id}`} title={n.title}
+            className="block truncate rounded-[10px] px-3 py-1 text-[13px] text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
+            {n.title}</NavLink>))}
+      </div>}
+      {(threads.length > 0 || recent.length > 0) && <div>
+        <p className="px-3 pb-1 text-[11px] font-semibold text-side-muted">Recent</p>
+        {threads.slice(0, 8).map((t) => (
+          <div key={t.id} className="flex items-center gap-0.5 pr-1">
+            {/* a question about meetings opens on its own page; Ask PIP chats and day readouts open on Today */}
+            <button type="button" title={t.kind === "meeting" ? `Meetings · ${t.title}` : t.title}
+              onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : "/"); }}
+              className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-3 py-1 text-left text-[13px] hover:bg-side-hover hover:text-side-ink",
+                openId === t.id ? "font-semibold text-side-today" : "text-side-ink-2")}>
+              {t.kind === "meeting" && <Users size={12} aria-hidden className="shrink-0 text-side-muted" />}
+              <span className="truncate">{t.title}</span></button>
+            <button type="button" aria-label={`Delete ${t.title}`} title="Delete this chat"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink"
+              onClick={() => void deleteChat(t.id)}>
+              <X size={13} aria-hidden /></button>
+          </div>))}
+        {recent.map((n) => (
+          <NavLink key={n.id} to={`/notes/${n.id}`} title={n.folder ? `${n.folder} · ${n.title}` : n.title}
+            className="block truncate rounded-[10px] px-3 py-1 text-[13px] text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
+            {n.folder ? <span className="text-side-muted">{n.folder} · </span> : null}{n.title}</NavLink>))}
+      </div>}
+    </div>
+  );
 }
 
 function AlarmBanner() {
@@ -40,8 +125,8 @@ function AlarmBanner() {
   if (!r) return null;
   const left = r.test && r.expires_at_ms ? Math.max(0, Math.ceil((r.expires_at_ms - now) / 1000)) : null;
   return (
-    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-accent-soft px-4 py-3">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
+      bg-accent-soft px-4 py-3 shadow-raised">
       <p className="text-sm font-semibold text-accent-ink">
         {r.test ? "Test alarm" : "Alarm"} · {r.hhmm} — {r.title}
         {left !== null && <span className="ml-2 font-normal">(closes by itself in {left} s)</span>}</p>
@@ -58,8 +143,8 @@ function ErrorBanner() {
   const e = state?.error;
   if (!e) return null;
   return (
-    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-danger-soft px-4 py-3">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
+      bg-danger-soft px-4 py-3 shadow-raised">
       <p className="text-sm"><span className="font-semibold text-danger">{e.title}.</span> {e.text}</p>
       <Button size="sm" variant="primary" onClick={() => run(() => api.dismissError())}>Dismiss</Button>
     </div>
@@ -80,7 +165,7 @@ function AckBanner() {
   // a plan's outcome card already says what was added ("Added to today: ..." would repeat it)
   if (!a || hidden === a.id || plan) return null;
   return (
-    <div role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-ok-soft px-4 py-3">
+    <div role="status" className="flex items-center gap-2 rounded-xl bg-ok-soft px-4 py-3 shadow-raised">
       <Check size={16} aria-hidden className="text-ok" />
       <p className="text-sm font-semibold text-ok">{a.text}</p>
     </div>
@@ -112,8 +197,8 @@ function RecordingBanner() {
   if (!rec) return null;
   const hms = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
-    <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-danger-soft px-4 py-3">
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
+      bg-danger-soft px-4 py-3 shadow-raised">
       <p className="flex items-center gap-2 text-sm font-semibold text-danger">
         <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
         PIP is recording a meeting · <span className="tabular">{hms}</span>
@@ -128,8 +213,8 @@ function ConfirmBanner() {
   const p = state?.pending_confirmation;
   if (!p) return null;
   return (
-    <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-surface shadow-card px-4 py-3">
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
+      bg-surface px-4 py-3 shadow-raised">
       <p className="text-sm"><span className="font-semibold">Confirm time:</span> {p.question}</p>
       <div className="flex gap-2">
         <Button size="sm" onClick={() => run(() => api.dismissConfirm())}>Not now — park it</Button>
@@ -139,10 +224,10 @@ function ConfirmBanner() {
   );
 }
 
-/** One soft tool tile (BRAND.md §5): an outlined rounded square with a quiet icon; the current page tints it blue. */
-const tile = "flex h-10 w-10 items-center justify-center rounded-xl border transition-colors";
-const tileIdle = "border-line bg-surface text-muted hover:border-line-strong hover:text-ink";
-const tileOn = "border-accent-line bg-accent-soft text-accent-ink";
+/** Tool button at the foot of the sidebar (BRAND.md §5): quiet icon, the current page tinted like a nav item. */
+const tile = "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]";
+const tileIdle = "text-side-muted hover:bg-side-hover hover:text-side-ink";
+const tileOn = "bg-side-active text-side-today";
 
 function ThemeTool() {
   const [pref, setPref] = useTheme();
@@ -164,11 +249,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full">
       {/* The coloured sidebar: where you are (BRAND.md §5) */}
-      <aside aria-label="Sidebar" className="sticky top-0 z-30 flex h-screen w-[68px] shrink-0 flex-col bg-side px-2 py-4
+      <aside aria-label="Sidebar" className="sticky top-0 z-30 flex h-screen w-[68px] shrink-0 flex-col border-r border-side-line bg-side px-2 py-4
         text-side-ink-2 lg:w-[212px] lg:px-3">
         <div className="mb-6 flex items-center gap-2.5 px-1.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white">
-            <PipMark size={26} ink="var(--color-side)" face="#ffffff" /></span>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-side-ink">
+            <PipMark size={26} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
           <div className="hidden leading-tight lg:block">
             <p className="text-[17px] font-extrabold tracking-[-0.01em] text-side-ink">PIP</p>
             <p className="text-xs text-side-muted">Plan, focus, achieve</p>
@@ -176,50 +261,53 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {nav.filter((n) => !("tool" in n)).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={String(keyOf(n.to))}
-              title={`${n.label} (${keyOf(n.to)})`}
-              className={({ isActive }) => cn("flex items-center justify-center gap-3 rounded-lg px-2 py-2 text-sm transition-colors lg:justify-start lg:px-3",
-                isActive ? "bg-side-active font-semibold text-side-ink" : "font-medium hover:bg-side-hover hover:text-side-ink")}>
+            <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={keyOf(n.to) <= 9 ? String(keyOf(n.to)) : undefined}
+              title={keyOf(n.to) <= 9 ? `${n.label} (${keyOf(n.to)})` : n.label}
+              className={({ isActive }) => cn("flex items-center justify-center gap-3 rounded-[10px] px-2 py-2 text-sm lg:justify-start lg:px-3",
+                isActive ? "bg-side-active font-semibold text-side-today"
+                  : "font-medium text-side-ink-2 hover:bg-side-hover hover:text-side-ink")}>
               <n.icon size={18} aria-hidden /> <span className="hidden lg:inline">{n.label}</span>
             </NavLink>
           ))}
         </nav>
+        <NoteRail />
+        <div className="flex-1 lg:hidden" aria-hidden />
         {/* Link status right under the menu (BRAND.md §5) */}
         {pip.known && <div className="mt-4 border-t border-side-line pt-3"><StatusPill /></div>}
-        <div className="flex-1" />
-        <div className="relative">
-          <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} title="Keyboard shortcuts"
-            className="mx-auto flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-side-line text-sm font-medium lg:mx-0
-              hover:bg-side-hover hover:text-side-ink lg:w-auto lg:px-4">
-            <Keyboard size={16} aria-hidden /> <span className="hidden lg:inline">Shortcuts</span></button>
+        {/* Tools at the foot of the sidebar: the device, settings, light/dark and the shortcuts (BRAND.md §5) */}
+        <nav aria-label="Tools" className="relative mt-3 flex flex-col items-center gap-1 border-t border-side-line pt-3
+          lg:flex-row lg:justify-between lg:px-1">
+          {nav.filter((n) => "tool" in n).map((n) => (
+            <NavLink key={n.to} to={n.to} aria-label={n.label} title={n.label}
+              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle)}>
+              <n.icon size={18} aria-hidden />
+            </NavLink>
+          ))}
+          <ThemeTool />
+          <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts" className={cn(tile, help ? tileOn : tileIdle)}>
+            <Keyboard size={18} aria-hidden /></button>
           {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-12 left-0 z-40 w-64 rounded-xl bg-surface p-3 text-xs text-ink shadow-raised">
             <p><kbd>Space</kbd> start / pause the timer</p><p><kbd>N</kbd> brain dump · <kbd>S</kbd> split the step</p>
-            <p><kbd>1</kbd>–<kbd>{nav.length}</kbd> switch views</p>
+            <p><kbd>1</kbd>–<kbd>9</kbd> switch the first views</p>
             <p className="mt-1 text-muted">In a meeting: <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5 s · <kbd>/</kbd> search · <kbd>N</kbd> next match</p>
           </div>}
-        </div>
+        </nav>
       </aside>
-      {/* The tools rail: soft icon tiles for the device, settings and light/dark (BRAND.md §5) */}
-      <nav aria-label="Tools" className="sticky top-0 z-20 flex h-screen w-16 shrink-0 flex-col items-center gap-2.5 border-r
-        border-line bg-surface py-4">
-        <p className="mb-1 text-xs font-semibold text-ink-2">Tools</p>
-        {nav.filter((n) => "tool" in n).map((n) => (
-          <NavLink key={n.to} to={n.to} aria-label={n.label} aria-keyshortcuts={String(keyOf(n.to))} title={`${n.label} (${keyOf(n.to)})`}
-            className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle)}>
-            <n.icon size={18} aria-hidden />
-          </NavLink>
-        ))}
-        <ThemeTool />
-      </nav>
-      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-6 sm:px-8">
-        <AlarmBanner />
-        <PlanningNotice />
-        <ErrorBanner />
-        <AckBanner />
-        <ConfirmBanner />
-        <RecordingBanner />
-        {error && <p role="alert" className="mb-4 rounded-xl bg-surface px-4 py-2 shadow-card text-sm text-ink-2">
-          {error}</p>}
+      <main className="w-full min-w-0 flex-1 px-4 py-6 sm:px-6">
+        <div className="pointer-events-none fixed top-4 z-40 flex w-max max-w-[min(40rem,calc(100%-6rem))] flex-col gap-2
+          left-[5.25rem] lg:left-[14.5rem]">
+          <div className="pointer-events-auto flex w-max max-w-full flex-col gap-2">
+            <AlarmBanner />
+            <PlanningNotice />
+            <ErrorBanner />
+            <AckBanner />
+            <ConfirmBanner />
+            <RecordingBanner />
+            {error && <p role="alert" className="rounded-xl bg-surface px-4 py-2 text-sm text-ink-2 shadow-raised">
+              {error}</p>}
+          </div>
+        </div>
         {children}
       </main>
     </div>

@@ -1,11 +1,12 @@
-import { ExternalLink, FileText, Loader2, Maximize2, Search, Sparkles, Tag, User, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Maximize2, Search, Sparkles, StickyNote, Tag, User, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { GraphNode, GraphNodeKind, MeetingDetail, MeetingGraph } from "../api/types";
 import { ForceSim } from "../lib/forceLayout";
-import { clock, shortDate, speakerColor, when } from "../lib/meetingFormat";
+import { cleanPoint, clock, shortDate, speakerColor, when } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Badge, Card, Empty, Input, Label } from "./ui/primitives";
@@ -20,8 +21,9 @@ const KINDS: Record<GraphNodeKind, { name: string; plural: string; color: string
   summary: { name: "Summary", plural: "Summaries", color: "var(--color-accent)" },
   person: { name: "Person", plural: "People", color: "var(--color-ok)" },
   topic: { name: "Topic", plural: "Topics", color: "var(--color-event)" },
+  note: { name: "Note", plural: "Notes", color: "var(--color-today)" },
 };
-const TOGGLABLE: GraphNodeKind[] = ["summary", "person", "topic"];
+const TOGGLABLE: GraphNodeKind[] = ["summary", "person", "topic", "note"];
 const LINK_LEN = { summary: 30, attended: 70, topic: 56, mentioned: 84, related: 70 } as const;
 // a summary stays beside its meeting; mentions and related topics pull gently (dashed lines)
 const LINK_STIFF = { summary: 4, attended: 1, topic: 1, mentioned: 0.5, related: 0.4 } as const;
@@ -37,6 +39,7 @@ function radius(n: GraphNode): number {
   if (n.kind === "meeting") return 8 + Math.min(6, Math.sqrt((n.duration_s ?? 0) / 60));
   if (n.kind === "summary") return 6.5;
   if (n.kind === "person") return 5.5 + Math.min(6, shared * 1.5);
+  if (n.kind === "note") return 6;
   return 4 + Math.min(5, shared * 1.2);
 }
 
@@ -59,6 +62,9 @@ function ariaFor(n: GraphNode): string {
 /** The node's shape: circle (meeting), diamond (summary), ring (person), dot (topic) - never colour alone. */
 function Shape({ n, r, k }: { n: GraphNode; r: number; k: number }) {
   const c = KINDS[n.kind].color;
+  if (n.kind === "note") {
+    return <rect x={-r} y={-r * 0.72} width={r * 2} height={r * 1.44} rx={1.5} fill={c} stroke={PAPER} strokeWidth={1.5 / k} />;
+  }
   if (n.kind === "summary") {
     const s = r * 1.55;
     return <rect x={-s / 2} y={-s / 2} width={s} height={s} rx={1.5} transform="rotate(45)" fill={c} stroke={PAPER} strokeWidth={1.5 / k} />;
@@ -402,15 +408,19 @@ function useMeeting(mid: string | null) {
   return data && data.id === mid ? data : null;
 }
 
+const KIND_ICON: Record<GraphNodeKind, LucideIcon> = {
+  meeting: FileText, summary: Sparkles, person: User, topic: Tag, note: StickyNote,
+};
+
 function KindChip({ kind }: { kind: GraphNodeKind }) {
-  const Icon = { meeting: FileText, summary: Sparkles, person: User, topic: Tag }[kind];
+  const Icon = KIND_ICON[kind];
   return <span className="inline-flex items-center gap-1.5 text-[11px] font-bold" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
     <Icon size={12} aria-hidden />{KINDS[kind].name}</span>;
 }
 
 function LinkChip({ node, onPick }: { node: GraphNode; onPick: (id: string) => void }) {
   return <button type="button" onClick={() => onPick(node.id)}
-    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2 py-0.5 text-xs hover:border-ink hover:bg-surface">
+    className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-tag)] border border-line bg-surface/70 px-2 py-0.5 text-xs hover:border-ink hover:bg-surface">
     <Swatch kind={node.kind} /><span className="truncate">{node.label}</span></button>;
 }
 
@@ -506,7 +516,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
             <p>{s.summary}</p>
             {topics.length > 0 && <div className="flex flex-wrap gap-1.5">{topics.map((t) => <LinkChip key={t.id} node={t} onPick={onPick} />)}</div>}
             {(s.key_points?.length ?? 0) > 0 && <section><Label>Key points</Label>
-              <ul className="list-disc space-y-1 pl-4">{s.key_points!.map((k, i) => <li key={i}>{k}</li>)}</ul></section>}
+              <ul className="list-disc space-y-1 pl-4">{s.key_points!.map((k, i) => <li key={i}>{cleanPoint(k)}</li>)}</ul></section>}
             {s.decisions.length > 0 && <section><Label>Decisions</Label>
               <ul className="list-disc space-y-1 pl-4">{s.decisions.map((x, i) => <li key={i}>{x}</li>)}</ul></section>}
             {items.length > 0 && <section><Label>Action items</Label>
@@ -598,14 +608,15 @@ function Guide({ counts }: { counts: MeetingGraph["counts"] }) {
           Obsidian notes make.</p>
       </div>
       <ul className="space-y-2">
-        {(["meeting", "summary", "person", "topic"] as GraphNodeKind[]).map((k) => (
+        {(["meeting", "summary", "person", "topic", "note"] as const).map((k) => (
           <li key={k} className="flex items-start gap-2.5">
             <span className="mt-0.5"><Swatch kind={k} /></span>
             <span><b className="text-ink">{KINDS[k].plural}</b> <span className="tabular text-muted">({counts[k] ?? 0})</span><br />
               {{ meeting: "A meeting — click it to read the transcript. Dashed: not transcribed yet.",
                 summary: "The meeting's summary, beside its meeting: outcome, decisions, action items.",
                 person: "Named speakers. Bigger rings join more meetings. Dashed: talked about in a meeting they weren't in.",
-                topic: "From summaries and your vocabulary. Shared topics link meetings; dashed lines join related topics." }[k]}</span>
+                topic: "From summaries and your vocabulary. Shared topics link meetings; dashed lines join related topics.",
+                note: "A note that shares a word with a meeting or a topic, so you can open it from here." }[k]}</span>
           </li>))}
       </ul>
       <p className="rounded-lg bg-paper-2 px-3 py-2 text-xs text-muted">Hover to see a dot's links · drag to pan or move a dot · scroll or
@@ -618,6 +629,18 @@ type GraphIndex = { byId: Map<string, GraphNode>; adj: Map<string, string[]> };
 type PreviewProps = { node: GraphNode; graph: GraphIndex; onPick: (id: string) => void; onOpen: (mid: string) => void; onClose: () => void };
 
 // ---- the tab -----------------------------------------------------------------------------------------------------
+function NotePreview({ node, onClose }: { node: GraphNode; onClose: () => void }) {
+  const nav = useNavigate();
+  return (
+    <>
+      <PanelHeader node={node} title={node.label} onClose={onClose} sub="A note that shares words with a meeting or a topic" />
+      <div className="pt-4">
+        <Button size="sm" variant="primary" onClick={() => nav(`/notes/${node.note_id ?? ""}`)}>Open note</Button>
+      </div>
+    </>
+  );
+}
+
 export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
   selected: string | null; onSelect: (id: string | null) => void; onOpenMeeting: (meetingId: string) => void;
 }) {
@@ -710,12 +733,12 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show in the graph">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface/60 px-2.5 text-xs font-semibold text-ink-2">
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line bg-surface/60 px-2.5 text-xs font-semibold text-ink-2">
               <Swatch kind="meeting" /> {KINDS.meeting.plural} <span className="tabular text-muted">{graph?.counts.meeting ?? 0}</span></span>
             {TOGGLABLE.map((k) => (
               <button key={k} type="button" aria-pressed={!hidden.has(k)} onClick={() => toggle(k)}
                 title={hidden.has(k) ? `Show ${KINDS[k].plural.toLowerCase()}` : `Hide ${KINDS[k].plural.toLowerCase()}`}
-                className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors",
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-semibold transition-colors",
                   hidden.has(k) ? "border-dashed border-line bg-transparent text-muted line-through decoration-1"
                     : "border-line bg-surface text-ink-2 hover:border-ink")}>
                 <Swatch kind={k} /> {KINDS[k].plural} <span className="tabular text-muted no-underline">{graph?.counts[k] ?? 0}</span>
@@ -738,7 +761,9 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
       </Card>
       <Card aria-label="Preview" className="flex h-[max(480px,calc(100vh-250px))] flex-col p-4">
         {props ? (sel.kind === "meeting" ? <TranscriptPreview key={sel.id} {...props} />
-          : sel.kind === "summary" ? <SummaryPreview key={sel.id} {...props} /> : <HubPreview key={sel.id} {...props} />)
+          : sel.kind === "summary" ? <SummaryPreview key={sel.id} {...props} />
+            : sel.kind === "note" ? <NotePreview key={sel.id} node={sel} onClose={() => onSelect(null)} />
+              : <HubPreview key={sel.id} {...props} />)
           : <Guide counts={graph?.counts ?? {}} />}
       </Card>
     </div>

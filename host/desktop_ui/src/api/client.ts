@@ -1,4 +1,4 @@
-import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo } from "./types";
+import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder } from "./types";
 
 const BASE = "/api/v1";
 
@@ -45,10 +45,21 @@ export const api = {
     req<PlanResult>("POST", "/tasks/plan", { text, auto_commit, activity }),
   commit: (plan: Plan, source_text: string, voice_session_id?: string) =>
     req<unknown>("POST", "/tasks/commit", { plan, source_text, activate: true, voice_session_id }),
-  createTask: (title: string, target_date: string, start_hhmm?: string | null) =>
-    req<unknown>("POST", "/tasks", { title, target_date, start_hhmm: start_hhmm || null }),
-  patchTask: (id: string, body: { title?: string; target_date?: string; status?: string; start_hhmm?: string; block_min?: number }) =>
+  createTask: (title: string, target_date: string, start_hhmm?: string | null,
+    steps?: { title: string; duration_min: number }[]) =>
+    req<{ id: string }>("POST", "/tasks", { title, target_date, start_hhmm: start_hhmm || null, ...(steps ? { steps } : {}) }),
+  /** The Tasks page's full list (done ones too), each with its tags. */
+  tasks: () => req<Task[]>("GET", "/tasks"),
+  /** A task made on the Tasks page: description, importance, folder, tags, board column. */
+  newTask: (body: { title: string; target_date: string; start_hhmm?: string | null; note?: string; priority?: number;
+    folder_id?: string | null; tags?: string[]; board?: "todo" | "doing"; steps?: { title: string; duration_min: number }[];
+    block_min?: number }) =>
+    req<Task>("POST", "/tasks", body),
+  patchTask: (id: string, body: { title?: string; target_date?: string; status?: string; start_hhmm?: string; block_min?: number; note?: string; rrule_days?: string; priority?: number;
+    board?: "todo" | "doing" | ""; folder_id?: string }) =>
     req<unknown>("PATCH", `/tasks/${id}`, body),
+  occurTask: (id: string, date: string, done: boolean) =>
+    req<unknown>("POST", `/tasks/${id}/occurrence`, { date, done }),
   parkTask: (id: string) => req<{ parked_id: string }>("POST", `/tasks/${id}/park`),
   agendaMove: (kind: "task" | "reminder" | "alarm", id: string, date: string) =>
     req<{ moved: boolean }>("POST", "/agenda/move", { kind, id, date }),
@@ -68,10 +79,26 @@ export const api = {
   deleteAlarm: (id: string) => req<unknown>("DELETE", `/alarms/${id}`),
   testAlarm: (id: string) => req<{ sent_to_device: boolean }>("POST", `/alarms/${id}/test`),
   ackAlarm: (snooze: boolean) => req<unknown>("POST", "/alarms/ack", { snooze }),
-  addReminder: (title: string, due_local: string) => req<unknown>("POST", "/reminders", { title, due_local }),
-  patchReminder: (id: string, body: { title?: string; due_local?: string; done?: boolean }) =>
+  /** Every reminder, done ones too, with its note, folder and tags (the Reminders page). */
+  reminders: () => req<Reminder[]>("GET", "/reminders"),
+  addReminder: (title: string, due_local: string, extra: { note?: string; tags?: string[] } = {}) =>
+    req<{ id: string }>("POST", "/reminders", { title, due_local, ...extra }),
+  patchReminder: (id: string, body: { title?: string; due_local?: string; done?: boolean; folder_id?: string; note?: string }) =>
     req<unknown>("PATCH", `/reminders/${id}`, body),
   deleteReminder: (id: string) => req<unknown>("DELETE", `/reminders/${id}`),
+  /** The reminder becomes a task (and is removed); focus = put it on the timer. */
+  reminderToTask: (id: string, focus = true) =>
+    req<{ task_id: string; title: string; reused: boolean }>("POST", `/reminders/${id}/task`, { focus }),
+  /** Kimi breaks the task into small steps that fit `minutes` (default: the open steps' time); finished steps stay. */
+  breakDown: (id: string, minutes?: number) => req<{ task_id: string; title: string; steps: number; minutes: number }>(
+    "POST", `/tasks/${id}/breakdown`, minutes ? { minutes } : {}),
+  /** Steps by hand: add one after the others, rename it, remove it (a task keeps at least one). */
+  addStep: (taskId: string, title: string, duration_min: number) =>
+    req<FullState>("POST", `/tasks/${taskId}/steps`, { title, duration_min }),
+  renameStep: (id: string, title: string) => req<FullState>("PATCH", `/steps/${id}/title`, { title }),
+  removeStep: (id: string) => req<FullState>("DELETE", `/steps/${id}`),
+  /** How long a step takes (the step on the timer keeps the time already spent). */
+  stepTime: (id: string, duration_min: number) => req<FullState>("PATCH", `/steps/${id}/time`, { duration_min }),
   promoteParked: (id: string) =>
     req<{ task_id: string; title?: string; steps?: number; resumed?: boolean }>("POST", `/parked/${id}/promote`),
   dismissParked: (id: string) => req<unknown>("DELETE", `/parked/${id}`),
@@ -152,8 +179,9 @@ export const api = {
     req<MeetingSummary | { queued: boolean }>("POST", `/meetings/${id}/summarize?engine=${engine}`),
   searchMeetings: (q: string, meetingId?: string) => req<{ hits: MeetingHit[] }>("GET",
     `/meetings/search?q=${encodeURIComponent(q)}${meetingId ? `&meeting_id=${encodeURIComponent(meetingId)}` : ""}`),
-  askMeetings: (question: string, engine: "local" | "kimi", meetingId?: string, history: { question: string; answer: string }[] = []) =>
-    req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, meeting_id: meetingId ?? null, history }),
+  /** Every meeting is searched; the conversation is kept as a chat under Recent (`chatId` continues one). */
+  askMeetings: (question: string, engine: "local" | "kimi", chatId: string | null = null) =>
+    req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, save: true, chat_id: chatId }),
   meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
@@ -245,4 +273,59 @@ export const api = {
   openFolder: (meetingId?: string) => req<{ opened: string }>("POST", `/app/open-folder${meetingId ? `?mid=${meetingId}` : ""}`),
   pairDevice: (code: string, host: string) => req<{ paired: boolean; host: string; mac: string }>("POST", "/device/pair", { code, host }),
   saveSetup: (done: boolean, record_with?: string[]) => req<{ done: boolean }>("PUT", "/setup", { done, record_with: record_with ?? null }),
+
+  notes: (folder_id?: string) => req<{ folders: { id: string; name: string }[]; notes: NoteBrief[] }>(
+    "GET", `/notes${folder_id ? `?folder_id=${encodeURIComponent(folder_id)}` : ""}`),
+  note: (id: string) => req<NotePage>("GET", `/notes/${id}`),
+  createNote: (title: string, folder_id?: string | null) => req<NotePage>("POST", "/notes", { title, folder_id: folder_id ?? null }),
+  createFolder: (name: string) => req<{ id: string; name: string }>("POST", "/notes/folders", { name }),
+  patchNote: (id: string, body: Partial<NotePage> & { blocks?: Pick<NoteBlock, "kind" | "body" | "id">[] }) =>
+    req<NotePage>("PATCH", `/notes/${id}`, body),
+  deleteNote: (id: string) => req<unknown>("DELETE", `/notes/${id}`),
+  promoteNote: (id: string, body: { as_kind: "task" | "reminder" | "event"; title: string; date?: string; time?: string }) =>
+    req<{ as: string; id: string; title: string }>("POST", `/notes/${id}/promote`, body),
+  dictateNote: async (id: string, pcm: ArrayBuffer) => {
+    const res = await fetch(`${BASE}/notes/${id}/dictate`, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm,
+    });
+    if (!res.ok) throw new ApiError(res.status, await res.text());
+    return (await res.json()) as { text: string; note: NotePage };
+  },
+  tags: () => req<{ tags: Tag[] }>("GET", "/tags"),
+  folders: () => req<{ folders: Folder[] }>("GET", "/folders"),
+  folder: (id: string) => req<FolderPage>("GET", `/folders/${id}`),
+  newFolder: (name: string) => req<{ id: string; name: string }>("POST", "/folders", { name }),
+  renameFolder: (id: string, name: string) => req<unknown>("PATCH", `/folders/${id}`, { name }),
+  deleteFolder: (id: string) => req<unknown>("DELETE", `/folders/${id}`),
+  link: (a_kind: string, a_id: string, b_kind: string, b_id: string) =>
+    req<unknown>("POST", "/links", { a_kind, a_id, b_kind, b_id }),
+  unlink: (a_kind: string, a_id: string, b_kind: string, b_id: string) =>
+    req<unknown>("DELETE", "/links", { a_kind, a_id, b_kind, b_id }),
+  taskRelated: (id: string) => req<TaskRelated>("GET", `/tasks/${id}/related`),
+  setItemTags: (kind: string, id: string, names: string[]) =>
+    req<{ tags: Tag[] }>("PUT", "/tags/item", { kind, id, names }),
+  renameTag: (id: string, name: string, color: string) => req<Tag>("PATCH", `/tags/${id}`, { name, color }),
+  /** The Upcoming feed: overdue first, then day groups with a bucket; `now` is the host's clock ("HH:MM"). */
+  upcoming: (days = 30) => req<{ today: string; now?: string; groups: { date: string; label: string;
+    bucket?: "overdue" | "today" | "tomorrow" | "week" | "later"; items: (import("./types").CalItem & { date?: string })[] }[] }>(
+    "GET", `/agenda/upcoming?days=${days}`),
+  /** The app saves the conversation (`chatId` continues one); without `save` nothing is kept. */
+  askDay: (question: string, engine: "local" | "kimi" = "local", chatId: string | null = null, save = true) =>
+    req<{ answer: string; engine: string; chat_id?: string; sources: { kind: string; id: string; title: string }[] }>(
+      "POST", "/agenda/ask", { question, engine, save, chat_id: chatId }),
+  chats: () => req<{ chats: import("./types").ChatSummary[] }>("GET", "/chats"),
+  chat: (id: string) => req<import("./types").ChatThread>("GET", `/chats/${encodeURIComponent(id)}`),
+  deleteChat: (id: string) => req<{ ok: boolean }>("DELETE", `/chats/${encodeURIComponent(id)}`),
+  importChats: (chats: import("./types").ChatThread[], removed: string[]) =>
+    req<{ imported: number }>("POST", "/chats/import", { chats, removed }),
+  calendarSync: () => req<{ accounts: import("./types").CalendarAccount[]; google_client_id: string; pending: { status: string; error: string } | null }>("GET", "/sync/calendars"),
+  startGoogle: (client_id: string, client_secret = "") =>
+    req<{ auth_url: string }>("POST", "/sync/calendars/google/start", { client_id, client_secret }),
+  googlePending: () => req<{ status: string; error: string }>("GET", "/sync/calendars/google/pending"),
+  connectIcloud: (email: string, app_password: string) =>
+    req<{ accounts: import("./types").CalendarAccount[] }>("POST", "/sync/calendars/icloud", { email, app_password }),
+  chooseCalendars: (id: string, selected: string[], export_enabled: boolean) =>
+    req<unknown>("PUT", `/sync/calendars/${id}`, { selected, export_enabled }),
+  disconnectCalendar: (id: string) => req<unknown>("DELETE", `/sync/calendars/${id}`),
+  syncCalendars: () => req<{ imported: number; exported: number; errors: string[] }>("POST", "/sync/calendars/run"),
 };

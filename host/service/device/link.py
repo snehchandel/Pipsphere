@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from ..calendar.agenda import calendar_sync
@@ -79,6 +80,10 @@ class DeviceLink:
         # called on every link-up with the transport kind: Services sends pairing token + wake settings
         self.on_link_up: Callable[[str], None] | None = None
         self.on_diag: Callable[[dict[str, Any]], None] | None = None
+        # what the app's day lists add (ADR-057): (start date, days) -> (synced events, meeting items by ISO date)
+        self.agenda_sources: Callable[[date, int], tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]]             | None = None
+        # BOOT hold on PIP's calendar page: read the day out loud (or stop reading it)
+        self.on_read_day: Callable[[], None] | None = None
         self._task: asyncio.Task[None] | None = None
 
     @property
@@ -176,11 +181,22 @@ class DeviceLink:
         hb = Heartbeat(1, 1, 0, int(time.monotonic()), int(time.time()), self.m.revision)
         self.send(FrameType.HEARTBEAT, hb.pack())
 
+    def calendar_payload(self) -> dict[str, Any]:
+        events: list[dict[str, Any]] = []
+        extra: dict[str, list[dict[str, Any]]] = {}
+        if self.agenda_sources:
+            try:  # a broken calendar account or meeting summary never stops PIP's agenda
+                start = datetime.now(self.m.tz).date() - timedelta(days=1)
+                events, extra = self.agenda_sources(start, 10)
+            except Exception:
+                log.exception("agenda sources for PIP failed")
+        return calendar_sync(
+            self.m.tasks.list_tasks(), self.m.tasks.reminders(), self.m.alarms.list(), len(self.m.tasks.parked()),
+            self.m.tz, self.m.revision, *self.m.day_window, events=events, extra=extra)
+
     def push_all(self) -> None:
         self.send_json(FrameType.UI_UPDATE, self.m.snapshot())
-        self.send_json(FrameType.CALENDAR_SYNC, calendar_sync(
-            self.m.tasks.list_tasks(), self.m.tasks.reminders(), self.m.alarms.list(), len(self.m.tasks.parked()),
-            self.m.tz, self.m.revision, *self.m.day_window))
+        self.send_json(FrameType.CALENDAR_SYNC, self.calendar_payload())
 
     def _check_device_state(self, hb: Heartbeat) -> None:
         """PIP restarted (uptime went backwards) or is behind on state: send everything again.
@@ -284,6 +300,8 @@ class DeviceLink:
             if (boot, ev.event_seq) not in self.btn_seen:  # idempotent on retransmit
                 self.btn_seen.add((boot, ev.event_seq))
                 action = self.m.apply_button(ev.btn_id, ev.gesture, ev.flags)
+                if action == "read_day" and self.on_read_day:
+                    self.on_read_day()
                 self.notify("button_event", {"btn": ev.btn_id, "gesture": ev.gesture, "action": action})
         elif t == FrameType.OFFLINE_EVENTS:
             events = json.loads(f.payload.decode())

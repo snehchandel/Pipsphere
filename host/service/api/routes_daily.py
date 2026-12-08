@@ -17,7 +17,8 @@ router = APIRouter(prefix="/api/v1")
 def daily_summary(req: Request, preview: bool = True) -> dict[str, Any]:
     """The summary being read (or the last one) and, with preview, what would be said right now."""
     s = svc(req)
-    out: dict[str, Any] = {"session": s.daily.snapshot(), "settings": s.daily.settings()}
+    out: dict[str, Any] = {"session": s.daily.snapshot(), "settings": s.daily.settings(),
+                           "history": s.daily.history()}
     if preview:
         out["preview"] = s.daily.preview()
     return out
@@ -35,6 +36,16 @@ async def start_summary(req: Request, body: StartIn | None = None) -> dict[str, 
         return svc(req).daily.start(body.output, body.ask, source="app")
     except RuntimeError as e:
         raise HTTPException(409, str(e)) from e
+
+
+class ForgetChatIn(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/daily-summary/history/delete")
+def forget_history(body: ForgetChatIn, req: Request) -> dict[str, bool]:
+    svc(req).daily.forget(body.id)
+    return {"ok": True}
 
 
 @router.post("/daily-summary/stop")

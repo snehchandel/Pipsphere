@@ -1,27 +1,55 @@
-import { ArrowLeft, Cpu, Loader2, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Copy, Cpu, Loader2, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { MeetingAnswer } from "../api/types";
+import type { ChatLine, MeetingSource } from "../api/types";
+import { copyText } from "../lib/copy";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/primitives";
 
-/* Ask mode: a conversation about all meetings or one meeting. It takes the place of the meeting (transcript and
-   note) so the answers have room and follow-up questions can be asked; each question sends the earlier turns. */
+/* A conversation about the meetings (every question searches all of them, ADR-053). It is kept as a chat under
+   Recent and fills the page on its own: no meeting beside it. Each answer cites the meetings and times it used;
+   a source opens that meeting there. Copy takes one answer, or the whole conversation. */
 
 export type AskEngine = "local" | "kimi";
-export interface AskTurn { q: string; engine: AskEngine; a?: MeetingAnswer; error?: string }
-export interface AskChat { key: string; meetingId?: string; label: string; turns: AskTurn[] }
 
-export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
-  chat: AskChat; busy: boolean;
-  onAsk: (q: string, engine: AskEngine) => void; onNew: () => void; onClose: () => void;
-  onOpen: (id: string, at?: number) => void;
+function sourceLabel(s: MeetingSource) {
+  return s.at ? `${s.title} @ ${s.at}` : s.title;
+}
+
+function answerText(l: ChatLine) {
+  const src = (l.sources ?? []).map(sourceLabel);
+  return l.text + (src.length ? `\n\nSources: ${src.join("; ")}` : "");
+}
+
+export function conversationText(title: string, lines: ChatLine[]) {
+  const out = [`Ask your meetings: ${title}`, ""];
+  for (const l of lines) out.push(l.who === "you" ? `You: ${l.text}` : `PIP: ${answerText(l)}`, "");
+  return out.join("\n").trim() + "\n";
+}
+
+function engineName(e?: string) {
+  return !e ? "" : e === "kimi" || !e.startsWith("local/") ? "Kimi" : "this PC";
+}
+
+function CopyButton({ text, label, title }: { text: string; label?: string; title: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button size="sm" variant="ghost" aria-label={title} title={title} disabled={!text}
+      onClick={async () => { if (await copyText(text)) { setDone(true); window.setTimeout(() => setDone(false), 1600); } }}>
+      {done ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}{label && <> {done ? "Copied" : label}</>}
+    </Button>
+  );
+}
+
+export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onBack, onOpen }: {
+  title: string; lines: ChatLine[]; pending: { q: string; engine: AskEngine } | null; error: string; busy: boolean;
+  onAsk: (q: string, engine: AskEngine) => void; onNew: () => void; onBack: () => void;
+  onOpen: (meetingId: string, at?: number) => void;
 }) {
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const one = !!chat.meetingId;
-  const n = chat.turns.length;
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [n, busy]);
+  const n = lines.length;
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [n, busy, error]);
   useEffect(() => { if (!busy) box.current?.focus(); }, [busy]);
   const send = (engine: AskEngine) => {
     const t = q.trim();
@@ -32,54 +60,62 @@ export function AskPanel({ chat, busy, onAsk, onNew, onClose, onOpen }: {
   return (
     <section aria-label="Ask your meetings" className="flex h-[calc(100vh-40px)] min-h-[420px] flex-col rounded-2xl bg-surface shadow-card">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-        <Button size="sm" variant="ghost" onClick={onClose} title={one ? "Back to the meeting" : "Back to the meetings"}>
-          <ArrowLeft size={14} aria-hidden /> Back</Button>
+        <Button size="sm" variant="ghost" onClick={onBack} title="Back to the meetings">
+          <ArrowLeft size={14} aria-hidden /> Meetings</Button>
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 text-lg font-extrabold tracking-tight"><MessagesSquare size={17} aria-hidden /> Ask</h2>
-          <p className="truncate text-xs text-muted">{one ? <>About <b className="text-ink">{chat.label}</b> · its notes and whole transcript</> : "Across all your meetings"}</p>
+          <h2 className="flex items-center gap-1.5 truncate text-lg font-extrabold tracking-tight" title={title}>
+            <MessagesSquare size={17} aria-hidden className="shrink-0" /> <span className="truncate">{title}</span></h2>
+          <p className="truncate text-xs text-muted">Across all your meetings · kept under Recent</p>
         </div>
-        {n > 0 && <Button size="sm" variant="ghost" disabled={busy} onClick={onNew} title="Start over: forget the questions so far">
+        {n > 0 && <CopyButton text={conversationText(title, lines)} label="Copy conversation" title="Copy the whole conversation" />}
+        {n > 0 && <Button size="sm" variant="ghost" disabled={busy} onClick={onNew} title="Start a new conversation (this one stays under Recent)">
           <RotateCcw size={13} aria-hidden /> New conversation</Button>}
       </header>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-live="polite">
-        {n === 0 && <p className="py-10 text-center text-sm text-muted">Ask a question below{one ? " about this meeting" : ""}.</p>}
-        {chat.turns.map((t, i) => (
-          <div key={i} className="space-y-2">
-            <div className="flex justify-end">
-              <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-sm text-ink">{t.q}</p>
-            </div>
-            {t.a ? (
-              <div className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 text-sm">
-                <p className="whitespace-pre-line leading-relaxed">{t.a.answer}</p>
-                {t.a.sources.length > 0 && <div className="space-y-1">
-                  <p className="text-xs font-semibold text-muted">Sources · click to open the meeting there</p>
-                  <div className="flex flex-wrap gap-1">{t.a.sources.map((s, j) => (
-                    <button key={j} className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2"
-                      title={s.at ? `Open “${s.title}” at ${s.at}` : `Open “${s.title}”`} onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
-                      {one ? (s.at || "Notes") : s.title}{!one && s.at && ` @ ${s.at}`}</button>))}</div></div>}
-                <p className="text-xs text-muted">Answered by {t.a.engine.startsWith("local/") ? "this PC" : t.a.engine}.</p>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
+        {n === 0 && !pending && <p className="py-10 text-center text-sm text-muted">
+          Ask anything about your meetings: who said what, what was decided, what is due.</p>}
+        <ol className="space-y-4" aria-label="Conversation">
+          {lines.map((l, i) => l.who === "you" ? (
+            <li key={i} className="flex justify-end">
+              <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-sm text-ink">{l.text}</p>
+            </li>
+          ) : (
+            <li key={i} aria-label="Answer" className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 text-sm">
+              <p className="whitespace-pre-line leading-relaxed">{l.text}</p>
+              {(l.sources?.length ?? 0) > 0 && <div className="space-y-1">
+                <p className="text-xs font-semibold text-muted">Sources · open the meeting there</p>
+                <div className="flex flex-wrap gap-1">{l.sources!.map((s, j) => (
+                  <button key={j} type="button" className="rounded-[var(--radius-tag)] border border-line px-2 py-0.5 text-xs hover:bg-paper-2"
+                    title={s.at ? `Open “${s.title}” at ${s.at}` : `Open “${s.title}”`} onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
+                    {sourceLabel(s)}</button>))}</div></div>}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted">{l.engine ? `Answered by ${engineName(l.engine)}.` : ""}</p>
+                <CopyButton text={answerText(l)} title="Copy this answer" />
               </div>
-            ) : t.error ? (
-              <p className="max-w-[92%] rounded-2xl rounded-bl-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">{t.error}</p>
-            ) : (
-              <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />
-                {t.engine === "kimi" ? "Kimi is answering…" : "Answering on this PC… (up to a minute)"}</p>
-            )}
-          </div>))}
+            </li>))}
+        </ol>
+        {pending && <div className="space-y-2">
+          <div className="flex justify-end">
+            <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-sm text-ink">{pending.q}</p>
+          </div>
+          {error ? <p role="alert" className="max-w-[92%] rounded-2xl rounded-bl-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
+            : <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />
+              {pending.engine === "kimi" ? "Kimi is reading the meetings…" : "Answering on this PC… (up to a minute)"}</p>}
+        </div>}
         <div ref={end} />
       </div>
 
       <footer className="border-t border-line p-3">
         <div className="flex items-end gap-2">
           <Textarea ref={box} rows={2} aria-label={n ? "Ask a follow-up question" : "Ask a question"} value={q} disabled={busy}
-            placeholder={n ? "Ask a follow-up…  (Enter to send, Shift+Enter for a new line)" : "Ask a question…"}
+            placeholder={n ? "Ask a follow-up…  (Enter to send, Shift+Enter for a new line)" : "Ask about your meetings…"}
             className="min-h-[44px] flex-1 resize-none text-sm" onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send("local"); } }} />
           <div className="flex flex-col gap-1">
             <Button size="sm" variant="primary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title="Answer on this PC">
               <Cpu size={12} aria-hidden /> Ask</Button>
-            <Button size="sm" variant="ghost" disabled={busy || q.trim().length < 3} onClick={() => send("kimi")} title="Ask Kimi instead (uses your AI budget)">
+            <Button size="sm" variant="ghost" disabled={busy || q.trim().length < 3} onClick={() => send("kimi")} title="Ask Kimi instead: it reads the relevant meetings whole (uses your AI budget)">
               <Sparkles size={12} aria-hidden /> Kimi</Button>
           </div>
         </div>

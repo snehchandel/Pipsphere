@@ -23,6 +23,13 @@ def test_phrases_become_piece_paths() -> None:
     assert 11 not in tree.root.children  # special tokens are never pieces
 
 
+def test_spellings_include_lower_first_letter() -> None:
+    """Lower-first forms share first pieces with common mis-hearings (tova / tovo both start with ' to')."""
+    from service.speech.boost import _spellings
+    assert _spellings("Tova") == {" Tova", " tova"}
+    assert _spellings("quillmark") == {" quillmark", " Quillmark"}
+
+
 def test_bonus_is_small_to_start_and_large_to_continue() -> None:
     tree = BoostTree(["Zorvane"], VOCAB, first=1.0, nxt=3.0)
     logits = np.zeros(12)

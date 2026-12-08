@@ -23,6 +23,29 @@ from .due import resolve_due
 
 STATUSES = ("new", "task", "reminder", "parked", "dismissed")
 
+# Tags for an action item (and the task or reminder made from it): the summary's topics the item is about. A topic
+# counts when one of its words (5+ letters, compared by their first 5 letters so "consent"/"consents" and
+# "migrate"/"migration" meet) is in the item; with no match the meeting's first topic says what it was about.
+_TAG_STOP = {"about", "after", "their", "there", "these", "those", "which", "where", "while", "would", "could",
+             "should", "review", "update", "discussion", "planning", "meeting", "status", "process", "follow"}
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z][a-z0-9]+", text.lower()) if len(w) >= 5 and w not in _TAG_STOP}
+
+
+def tags_for_item(task_text: str, topics: list[str], limit: int = 3) -> list[str]:
+    words = _stems(task_text)
+    hits = [t for t in topics if _stems(t) & words]
+    if not hits and topics:
+        hits = topics[:1]
+    out: list[str] = []
+    for t in hits:
+        name = t.strip("#[] ")[:32]
+        if name and name.lower() not in {x.lower() for x in out}:
+            out.append(name)
+    return out[:limit]
+
 
 def meeting_day(meeting: dict[str, Any]) -> date:
     dt = datetime.fromisoformat(str(meeting["started_at"]).replace("Z", "+00:00"))

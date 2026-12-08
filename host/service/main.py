@@ -20,10 +20,12 @@ from .api import (
     routes_apps,
     routes_core,
     routes_daily,
+    routes_desk,
     routes_device,
     routes_meetings,
     routes_more,
     routes_recording,
+    routes_review,
     routes_settings,
 )
 from .config import Settings, get_settings
@@ -77,6 +79,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(routes_device.router)
     app.include_router(routes_meetings.router)
     app.include_router(routes_daily.router)
+    app.include_router(routes_desk.router)
+    app.include_router(routes_review.router)
 
     @app.websocket("/ws/events")
     async def ws_events(ws: WebSocket) -> None:

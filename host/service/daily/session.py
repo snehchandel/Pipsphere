@@ -15,9 +15,11 @@ time chosen in Settings (prefs daily_summary_time; deferred while a focus timer 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import struct
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from .. import errors
@@ -74,7 +76,53 @@ class DaySummary:
 
     def _set(self, **fields: Any) -> None:
         self.state.update(fields)
+        if self.state.get("status") in ("done", "stopped", "error"):
+            self._archive()
         self.s.hub.publish("daily_summary_updated", self.snapshot())
+
+    def import_old_chats(self) -> int:
+        """Readouts saved by earlier versions in day_chats.json (beside the database) move into the chat list once;
+        the file is renamed so it is not read again. Removed ones stay removed."""
+        db = str(self.s.settings.pip_db_path)
+        path = None if db == ":memory:" else Path(db).parent / "day_chats.json"
+        if path is None or not path.is_file():
+            return 0
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return 0
+        rows = data if isinstance(data, list) else (data.get("chats") or []) if isinstance(data, dict) else []
+        gone = [str(i) for i in (data.get("forgotten") or [])] if isinstance(data, dict) else []
+        for chat_id in gone:
+            self.s.chats.delete(chat_id)
+        n = 0
+        for row in reversed([r for r in rows if isinstance(r, dict) and r.get("id")]):
+            n += self.s.chats.put(str(row["id"]), "day", str(row.get("title") or "Your day"), row.get("lines"),
+                                  str(row.get("at") or ""), replace=False)
+        try:
+            path.replace(path.with_name("day_chats.imported.json"))
+        except OSError:
+            log.warning("could not rename %s after importing it", path.name)
+        return n
+
+    def history(self) -> list[dict[str, Any]]:
+        """Finished readouts, newest first (the chat list keeps them, chats.py)."""
+        return [c for c in self.s.chats.list() if c["kind"] == "day"]
+
+    def forget(self, chat_id: str) -> None:
+        self.s.chats.delete(chat_id)
+
+    def _archive(self) -> None:
+        """A finished (or stopped) readout joins the chat list under Recent; one the user removed stays removed."""
+        started = str(self.state.get("started_at") or "")
+        when = ""
+        try:
+            local = datetime.fromisoformat(started).astimezone(self.s.manager.tz)
+            when = f"{local.strftime('%b')} {local.day}"
+        except ValueError:
+            when = ""
+        self.s.chats.put(f"day:{started or 'last'}", "day", f"Your day · {when}" if when else "Your day",
+                         self.state.get("lines") or [], started)
 
     def _line(self, who: str, text: str) -> None:
         self.state.setdefault("lines", []).append({"who": who, "text": text})

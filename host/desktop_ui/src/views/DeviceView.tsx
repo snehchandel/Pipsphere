@@ -53,8 +53,9 @@ export default function DeviceView() {
   return (
     <>
       <PageHeader title="Device" subtitle="A live mirror of PIP's reflective screen, pixel for pixel." />
-      <div className="grid gap-5 xl:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="space-y-4">
+      {/* the mirror column is as wide as the mirror; long help text wraps instead of widening it */}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,41rem)_minmax(20rem,1fr)]">
+        <div className="min-w-0 space-y-4">
           <div className="max-w-full overflow-x-auto"><RlcdMirror scale={1.5} /></div>
           <Card aria-label="Device buttons">
             <CardTitle aside={isSim ? <Badge tone="ok">Simulator</Badge> : <Badge>{linked ? "Physical board" : "Offline"}</Badge>}>Buttons</CardTitle>

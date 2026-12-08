@@ -62,7 +62,8 @@ class ReconcileMixin:
                     day, hhmm = plan.active_task.start_local[:10], plan.active_task.start_local[11:16]
                 tid = self.tasks.create_task(plan.active_task.title, [s.model_dump() for s in plan.active_task.steps],
                                              day, self.tz.key, if_then_cue=plan.active_task.if_then_cue,
-                                             short_title=plan.active_task.short_title, start_hhmm=hhmm)
+                                             short_title=plan.active_task.short_title, start_hhmm=hhmm,
+                                             source="brain_dump")
                 out["task_id"] = tid
             for p in plan.parked:
                 out["parked_ids"].append(self.tasks.park(p.title, p.source_text))
@@ -113,7 +114,7 @@ class ReconcileMixin:
         if item["kind"] == "TASK":
             from ..planner.step_templates import steps_for
             return self.tasks.create_task(item["title"], steps_for(item["title"]), local.date().isoformat(),
-                                          self.tz.key, start_hhmm=local.strftime("%H:%M"))
+                                          self.tz.key, start_hhmm=local.strftime("%H:%M"), source="brain_dump")
         return self.tasks.add_reminder(item["title"], utc, self.tz.key)
 
     def confirm_pending(self: DeviceStateManager, items: list[dict[str, Any]] | None = None) -> list[str]:

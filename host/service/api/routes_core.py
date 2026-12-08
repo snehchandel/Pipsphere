@@ -34,6 +34,10 @@ def state(req: Request) -> dict[str, Any]:
     st["device"] = {"transport": s.link.transport_kind, "linked": s.link.linked, "telemetry": s.link.telemetry,
                     "heartbeat": s.link.last_heartbeat}
     st["voice"] = s.voice.last
+    from ..tags import TagRepo
+    tags = TagRepo(s.db).for_items("task", [t["id"] for t in st["tasks"]])
+    for t in st["tasks"]:
+        t["tags"] = tags.get(t["id"], [])
     return st
 
 
@@ -79,29 +83,51 @@ HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
 class TaskIn(BaseModel):
-    title: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=120)
     target_date: date
     start_hhmm: str | None = Field(default=None, pattern=HHMM)
     block_min: int | None = Field(default=None, ge=5, le=24 * 60)
     steps: list[dict[str, Any]] | None = None
+    # the Tasks page's new-task panel: description, importance, folder, tags (none given: guessed from the title)
+    note: str | None = Field(default=None, max_length=2000)
+    priority: int = Field(default=0, ge=0, le=3)
+    folder_id: str | None = None
+    tags: list[str] | None = Field(default=None, max_length=8)
+    board: Literal["todo", "doing"] | None = None
 
 
 @router.get("/tasks")
 def list_tasks(req: Request, date_from: str | None = None, date_to: str | None = None) -> list[dict[str, Any]]:
-    return svc(req).manager.tasks.list_tasks(date_from, date_to)
+    """Every task that is not archived (done ones too), with its tags: the Tasks page lists and filters them."""
+    s = svc(req)
+    out = s.manager.tasks.list_tasks(date_from, date_to)
+    from ..tags import TagRepo
+    tags = TagRepo(s.db).for_items("task", [t["id"] for t in out])
+    for t in out:
+        t["tags"] = tags.get(t["id"], [])
+    return out
 
 
 @router.post("/tasks")
 def create_task(body: TaskIn, req: Request) -> dict[str, Any]:
     s = svc(req)
     tid = s.manager.tasks.create_task(body.title, body.steps or steps_for(body.title), body.target_date.isoformat(),
-                                      s.manager.tz.key, start_hhmm=body.start_hhmm)
-    if body.block_min:
-        s.manager.tasks.update_task(tid, block_min=body.block_min)
+                                      s.manager.tz.key, start_hhmm=body.start_hhmm, priority=body.priority,
+                                      source="manual", folder_id=body.folder_id)
+    if body.block_min or body.note or body.board:
+        s.manager.tasks.update_task(tid, block_min=body.block_min, note=body.note, board=body.board)
     s.manager.changed()
+    from ..tags import TagRepo
+    if body.tags is not None:
+        TagRepo(s.db).set_item("task", tid, body.tags)
+    else:
+        TagRepo(s.db).apply_suggestions("task", tid, body.title, s.vocabulary())
+    s.manager.changed()  # again, now with its tags
     if not body.steps:  # placeholder steps now, Kimi's concrete ones a few seconds later
         s.refine_task_steps(tid, body.title)
-    return s.manager.tasks.get_task(tid) or {}
+    task = s.manager.tasks.get_task(tid) or {}
+    task["tags"] = TagRepo(s.db).for_items("task", [tid]).get(tid, [])
+    return task
 
 
 class TaskPatch(BaseModel):
@@ -111,15 +137,28 @@ class TaskPatch(BaseModel):
     if_then_cue: str | None = None
     start_hhmm: str | None = Field(default=None, pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")  # "" clears the time
     block_min: int | None = Field(default=None, ge=0, le=24 * 60)  # calendar length (0 = the open steps' total)
+    note: str | None = Field(default=None, max_length=2000)
+    rrule_days: str | None = Field(default=None, pattern=r"^$|^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$")
+    priority: int | None = Field(default=None, ge=0, le=3)
+    board: Literal["todo", "doing", ""] | None = None  # the board column ("" = by its progress)
+    folder_id: str | None = None  # "" = no folder
 
 
 @router.patch("/tasks/{tid}")
 def patch_task(tid: str, body: TaskPatch, req: Request) -> dict[str, Any]:
     s = svc(req)
+    prev = s.manager.tasks.get_task(tid)
     if not s.manager.tasks.update_task(tid, title=body.title, status=body.status, if_then_cue=body.if_then_cue,
                                        target_date=body.target_date.isoformat() if body.target_date else None,
-                                       start_hhmm=body.start_hhmm, block_min=body.block_min):
+                                       start_hhmm=body.start_hhmm, block_min=body.block_min, note=body.note,
+                                       rrule_days=body.rrule_days, priority=body.priority, board=body.board,
+                                       folder_id=body.folder_id):
         raise HTTPException(404, "task not found")
+    # Marking a finished task not done opens it again, steps included, so it can be focused.
+    if body.status in ("SCHEDULED", "ACTIVE") and prev and prev.get("status") == "COMPLETED":
+        s.manager.tasks.reset_steps(tid)
+        if body.status == "ACTIVE":
+            s.manager.tasks.set_active(tid)
     s.manager.changed()
     return s.manager.tasks.get_task(tid) or {}
 
@@ -134,6 +173,7 @@ def delete_task(tid: str, req: Request) -> dict[str, bool]:
         if not s.manager.tasks.delete_task(tid):
             raise HTTPException(404, "task not found")
         s.manager.changed()
+    s.library.forget("task", tid)
     s.meetings.reopen_orphans()  # a task made from a meeting's action item: the item is undecided again
     return {"deleted": True}
 
@@ -177,6 +217,54 @@ def split(sid: str, req: Request) -> dict[str, Any]:
     if r is None:
         raise HTTPException(409, "step not found or already complete")
     return {"current_sec": r[0], "next_sec": r[1], "state": svc(req).manager.full_state()}
+
+
+class StepTimeIn(BaseModel):
+    duration_min: int = Field(ge=1, le=480)
+
+
+@router.patch("/steps/{sid}/time")
+def step_time(sid: str, body: StepTimeIn, req: Request) -> dict[str, Any]:
+    """The user sets how long a step takes (Focus page: the length chips or a step's minutes)."""
+    if svc(req).manager.set_step_minutes(sid, body.duration_min) is None:
+        raise HTTPException(409, "step not found or already complete")
+    return svc(req).manager.full_state()
+
+
+class StepIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    duration_min: int = Field(default=10, ge=1, le=480)
+
+
+@router.post("/tasks/{tid}/steps")
+def add_step(tid: str, body: StepIn, req: Request) -> dict[str, Any]:
+    """A step added by hand, after the others."""
+    if svc(req).manager.add_step(tid, body.title.strip(), body.duration_min) is None:
+        raise HTTPException(404, "task not found")
+    return svc(req).manager.full_state()
+
+
+class StepTitleIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+
+
+@router.patch("/steps/{sid}/title")
+def rename_step(sid: str, body: StepTitleIn, req: Request) -> dict[str, Any]:
+    m = svc(req).manager
+    if not m.tasks.rename_step(sid, body.title.strip()):
+        raise HTTPException(404, "step not found")
+    m.changed()
+    return m.full_state()
+
+
+@router.delete("/steps/{sid}")
+def remove_step(sid: str, req: Request) -> dict[str, Any]:
+    r = svc(req).manager.remove_step(sid)
+    if r == "missing":
+        raise HTTPException(404, "step not found")
+    if r == "last":
+        raise HTTPException(409, "A task needs at least one step. Delete the task instead.")
+    return svc(req).manager.full_state()
 
 
 class ReorderIn(BaseModel):

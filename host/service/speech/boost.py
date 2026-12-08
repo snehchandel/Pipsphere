@@ -6,8 +6,9 @@ that is under way, gets a bonus on top of the model's log-probability (larger on
 depth scaling). The bonus only decides between pieces the model already finds nearly as likely, so ordinary speech
 is left alone; the weight was tuned so general meeting audio does not get worse.
 
-The model's SentencePiece file is not shipped with the ONNX export, so each phrase is entered in the two likely
-spellings in pieces (fewest pieces, greedy longest match), as written and with a capital first letter.
+The model's SentencePiece file is not shipped with the ONNX export, so each phrase is entered in the likely
+spellings in pieces (fewest pieces, greedy longest match): as written, capital first letter, and lower first
+letter (short names often share their first piece with a mis-hearing only in the lower form).
 """
 from __future__ import annotations
 
@@ -60,12 +61,20 @@ def _segmentations(text: str, pieces: dict[str, int]) -> list[list[int]]:
 
 
 def _spellings(phrase: str) -> set[str]:
+    """As written, with a capital first letter, and with a lower first letter.
+
+    The lower form matters for short names: a name like "Tova" may split as " T"+"ova", while the sound often
+    starts with " to" (the same first piece as "tovo"). Boosting " tova" (" to"+"va") lets the bonus compete on the
+    path the model actually takes; clean-up then restores the vocabulary's capitalisation.
+    """
     words = phrase.split()
     if not words:
         return set()
+    head, rest = words[0], words[1:]
     forms = {" ".join(words)}
-    if words[0][:1].islower():
-        forms.add(" ".join([words[0][:1].upper() + words[0][1:], *words[1:]]))
+    if head:
+        forms.add(" ".join([head[:1].upper() + head[1:], *rest]))
+        forms.add(" ".join([head[:1].lower() + head[1:], *rest]))
     return {" " + f for f in forms}
 
 

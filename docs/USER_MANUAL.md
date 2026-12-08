@@ -161,14 +161,16 @@ host**.
   **Calendar** as dashed "from meeting" blocks until you decide — click one to decide there, or drag it to another
   day. **Archive** keeps a meeting but leaves it out of search, questions, action items and the calendar (Restore
   brings it back); archived meetings are listed at the bottom.
-  **Ask your meetings** (top of the page) answers questions across every meeting — *"Who is sending the Q3 budget?"*
-  — with links to where it was said; **Find** just lists the matching lines (no AI at all). The switch above the box
-  picks where: **All meetings**, or **This meeting** (the one open on the right) - then Ask reads that meeting's notes
-  and its whole transcript, so broad questions like *"What were the takeaways?"* work too.
-  Asking opens a **conversation** in place of the meeting (transcript and note make room for it): type follow-ups
-  at the bottom (*"and who owns that?"*) - PIP remembers the last few questions. **Sources** under each answer open
-  the meeting at that moment; **Back to your questions** in the sidebar returns to the conversation, **New
-  conversation** starts over, and asking with the other scope (or another meeting) starts a new one.
+  **Ask your meetings** (top of the page) answers questions across every meeting — *"Who is sending the Q3 budget?"*,
+  *"What did we decide yesterday?"*, *"What were last week's takeaways?"* — with links to where it was said; **Find**
+  just lists the matching lines (no AI at all). Asking opens a **conversation** on its own page: type follow-ups at
+  the bottom (*"and who owns that?"*) - PIP remembers the last few questions. Every answer names the meetings and
+  times it used: the **Sources** under it open the meeting at that moment. **Copy** under an answer copies it with
+  its sources; **Copy conversation** at the top copies every question and answer. The conversation is kept under
+  **Recent** in the sidebar (a people icon marks questions about meetings): click it any time to reopen just the
+  conversation and carry on; **New conversation** starts another one, and the × under Recent deletes it.
+  *Ask* answers on this PC: it reads each meeting's notes and the passages that match your question (never whole
+  transcripts, so it always fits the local model). *Kimi* reads the relevant meetings whole (uses your AI budget).
   **Graph** (the tab beside **List**) draws your meetings like Obsidian's graph view: each meeting is a dark dot
   (dashed while it is still being transcribed), its summary an orange diamond beside it, people green rings and
   topics violet dots — a person or topic shared by several meetings links them. A dashed line from a summary to a
@@ -202,7 +204,7 @@ host**.
 
 ## 5a. Recording meetings — with PIP, this PC or your phone
 Open **Meetings** (left sidebar). The meetings list on the left has **New recording**, an import button (or drop a file
-anywhere on the page), and a search box that finds words or, with **Ask**, answers a question - in all meetings or only the open one.
+anywhere on the page), and a search box that finds words or, with **Ask**, answers a question about all your meetings.
 **New recording** offers three ways in (*PIP* only appears once a PIP was connected):
 - **Start on this PC** records with the Windows default microphone and, ticked by default, **what this PC plays** —
   the other people on a Teams, Zoom or Meet call. *Microphone & options* picks another microphone (a headset, a USB

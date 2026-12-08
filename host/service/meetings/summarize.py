@@ -176,6 +176,13 @@ _NARRATED = re.compile(r"^([A-Z][\w'-]+(?: [A-Z][\w'-]+)?) (?:will|to|should|nee
                        r"agreed to|offered to|committed to|confirmed (?:he|she|they) will) (.+)$")
 _EVERYONE = {"team", "everyone", "all", "the team", "everybody", "all of us", "group", "the group", "we", "us"}
 _STAMP = re.compile(r"^\s*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*[-:–—]?\s*")  # "00:44 x" / "[00:44] - x" -> "[00:44] x"
+# The model sometimes echoes the transcript's section marker into a point: "### Section 1 (00:00-04:10) x" -> "[00:00] x"
+_SECTION = re.compile(r"^\s*#{1,6}\s*Section\s+\d+\s*(?:\((\d{1,2}:\d{2}(?::\d{2})?)[^)]*\))?\s*[-:–—]?\s*", re.I)
+
+
+def _point(k: object) -> str:
+    text = _SECTION.sub(lambda m: f"[{m.group(1)}] " if m.group(1) else "", str(k), count=1)
+    return _STAMP.sub(lambda m: f"[{m.group(1)}] ", text, count=1)
 
 
 def est_tokens(text: str) -> int:
@@ -304,8 +311,7 @@ def clean(data: dict[str, Any], fallback_title: str, speakers: list[str] | None 
     out = {"title": title if len(title) >= 2 else fallback_title[:80] or "Meeting",
            "summary": summary if len(summary) >= 2 else "No summary could be made from this transcript.",
            "decisions": decisions, "action_items": actions[:30], "topics": topics,
-           "key_points": uniq([_STAMP.sub(lambda m: f"[{m.group(1)}] ", str(k), count=1)
-                               for k in data.get("key_points") or [] if k], 300, 16),
+           "key_points": uniq([_point(k) for k in data.get("key_points") or [] if k], 300, 16),
            "outcome": " ".join(str(data.get("outcome") or "").split())[:600]}
     return MeetingSummary.model_validate(out).model_dump()
 

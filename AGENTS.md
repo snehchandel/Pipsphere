@@ -66,7 +66,7 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 
 | Path | What lives there |
 |---|---|
-| `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions by retrieval (`ask.py`). Recordings: `data/meetings/<id>.wav`. |
+| `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions across all meetings (`ask.py`, ADR-053: local AI gets notes-first routing + transcript passages inside a budget sized to its 8k context, KV-cache-friendly order, cited `[Meeting @ mm:ss]`; Kimi gets the relevant meetings whole). Recordings: `data/meetings/<id>.wav`. |
 | `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `PIP.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
 | `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback, wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
 | `host/service/daily/` | The spoken day summary (ADR-050): facts + script + answer rules (`summary.py`, no AI), the session that reads it on PIP or the PC and asks about each of today's meeting action items (`session.py`), PC speaker/microphone (`pc_audio.py`). Routes: `api/routes_daily.py`. Optional Kokoro-82M voice: `speech/kokoro.py` (voices named `kokoro:<name>`, CPU only; prefs `speech_voice` = PIP's voice for everything it says). Speech must not slow the local AI: `speech/light.py`. |
@@ -255,7 +255,7 @@ on 20 ms idle with a partial frame.
   Model downloads go through `webclient.download_client()` (Windows certificate store).
   Another AI agent (ADR-036): `GET /meetings/{id}/export?format=ai` (prompt + transcript), `GET /meetings/summary-prompt`,
   `POST /meetings/{id}/summary/upload?source=` (Markdown reply -> the summary, engine `upload/<source>`).
-  `GET /meetings/search` (FTS5, no AI), `POST /meetings/ask` (retrieval, ~1.5k tokens), `GET /meetings/graph`
+  `GET /meetings/search` (FTS5, no AI), `POST /meetings/ask` (one scope, every meeting; local: retrieval within `prompt_budget(8192)`, never a whole transcript; Kimi: whole relevant meetings; `save`/`chat_id` keep it as a chat of kind `meeting`, ADR-053), `GET /meetings/graph`
   (`meetings/graph.py`: meeting/summary/person/topic nodes, the Obsidian links; a person's name is never a topic
   ("mentioned" edge), near-identical topics merge, related topics link, `topic_catalog()` feeds the summarizers -
   ADR-037; drawn by the Meetings -> Graph tab,
@@ -283,7 +283,11 @@ on 20 ms idle with a partial frame.
   Kimi model, preferences), ai (usage, budget, prices), weather, device (diagnostics, framebuffer.png, network,
   wifi, wake, wake/test, day (end of day, ADR-051), simulate-button), firmware (status, upload, update), error/dismiss, diagnostics/export.
   WebSocket: `/ws/events`.
-- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–012). Add a new
+- **Lists and chats are one source each:** every page that lists a day's items reads the host's `/calendar` day items
+  (`desktop_ui/src/lib/agenda.ts`: tasks, reminders, alarms, meeting items to decide, synced events); the full state
+  carries open overdue tasks too. Ask PIP conversations, questions about meetings (kind `meeting`, opened on their own page `/meetings/ask/<id>`, answers keep their sources) and spoken day readouts are one chat list in SQLite
+  (`service/chats.py`, `/api/v1/chats`, event `chats_updated`; closed to connected apps' keys) shown under Recent.
+- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–016). Add a new
   numbered file; never edit an applied one.
 
 ---
@@ -300,8 +304,8 @@ cmake --build build/host; ctest --test-dir build/host
 # Screens: render all 15, then the pixel/layout gate (update goldens only after looking at the renders)
 build\host\sim_rlcd.exe --render-all artifacts/rlcd; .venv\Scripts\python tools\verify_rlcd.py --strict
 # Desktop app
-cd host/desktop_ui; npx tsc --noEmit -p .; npx eslint src; npm run build; cd ../..
-.venv\Scripts\python tools\verify_desktop_ui.py     # 17 views + end-to-end flows against the simulator (setup wizard pre-dismissed)
+cd host/desktop_ui; npx tsc --noEmit -p tsconfig.app.json; npx eslint src; npm run build; cd ../..  # `-p .` checks nothing (references only)
+.venv\Scripts\python tools\verify_desktop_ui.py     # 18 views + end-to-end flows against the simulator (setup wizard pre-dismissed)
 .venv\Scripts\python tools\check_guardrails.py --skip-builds
 # Firmware (ESP-IDF 5.5.5 at C:\esp\esp-idf-v5.5.5). NOTE: idf.ps1 changes the current directory - use absolute paths after it.
 .\tools\idf.ps1 build
@@ -370,6 +374,10 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   BUG-007 class). Patch scripts with backslashes go in files written by the editor tool, then scan for control bytes.
 - **faster-whisper's `decode_audio` breaks with PyAV 19** (`metadata_errors` kwarg). The meeting importer decodes
   itself (`decode_to_pcm16`: `wave` for WAV, PyAV resampler otherwise); always pass numpy audio to Whisper.
+- **Local AI context:** a 4.2-characters-a-token estimate let an hour of transcript ("This meeting") overflow
+  Ollama's 16k context (HTTP 400 "prompt is longer than the context length"): names, times and short words tokenize
+  nearer 3.3. Questions now estimate 3 characters a token, use one fixed `num_ctx` (a new size reloads the model)
+  and retry once at half the room (ADR-053). Never send a whole transcript to the local model.
 - **Speaker features are noise-sensitive:** never normalise per meeting (one voice got split into 8); use the fixed
   within-speaker scale in `diarize.py` and re-run the Piper-voice tests in `tests/unit/test_meetings.py` after changes.
 - **MFCC voiceprints split one person into several speakers** on real meetings (28 % same/other EER across

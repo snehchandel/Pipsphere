@@ -109,6 +109,15 @@ class MeetingRepo:
         r = self.db.one("SELECT COUNT(*) FROM meeting_fts")
         return not r or int(r[0]) == 0
 
+    def match_rows(self, match: str, meeting_id: str | None = None, limit: int = 5000) -> list[dict[str, Any]]:
+        """Every row FTS5 query `match` hits (meeting, kind, bm25; no text): ranks whole meetings for questions."""
+        where = "meeting_fts MATCH ? AND m.archived = 0" + (" AND meeting_fts.meeting_id = ?" if meeting_id else "")
+        args: tuple[Any, ...] = (match, meeting_id, limit) if meeting_id else (match, limit)
+        rows = self.db.query(
+            "SELECT meeting_fts.meeting_id AS meeting_id, meeting_fts.kind AS kind, bm25(meeting_fts) AS score "
+            f"FROM meeting_fts JOIN meetings m ON m.id = meeting_fts.meeting_id WHERE {where} LIMIT ?", args)  # noqa: S608
+        return [dict(r) for r in rows]
+
     def search(self, match: str, limit: int = 20, meeting_id: str | None = None) -> list[dict[str, Any]]:
         """FTS5 query `match` -> best hits first (summary parts weigh more than a single line of talk)."""
         where = "meeting_fts MATCH ? AND m.archived = 0" + (" AND meeting_fts.meeting_id = ?" if meeting_id else "")
@@ -209,19 +218,23 @@ class MeetingRepo:
                              (key, mid, seg_id)).rowcount == 1
 
     def clean_segments(self, mid: str, clean: Any) -> tuple[int, int]:
-        """Clean every not-yet-cleaned line (raw_text NULL) with clean(text): keeps the original in raw_text, removes
-        lines that come back empty. Returns (changed, removed)."""
+        """Clean every line with clean(text). First-time clean-ups (raw_text NULL) keep the original in raw_text and
+        drop lines that come back empty; lines already cleaned only update text (vocabulary near-misses, etc.) and
+        keep the stored raw_text. Returns (changed, removed)."""
         changed = removed = 0
         with self.db.tx() as c:
-            rows = c.execute("SELECT id, text FROM meeting_segments WHERE meeting_id=? AND raw_text IS NULL",
-                             (mid,)).fetchall()
-            for seg_id, text in rows:
+            rows = c.execute("SELECT id, text, raw_text FROM meeting_segments WHERE meeting_id=?", (mid,)).fetchall()
+            for seg_id, text, raw in rows:
                 new = clean(text)
-                if not new:
-                    c.execute("DELETE FROM meeting_segments WHERE id=?", (seg_id,))
-                    removed += 1
-                elif new != text:
-                    c.execute("UPDATE meeting_segments SET text=?, raw_text=? WHERE id=?", (new, text, seg_id))
+                if raw is None:
+                    if not new:
+                        c.execute("DELETE FROM meeting_segments WHERE id=?", (seg_id,))
+                        removed += 1
+                    elif new != text:
+                        c.execute("UPDATE meeting_segments SET text=?, raw_text=? WHERE id=?", (new, text, seg_id))
+                        changed += 1
+                elif new and new != text:
+                    c.execute("UPDATE meeting_segments SET text=? WHERE id=?", (new, seg_id))
                     changed += 1
         return changed, removed
 

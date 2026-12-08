@@ -20,20 +20,25 @@ from .alarms.nudges import NudgeScheduler
 from .alarms.scheduler import AlarmScheduler
 from .api.ws import WsHub
 from .calendar.agenda import day_window
+from .calendar_sync.sync import CalendarSync
 from .capture.pc import PcRecorder
 from .capture.stream import StreamRecorder
+from .chats import ChatStore
 from .config import Settings
 from .daily import summary as daily_summary
 from .daily.session import DaySummary
 from .device.firmware import FirmwareUpdater
 from .device.link import DeviceLink, make_transport
 from .device.voice_out import speak_on_device
+from .library import Library
 from .meetings.local_ai import DEFAULT_MODEL as LOCAL_AI_MODEL
 from .meetings.local_ai import LocalAI
 from .meetings.obsidian import DEFAULT_FOLDER, ObsidianVault
 from .meetings.service import SUMMARY_MODES, MeetingService
 from .meetings.voice_embed import MODELS as SPEAKER_MODELS
 from .meetings.voice_embed import embedder as speaker_embedder
+from .notes.store import NoteStore
+from .notes.voice import VoiceNotes
 from .planner import PlannerError, TaskPlanner, make_planner, resolve_model
 from .protocol import FrameType
 from .speech.gpu_pack import GpuPack
@@ -43,6 +48,7 @@ from .speech.stt import SpeechToText
 from .speech.tts import TextToSpeech
 from .state.manager import DeviceStateManager
 from .storage.db import Database
+from .tags import TagRepo
 from .transport import AwayListener, DeviceTransport
 from .transport.away import AWAY_PORT
 from .weather import WeatherService
@@ -117,11 +123,26 @@ class Services:
         self.voice.meetings = self.meetings
         self.stt.vocabulary = self.meetings.stt.vocabulary = self.vocabulary()
         self.nudges = NudgeScheduler(self.manager)
+        self.notes = NoteStore(self.db)
+        # voice notes from PIP (ADR-054): tidied by the local AI (prefs voice_note_ai local|off), never by Kimi
+        self.voice_notes = VoiceNotes(self.notes, TagRepo(self.db), self.local_ai,
+                                      mode=lambda: str(self.settings.prefs().get("voice_note_ai") or "local"),
+                                      vocabulary=self.vocabulary, topics=self._note_topics)
+        self.voice.note_hook = self.voice_notes.make
+        self.library = Library(self.db)  # folders for notes, tasks and reminders, links, related items
+        self.calendar = CalendarSync(self.db, settings, self.manager)
+        self.manager.subscribe(self.calendar.on_change)
+        self.chats = ChatStore(self.db, self.hub.publish)  # Ask PIP chats + day readouts (Recent)
         self.daily = DaySummary(self)  # the spoken day summary + action-item questions (daily/)
+        self.daily.import_old_chats()
         self.voice.answer_waiting = lambda: self.daily.waiting
         self.voice.answer_hook = lambda text: self.daily.answer_text(text, source="pip")
+        # PIP's agenda lists what the app's day lists do (ADR-057), and BOOT hold on its calendar reads the day
+        self.link.agenda_sources = self._device_agenda
+        self.link.on_read_day = self._read_day_from_pip
         self.voice.command_hook = self._voice_command
         self._ticker: asyncio.Task[None] | None = None
+        self._calendar_task: asyncio.Task[None] | None = None
         self.loop: asyncio.AbstractEventLoop | None = None
         self._model_cache: tuple[object, str] = (None, "")
         errors.setup_error_log(Path(settings.pip_db_path).parent / "logs" if settings.pip_db_path != ":memory:" else None)
@@ -205,6 +226,12 @@ class Services:
         watchdog always clears the overlay."""
         return self.manager.overlay in ("LISTENING", "TRANSCRIBING")
 
+    def _note_topics(self) -> list[str]:
+        """Meeting topics in use (meetings/graph.py), for voice-note tags (ADR-054)."""
+        from .meetings.graph import topic_catalog
+        repo = self.meetings.repo
+        return topic_catalog(repo.all_with_summaries(), [p["name"] for p in repo.profiles()])
+
     def vocabulary(self) -> list[str]:
         v = self.settings.prefs().get("vocabulary") or []
         return [str(w) for w in v if str(w).strip()] if isinstance(v, list) else []
@@ -271,6 +298,19 @@ class Services:
             if token:
                 cfg["token"] = token.hex()
         return cfg
+
+    def _device_agenda(self, start: Any, days: int) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+        """Synced calendar events + the user's undecided dated meeting items, for PIP's CALENDAR_SYNC."""
+        from .meetings.actions import calendar_items
+        events = self.calendar.events_for(start.isoformat(), days)
+        return events, calendar_items(self.meetings.repo.all_with_summaries(), start, days, False)
+
+    def _read_day_from_pip(self) -> None:
+        """BOOT hold on PIP's calendar page: read the day summary on PIP, or stop it when it is being read."""
+        if self.daily.running:
+            self.daily.stop()
+        else:
+            self.daily.start_threadsafe(source="pip")
 
     def device_known(self) -> bool:
         """A PIP board was connected to this app at least once (USB, Wi-Fi, pairing) or is connected now. Until then the
@@ -346,8 +386,11 @@ class Services:
             self.away.start()
         self.meetings.recover()
         self.meetings.reopen_orphans()  # items whose reminder/task was deleted before this was tracked
+        self.meetings.link_made_items()  # tasks made from meetings before they recorded their source and tags
+        self.manager.drop_placeholder_steps()  # tasks whose own-name step sat beside real steps
         self.meetings.upgrade_voiceprints()  # once: old MFCC voiceprints -> the speaker model (ADR-038)
         self._ticker = asyncio.create_task(self._tick_alarms())
+        self._calendar_task = asyncio.create_task(self._calendar_loop())
         self.weather.start()
         if self.settings.pip_stt_preload:
             self.stt.preload()
@@ -417,10 +460,25 @@ class Services:
         self.weather.stop()
         if self._ticker:
             self._ticker.cancel()
+        if self._calendar_task:
+            self._calendar_task.cancel()
+        if self.calendar._export_timer:
+            self.calendar._export_timer.cancel()
         await self.link.stop()
         if self.away:
             self.away.stop()
         self.db.close()
+
+    async def _calendar_loop(self) -> None:
+        """Pull and push calendars while PIP is open. Not instant: phones update on the next pass."""
+        while True:
+            try:
+                await asyncio.sleep(90)
+                await asyncio.to_thread(self.calendar.sync_all)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.warning("calendar sync failed", exc_info=True)
 
     async def _tick_alarms(self) -> None:
         while True:

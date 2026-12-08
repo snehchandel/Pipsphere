@@ -126,6 +126,7 @@ class SpeechToText:
         self.error = ""
         self.vocabulary: list[str] = []  # names/acronyms the user says (Settings): passed to Whisper as hotwords
         self._downloading = False
+        self.last_raw = ""  # the last transcript before cleanup
         self.cleanup = True  # voice commands: drop "um"/"uh" and stutters before planning (speech/cleanup.py)
         try:
             import faster_whisper  # noqa: F401
@@ -216,6 +217,7 @@ class SpeechToText:
             segments, _ = self._model.transcribe(audio, language="en", beam_size=self.beam(), vad_filter=True,
                                                  hotwords=self.hotwords())
             text = " ".join(s.text.strip() for s in segments if not phantom(s)).strip()
+            self.last_raw = text  # as heard, before cleanup: voice notes keep it with the note (notes/voice.py)
             if self.cleanup:
                 from .cleanup import clean_text
                 text = clean_text(text, self.vocabulary)

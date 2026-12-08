@@ -253,11 +253,10 @@ def test_follow_up_questions_carry_the_conversation(manager, tmp_path) -> None: 
     assert "Q: Who sends the Q3 budget?" in prompt and "I'll send the Q3 budget by Friday." in prompt
     assert prompt.index("Earlier in this conversation") < prompt.index("Question: And by when?")
     assert out["sources"] and out["sources"][0]["meeting_id"] == budget
-    # one meeting: the conversation goes along too
+    # narrowed to one meeting (connected apps): the conversation goes along too
     svc.ask("And by when?", meeting_id=budget, history=[{"question": "Who sends it?", "answer": "Sam [00:05]."}])
     assert "Q: Who sends it?" in llm.calls[-1][1] and "A: Sam [00:05]." in llm.calls[-1][1]
     assert ask_mod.history_block([{"question": "", "answer": "x"}]) == ""
-    assert ask_mod._cited("a [00:05] b [22:39, 29:07] c [1:02:03] [00:05]") == [5.0, 1359.0, 1747.0, 3723.0]
 
 
 def test_answer_buttons_are_only_the_places_it_cites(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -276,23 +275,17 @@ def test_answer_buttons_are_only_the_places_it_cites(manager, tmp_path) -> None:
     assert [(s["meeting_id"], s["start_s"]) for s in out] == [(budget, 5.0), (garden, 0.0)]
 
 
-def test_a_question_about_one_meeting_reads_its_whole_transcript(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_outcome_questions_read_the_notes_never_a_whole_transcript(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
     llm = ScriptedLLM()
     svc = _service(manager, tmp_path, llm)
-    budget = _meeting(svc, "Budget chat", [("Ana", "Hello everyone."), ("Sam", "I'll send the Q3 budget by Friday."),
-                                           ("Ana", "Great, thanks.")])
-    garden = _meeting(svc, "Garden club", [("Bo", "The tomatoes need more sun this year.")] * 3)
-    for mid in (budget, garden):
-        svc.touched(mid)
-    # no word of the question is in the meeting: answered anyway, from that meeting only
-    out = svc.ask("What were the takeaways?", meeting_id=garden)
+    garden = _meeting(svc, "Garden club", _long())  # ~62k characters of talk
+    svc.repo.update(garden, summary_json='{"summary": "Tomatoes move to the sunny bed.", "decisions": ["Buy stakes"]}')
+    svc.touched(garden)
+    # no word of the question is in any meeting: the newest meetings' notes are read, not the transcript
+    out = svc.ask("What were the takeaways?")
     prompt = llm.calls[-1][1]
-    assert "tomatoes need more sun" in prompt and "budget" not in prompt.lower()
-    assert out["whole_transcript"] is True and {s["meeting_id"] for s in out["sources"]} == {garden}
-    # a transcript too long for one call: the matching passages only
-    out = ask_mod.ask_one(svc.repo, lambda s, u: "Sam sends it [00:03].", "Who sends the budget?", budget,
-                          transcript_chars=10)
-    assert out["whole_transcript"] is False and out["sources"][0]["at"] == "00:03"
+    assert "Tomatoes move to the sunny bed." in prompt and "Buy stakes" in prompt and "Point 200" not in prompt
+    assert {s["meeting_id"] for s in out["sources"]} == {garden} and "whole_transcript" not in out
 
 
 # ---- end to end over HTTP with a fake Ollama --------------------------------------------------------------
@@ -402,3 +395,16 @@ def test_models_without_a_think_switch_still_work() -> None:
     ai.chat_text("sys", "q", "t")  # remembered: no failed first try any more
     assert len(ollama.chats) == 2 and "think" not in ollama.chats[-1]
     ollama.close()
+
+
+def test_ask_about_the_day_answers_on_this_pc(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Today's Ask PIP with "this PC": the answer comes back named after the local model (it once crashed after
+    the model had answered, by calling the engine name like a function)."""
+    ollama = FakeOllama(models=["gemma4:e4b"])
+    s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                 pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"),
+                 pip_local_ai_url=ollama.url)
+    with TestClient(create_app(s)) as c:
+        r = c.post("/api/v1/agenda/ask", json={"question": "What's coming up?"})
+        assert r.status_code == 200, r.text
+        assert r.json()["engine"] == "local/gemma4:e4b"

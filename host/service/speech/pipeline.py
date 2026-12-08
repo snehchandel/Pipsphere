@@ -21,7 +21,8 @@ log = logging.getLogger("pip.voice")
 MAX_SECONDS = 600  # a voice message may run 10 minutes (meetings have no limit: see meetings/service.py)
 MAX_BYTES = MAX_SECONDS * 16000 * 2  # of 16 kHz mono PCM16
 # device AUDIO_START activity byte; 6 = an answer the PC asked for with LISTEN (daily/session.py)
-ACTIVITIES = ["BRAIN_DUMP", "CALENDAR", "FOCUS", "ALARMS", "MEETING", "AUTO", "ANSWER"]
+# 7 = a voice note (ADR-054): tidied and saved in Notes, never planned
+ACTIVITIES = ["BRAIN_DUMP", "CALENDAR", "FOCUS", "ALARMS", "MEETING", "AUTO", "ANSWER", "NOTE"]
 MEETING = 4
 AUTO = 5  # after the wake word: the user says which activity ("Meeting", "Alarms, wake me at 7") - decided here
 CANCELLED = 2  # AUDIO_END reason: the device opened its picker instead (nothing was said)
@@ -54,6 +55,7 @@ class VoicePipeline:
         self.answer_waiting: Callable[[], bool] | None = None
         self.answer_hook: Callable[[str], bool] | None = None
         self.command_hook: Callable[[str], bool] | None = None  # "summarize my day" -> True when it was handled
+        self.note_hook: Callable[[str], dict[str, Any]] | None = None  # words as heard -> the saved note (notes/voice.py)
 
     def start(self, stream_id: int, activity: int = 0) -> None:
         if activity == MEETING and self.meetings is not None:
@@ -176,6 +178,9 @@ class VoicePipeline:
                 text = rest  # the activity's name said before the message is not part of it
             if activity == "AUTO":
                 activity = "BRAIN_DUMP"
+            if activity == "NOTE":
+                self._save_note(text, pcm)
+                return
             if not text:
                 self._set_overlay(None)
                 self._status("EMPTY", seconds=round(len(pcm) / 32000, 1))
@@ -192,6 +197,37 @@ class VoicePipeline:
             self._set_overlay(None)
             self.m.set_error("Something went wrong", "PIP lost track of that request. Please try again.")
             self._status("ERROR", error=str(e)[:160])
+
+    def _save_note(self, text: str, pcm: bytes) -> None:
+        """A voice note: saved in Notes (tidied by the local AI or by rules), never sent to the planner."""
+        if not text:
+            self._set_overlay(None)
+            self._status("EMPTY", seconds=round(len(pcm) / 32000, 1))
+            return
+        raw = str(getattr(self.stt, "last_raw", "") or text)
+        named, rest = spoken_activity.parse(raw)
+        if named == "NOTE":  # "Note: buy stamps" - the name is not part of the note
+            raw = rest or text
+        if self.note_hook is None:
+            self._set_overlay(None)
+            self.m.set_error("Notes aren't ready", "PIP couldn't save that note. Please try again.")
+            self._status("ERROR", error="no note store")
+            return
+        self._set_overlay("THINKING", "Tidying your note...")
+        try:
+            note = self.note_hook(raw)
+        except Exception as e:
+            errors.report(self.m.db, "voice", "Voice note failed", str(e), e)
+            self._set_overlay(None)
+            self.m.set_error("Couldn't save the note", "Something went wrong. Please try again.")
+            self._status("ERROR", error=str(e)[:160], transcript=text)
+            return
+        self._set_overlay(None)
+        self.m.set_ack(f"Note saved: {note.get('title', '')}")
+        self.m.changed()
+        self._status("NOTE_SAVED", note_id=note.get("id"), title=note.get("title"), transcript=text,
+                     engine=note.get("engine", ""))
+        self.notify("notes_updated", {"id": note.get("id"), "source": "pip"})
 
     def _complete_wake_scripts(self, planner: Any, plan: PlannerOutputV1) -> None:
         """A voice alarm whose script came back missing or short gets a dedicated ~30 s script from Kimi;

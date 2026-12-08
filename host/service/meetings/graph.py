@@ -168,7 +168,7 @@ def topic_catalog(meetings: list[dict[str, Any]], people: Iterable[str] = (), li
 
 
 def build_graph(meetings: list[dict[str, Any]], vocabulary: list[str], include_archived: bool = False,
-                people: Iterable[str] = ()) -> dict[str, Any]:
+                people: Iterable[str] = (), notes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """meetings: repo.all_with_summaries() rows (summary + speakers); people: other known names (remembered voices).
     Returns {nodes, edges, counts}."""
     nodes: dict[str, dict[str, Any]] = {}
@@ -242,11 +242,30 @@ def build_graph(meetings: list[dict[str, Any]], vocabulary: list[str], include_a
     for key, names in aliases.items():
         nodes[key]["aliases"] = sorted(names, key=str.lower)
     _related(nodes, edge)
+    _attach_notes(nodes, edge, notes or [], shown)
 
     counts: dict[str, int] = {}
     for n in nodes.values():
         counts[n["kind"]] = counts.get(n["kind"], 0) + 1
     return {"nodes": list(nodes.values()), "edges": edges, "counts": counts}
+
+
+def _attach_notes(nodes: dict[str, dict[str, Any]], edge: Any, notes: list[dict[str, Any]],
+                  meetings: list[dict[str, Any]]) -> None:
+    """A note joins a topic or a meeting when they share a distinctive word, so questions can cross over."""
+    for note in notes:
+        key = f"note:{note['id']}"
+        nodes[key] = {"id": key, "kind": "note", "label": (note.get("title") or "Note").strip(), "note_id": note["id"]}
+        words = {w for w in core(f"{note.get('title') or ''} {note.get('body') or ''}") if _distinctive(w) and len(w) >= 5}
+        if not words:
+            continue
+        for node in list(nodes.values()):
+            if node["kind"] == "topic" and words & {w for w in core(node["label"]) if _distinctive(w)}:
+                edge(key, node["id"], "topic")
+        for meeting in meetings:
+            title_words = {w for w in core(meeting.get("title") or "") if _distinctive(w) and len(w) >= 5}
+            if words & title_words:
+                edge(key, f"meeting:{meeting['id']}", "mentioned")
 
 
 def _related(nodes: dict[str, dict[str, Any]], edge: Any) -> None:

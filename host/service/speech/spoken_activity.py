@@ -17,6 +17,7 @@ NAMES: dict[str, tuple[str, ...]] = {
     "CALENDAR": ("my calendar", "the calendar", "calendar"),
     "FOCUS": ("focus mode", "focus"),
     "ALARMS": ("an alarm", "alarms", "alarm"),
+    "NOTE": ("take a note", "make a note", "new note", "a note", "note", "notes"),  # ADR-054
 }
 _FILLER = r"(?:um+|uh+|er+|ah+|okay|ok|so|hey|hi|hello|and|right|please|pip|jarvis|computer|joy|e\.?\s?s\.?\s?p\.?)"
 _FORMS = sorted(((form, act) for act, forms in NAMES.items() for form in forms), key=lambda x: -len(x[0]))

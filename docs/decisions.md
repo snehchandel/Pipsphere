@@ -352,7 +352,7 @@ random picks from a library.
 - **Questions** (`meetings/ask.py`): SQLite FTS5 (`meeting_fts`, migration 007: one row per speaker turn + summary
   parts, porter stemming, bm25 with summary parts weighted 1.6x) finds passages; no hit -> answer without any model
   call; else the hits +- one turn, grouped per meeting with its summary, capped at 6,000 chars, go to one call that
-  cites `[Meeting @ mm:ss]`. Local by default, Kimi on request. `GET /meetings/search` (no AI), `POST
+  cites `[Meeting @ mm:ss]` (reworked in ADR-053). Local by default, Kimi on request. `GET /meetings/search` (no AI), `POST
   /meetings/ask`, `GET /meetings/actions`; park-actions parks each action item once (`parked`).
 - **Choosing the model** (`meetings/models.py`): Ollama has no API to browse its online library, so Settings shows a
   curated catalog (17 general chat models, 1.4-20 GB, that follow a JSON schema; reasoning-only models whose thinking
@@ -428,9 +428,12 @@ random picks from a library.
   with turbo) are added when the next line starts a sentence (`end_sentences`).
 - **Phantoms:** segments Whisper itself marks as probably not speech (no_speech_prob > 0.6 with low confidence), and
   the classic caption phantoms ("Thank you.", "Thanks for watching", "you") when no_speech_prob > 0.4, are dropped.
+- **Vocabulary near-misses (BUG-024):** clean-up also repairs one-letter slips of capitalised vocabulary words
+  ("Tovo" → "Tova", "Tovaw" → "Tova"): same length, or one added/dropped letter when the shorter form is ≥ 4
+  chars; same first letter; common English words ("she") are never replaced. Broader fuzzy fixes ("castle" →
+  CASL) stay with the summariser - a wrong automatic replacement is worse than a mis-hearing.
 - **Not done (ideas):** word-level timestamps to split a line at a speaker change; a larger model for voice commands
-  (turbo would sit beside the 8B summariser in 8 GB of VRAM); fuzzy vocabulary correction ("castle" -> CASL) is left
-  to Kimi/the summariser, because a wrong automatic replacement in a transcript is worse than a mis-hearing.
+  (turbo would sit beside the 8B summariser in 8 GB of VRAM).
 
 ## ADR-034 — PIP as its own Windows app: PIP.exe + installer, GPU speech as an add-on
 - **Why:** PIP only ran from the repository checkout and its 3.1 GB `.venv` (shortcuts pointed at `pythonw.exe` and a
@@ -923,3 +926,76 @@ random picks from a library.
   on battery would never switch); an end time only, with midnight as the new day (the owner wants their own start).
 - **Verified:** firmware 1.11.0 on the board via OTA: a just-passed end time hid TODAY and moved today's open item
   into COMING UP within a few seconds; at the start time the normal board came back with the real date.
+
+## ADR-052 — Brand: ink and white panels, signal red for today (replaces ADR-049)
+- **Why:** the owner asked for a Teenage Engineering principle — the thing in focus (today) gets one distinct colour —
+  and a layout closer to a reference planner (black chrome, large light panels, an upcoming feed, soft tags), while
+  keeping the written avoid-list: no cream, no terracotta, no indigo-to-purple, no Inter, no SaaS card shadow, no
+  tracked-out capital labels.
+- **Choice:** content sits on large white panels (26 px) on a cool near-white page (`#f3f4f6`). The main action is
+  ink, not royal blue. **Sidebar:** the owner chose a light sidebar by day and a black one at night (the first draft
+  of this ADR said black in both); the tools strip beside it was folded into the sidebar's foot (device, settings,
+  light/dark, shortcuts), so every page has one navigation column. **Today** — the date, the active Today item, event dots — is one signal red (`#c42318` on
+  paper, `#ff6a5c` on the sidebar). Kind pastels stay so a task, reminder, alarm and event still read apart. Figtree
+  stays. Buttons and segmented controls 10 px. Panels have no drop shadow. **Kind pills** (a later request of the
+  owner's, which lifted the first draft's "no pill tags"): every item carries a round pill with an icon in its kind's
+  colour, the same on every page, so a reminder never reads like a task; important is the today red with a flag.
+  The Today list became plain rows with a kind-coloured checkbox, and its day strip a scrolling date picker
+  (wheel, a week back/on, Today, a month popover).
+- **Not a copy** of the reference product: PIP's own names, mascot, and focus-first Today stay.
+- **Not changed:** the 1-bit device UI, the device mirror, meeting speaker colours.
+
+## ADR-053 — Questions about meetings: one scope, retrieval sized to the local model, chats under Recent
+- **Why:** "This meeting" sent the meeting's notes and its whole transcript (up to 52,000 characters, estimated at
+  4.2 characters a token = 12.4k tokens) and sized `num_ctx` to fit, capped at 16k. Real tokenizers count names,
+  times and short words closer to 3.3 characters a token, so an hour-long meeting overflowed and Ollama answered
+  HTTP 400 "the prompt is longer than the context length currently available to the model". The owner also asked
+  for one scope (every question searches all meetings), retrieval for the local model and the full material for
+  Kimi, conversations kept under Recent, and copy buttons.
+- **Options weighed for the local model** (gemma4:e4b on an 8 GB GPU that also runs Parakeet; local AI comes first,
+  so nothing may add VRAM or a second model download for this):
+  - *BM25 over FTS5 chunks* — already indexed (`meeting_fts`: speaker turns + summary parts, porter stemming), no
+    model, milliseconds. Misses questions that share no word with the answer ("takeaways"). **Kept**, as the base.
+  - *Embedding retrieval / hybrid + reranking* — the repo has no text embedder (CAM++ is a voiceprint model). It
+    would need a second Ollama model (embeddinggemma ~0.6 GB, nomic-embed-text ~0.3 GB) beside the chat model in
+    8 GB, a vector for every old turn (minutes of indexing, redone after each re-transcription) and a cross-encoder
+    for reranking. The vocabulary gap it closes is mostly closed by the summaries (below). **Not now**; a later
+    embedding stage would slot in as a second scorer in `_meeting_scores` and `_windows`. Reranking is done
+    lexically instead: passages are ordered by bm25 times how many of the question's words they hold.
+  - *Summary-first routing* — every meeting's notes (outcome, summary, decisions, action items) are short and
+    written in plain words; matches in them weigh 1.5x and route the question to the best 5 meetings, whose notes
+    go in as a card before any transcript passage. **Kept**: it answers "what did we decide" questions cheaply and
+    gives the model context for the passages.
+  - *Query rewriting by the model* — one more call before every question (+3-8 s on the GPU) and a 4B model invents
+    words. **Rejected**; rewriting is deterministic instead: stop words out; a follow-up ("and who owns that?")
+    borrows the last questions' words and prefers the meetings the last answer cited; date words (today,
+    yesterday, this/last week or month, last N days, a weekday, "Nov 18") filter meetings; outcome words
+    (takeaways, decided, action items, next steps, recap...) read the notes, and with no other match the newest
+    meetings' notes.
+  - *Map-reduce over chunks* — one call per chunk plus a merge: 30-90 s per question on this GPU. **Rejected** for
+    interactive questions (the summaries already are a map-reduce, made once per meeting).
+  - *A budget sized to `num_ctx`* — **kept**: every question uses one fixed context (8192) so Ollama never reloads
+    the model between questions; the prompt may use `num_ctx - 800 (answer) - 6 %` tokens, estimated
+    pessimistically (3 ASCII characters a token, any other character a token). Units go in best first (best
+    meeting's card, its best passage, the next meeting's card, ...) while they fit; the conversation so far takes at
+    most 20 % (oldest turns dropped first). If Ollama still says the prompt is too long (it can have less room than
+    asked for), the question is rebuilt once for half the context.
+  - *KV-cache-friendly order* — **kept**: fixed instructions first, then the material (meetings oldest first, card
+    before passages in time order), then the conversation, the question last. A follow-up that reads the same
+    material reuses Ollama's cache of that prefix; with the old order (question and history first) nothing could.
+  - *Citations* — **kept**: each meeting is a `## Title` heading (two meetings with one title get their date),
+    transcript lines carry `[mm:ss]`; the answer cites `[Title @ mm:ss]` / `[Title]` and only the cited places
+    become source buttons that open the meeting at that moment.
+- **Kimi** (a large context window, billed per token) gets the full relevant material instead: the same routing
+  picks up to 8 meetings, sent with their notes and whole transcripts (up to 200,000 characters, ~50k tokens),
+  in the same cache-friendly order. No passage picking.
+- **Scope:** the "All meetings / This meeting" switch is gone; `meeting_id` stays in the API for connected apps and
+  MCP as a filter (same retrieval, never the whole transcript for the local model).
+- **Chats:** `POST /meetings/ask` with `save` (or `chat_id`) keeps the conversation as a chat of kind `meeting` in
+  `service/chats.py`, with each answer's sources; follow-ups take their history from the saved chat. It is listed
+  under Recent; opening it shows only the chat (route `/meetings/ask/<id>`), not the meeting page. A connected
+  app's key never writes into the chat list. Copy: the whole conversation (questions, answers, sources) or one answer.
+- **Verified:** `tests/unit/test_meeting_ask.py` — routing, date and follow-up rewriting, duplicate titles, eight
+  one-hour meetings with long notes and a long history never over the budget at 4k/8k/16k (and still within the
+  context at 2.5 characters a token), the overflow retry, Kimi's whole transcripts, the chat record over HTTP with
+  the fake Ollama; the desktop E2E asks a question, finds the chat under Recent, reopens it and copies.

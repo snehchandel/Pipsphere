@@ -44,6 +44,7 @@ from ..speech.cleanup import clean_text
 from ..speech.parakeet import ParakeetSTT, default_folder, is_parakeet
 from ..speech.stt import SpeechToText
 from ..state.manager import DeviceStateManager
+from ..tags import TagRepo
 from . import actions as act_mod
 from . import ask as ask_mod
 from . import diarize
@@ -1286,8 +1287,8 @@ class MeetingService:
 
     def _ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
              history: list[dict[str, str]] | None = None) -> dict[str, Any]:
-        """Answer from the passages that match (see ask.py); with `meeting_id`, from that meeting's notes and
-        transcript. Local AI by default; Kimi when asked."""
+        """Every meeting is searched (ADR-053); `meeting_id` (connected apps) narrows it to one. Local AI reads the
+        passages that fit its context; Kimi reads the relevant meetings whole."""
         if engine == "kimi":
             if self.summarizer is None:
                 raise RuntimeError("no AI configured")
@@ -1295,22 +1296,19 @@ class MeetingService:
 
             def llm(sys: str, user: str) -> str:
                 return str(planner.chat_text(sys, user, "meeting_question"))
-            name = str(getattr(planner, "model", "kimi"))
-        else:
-            if self.local_ai is None:
-                raise RuntimeError("local AI is not set up")
-            local = self.local_ai
+            out = ask_mod.ask_full(self.repo, llm, question, history, meeting_id)
+            out["engine"] = str(getattr(planner, "model", "kimi"))
+            return out
+        if self.local_ai is None:
+            raise RuntimeError("local AI is not set up")
+        local = self.local_ai
 
-            def llm(sys: str, user: str) -> str:
-                from .summarize import CTX_MAX, est_tokens
-
-                need = est_tokens(sys + user) + 900  # + the answer
-                return str(local.chat_text(sys, user, "meeting_question", max_out=800,
-                                           num_ctx=min(CTX_MAX, max(8192, (need + 1023) // 1024 * 1024))))
-            name = local.engine
-        out = (ask_mod.ask_one(self.repo, llm, question, meeting_id, history=history) if meeting_id
-               else ask_mod.ask(self.repo, llm, question, history=history))
-        out["engine"] = name
+        def llm_local(sys: str, user: str) -> str:
+            # one context size for every question: Ollama keeps the model (and the material's KV cache) loaded
+            return str(local.chat_text(sys, user, "meeting_question", max_out=ask_mod.ANSWER_TOKENS,
+                                       num_ctx=ask_mod.ASK_CTX))
+        out = ask_mod.ask(self.repo, llm_local, question, history, meeting_id)
+        out["engine"] = local.engine
         return out
 
     def action_items(self, include_archived: bool = False) -> list[dict[str, Any]]:
@@ -1363,9 +1361,12 @@ class MeetingService:
             hhmm = p.get("time") or a.get("due_time")
             note = f"From meeting '{m['title']}'" + (f" (owner: {a['owner']})" if a.get("owner") else "") + \
                 (f" (due: {a['due']})" if a.get("due") else "")
+            a["tags"] = act_mod.tags_for_item(a["task"], (m["summary"] or {}).get("topics") or [])
             if kind == "task":
                 ref = self.m.tasks.create_task(short_title(a["task"], 120), steps_for(a["task"]), day, tz.key,
-                                               start_hhmm=hhmm or None)
+                                               start_hhmm=hhmm or None, source="meeting", source_ref=mid,
+                                               if_then_cue=note)
+                TagRepo(self.m.tasks.db).set_item("task", ref, a["tags"])
                 self.refine_task(ref, a["task"])
             elif kind == "reminder":
                 local = datetime.fromisoformat(f"{day}T{hhmm or '09:00'}").replace(tzinfo=tz)
@@ -1373,6 +1374,7 @@ class MeetingService:
                     local += timedelta(days=1)  # no date given and 09:00 today has passed: the next 09:00
                     day = local.date().isoformat()
                 ref = self.m.tasks.add_reminder(short_title(a["task"], 120), utc_iso(local), tz.key, note)
+                TagRepo(self.m.tasks.db).set_item("reminder", ref, a["tags"])
             elif kind == "park":
                 ref = self.m.tasks.park(short_title(a["task"], 64), f"{note}: {a['task']}")
                 a["parked"] = True
@@ -1436,6 +1438,38 @@ class MeetingService:
             self.m.changed()  # dated undecided items show on the calendar again
         return n
 
+    def link_made_items(self) -> int:
+        """Tasks and reminders made from meetings know it: a task gets source "meeting" + the meeting's id (the app
+        links it back), and both get the item's tags from the summary's topics when they have no tags yet. Runs at
+        start (items made before this existed) and when a reminder became a task. Returns how many were linked."""
+        tags = TagRepo(self.m.tasks.db)
+        db = self.m.tasks.db
+        n = 0
+        for m in self.repo.all_with_summaries():
+            summary = m.get("summary") or {}
+            topics = summary.get("topics") or []
+            changed = False
+            for a in summary.get("action_items") or []:
+                ref, status = a.get("ref_id"), a.get("status")
+                if not ref or status not in ("task", "reminder"):
+                    continue
+                if not a.get("tags"):
+                    a["tags"] = act_mod.tags_for_item(a.get("task") or "", topics)
+                    changed = True
+                if status == "task":
+                    row = db.one("SELECT source, source_ref FROM tasks WHERE id=?", (ref,))
+                    if row is None:
+                        continue
+                    if row["source_ref"] != m["id"]:
+                        self.m.tasks.update_task(ref, source="meeting", source_ref=m["id"])
+                        n += 1
+                if a["tags"] and not tags.for_items(status, [ref]).get(ref):
+                    tags.set_item(status, ref, a["tags"])
+                    n += 1
+            if changed:
+                self.repo.update(m["id"], summary_json=json.dumps(summary))
+        return n
+
     def reenrich_all(self) -> None:
         """"Your name" changed: recompute which action items are mine (dates the user set stay)."""
         for m in self.repo.all_with_summaries():
@@ -1445,8 +1479,9 @@ class MeetingService:
         self.m.changed()
 
     def clean_existing(self) -> dict[str, int]:
-        """Apply the filler/stutter clean-up to transcripts made before it existed (or with it switched off). The
-        original words go to raw_text, so this can be undone; lines that were only "um" are removed."""
+        """Apply filler/stutter clean-up and vocabulary spelling (including one-letter near-misses) to existing
+        transcripts. First-time clean-ups keep the original in raw_text; already-cleaned lines only update text.
+        Lines that were only "um" are removed."""
         vocab = self.vocabulary()
         changed = removed = 0
         for m in self.repo.all_with_summaries():

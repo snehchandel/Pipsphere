@@ -1,8 +1,10 @@
-import { ArrowRight, Check, Coffee, Pause, Play, SkipForward } from "lucide-react";
+import { ArrowRight, Check, Coffee, Pause, Play, RotateCcw, SkipForward, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { fmtMs, useLive, usePip } from "../api/live";
+import { cn, scheduledLabel, todayIso } from "../lib/utils";
+import { breakDown, focusItem, useDropZone } from "./SidePanels";
 import { Button } from "./ui/button";
 import { Card, Dial, StepBars } from "./ui/primitives";
 
@@ -16,6 +18,8 @@ function Pill({ children }: { children: ReactNode }) {
 export function NowFocusing() {
   const { state, run } = useLive();
   const pip = usePip();
+  const drop = useDropZone((d) => (d.kind === "task" || d.kind === "reminder") && d.from === todayIso(),
+    (d) => { void focusItem(run, d); });
   const task = state?.active_task;
   const openFocus = (
     <Button asChild size="sm" variant="ghost">
@@ -25,16 +29,18 @@ export function NowFocusing() {
 
   if (!state || !task) {
     return (
-      <Card aria-label="Now focusing" className="p-6 shadow-raised">
+      <Card aria-label="Now focusing" {...drop.props}
+        className={cn("bg-paper-2 p-6 shadow-none", drop.over && "ring-2 ring-accent")}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
           <div className="min-w-0">
             <p className="meta">Now focusing</p>
             <p className="mt-0.5 text-lg font-bold">Nothing in focus yet</p>
-            <p className="mt-1 text-sm text-muted">Dump a thought above{pip.known ? " or hold KEY on PIP" : ""}, then pick one
-              thing from Today or Parked.</p>
+            <p className="mt-1 text-sm text-muted">Drag a task here, or press Focus on a task below.
+              {pip.known ? " You can also hold KEY on PIP." : ""}</p>
             <div className="mt-4">{openFocus}</div>
           </div>
-          <Dial remainingMs={0} totalMs={1} running={false} label="--:--" ariaLabel="No timer running" caption="idle" />
+          <Dial remainingMs={0} totalMs={1} running={false} label="--:--" ariaLabel="No timer running" caption="idle"
+            tone="idle" hubClass="fill-paper-2" />
         </div>
       </Card>
     );
@@ -52,10 +58,11 @@ export function NowFocusing() {
     : onBreak ? "Stretch or grab some water." : step?.title ?? "All steps complete.";
   const time = onBreak ? state.break_remaining_ms : t.remaining_ms;
   const showRing = (step || onBreak) && !done;
+  const when = scheduledLabel(task.target_date, task.start_hhmm);
   const doneCount = task.steps.filter((s) => s.status === "COMPLETED").length;
 
   return (
-    <Card aria-label="Now focusing" className="p-6 shadow-raised">
+    <Card aria-label="Now focusing" {...drop.props} className={cn("bg-paper-2 p-6 shadow-none", drop.over && "ring-2 ring-accent")}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
         <div className="min-w-0">
           <p className="meta">{label}</p>
@@ -83,21 +90,30 @@ export function NowFocusing() {
                 <>
                   <Button size="sm" variant="primary" aria-keyshortcuts="Space" onClick={() => run(() => api.timer("start"))}>
                     <Play size={15} aria-hidden /> {t.started ? "Resume" : "Start"}</Button>
+                  {t.started && <Button size="sm" variant="ghost" title="Start this step's time again from the top"
+                    onClick={() => run(() => api.timer("reset"))}><RotateCcw size={15} aria-hidden /> Restart</Button>}
                   <Button size="sm" aria-label="Mark step done" onClick={() => run(() => api.completeStep(step.id))}>
                     <Check size={15} aria-hidden /> Done</Button>
                 </>
               )
             ) : null}
+            {/* small steps only when asked: Kimi replaces the open steps (not while the timer runs) */}
+            {step && !running && !done && !onBreak && (
+              <Button size="sm" variant="ghost" title="Break this task into small steps with AI"
+                onClick={() => void breakDown(run, task.id, task.title)}><Sparkles size={15} aria-hidden /> Break into steps</Button>
+            )}
             {openFocus}
             <span className="flex-1" />
             {/* metadata, not buttons */}
+            {when && <Pill><span className="tabular" title="When this task is scheduled">Scheduled {when}</span></Pill>}
             <Pill>{task.title}</Pill>
             {step?.duration_min ? <Pill>{step.duration_min} min</Pill> : null}
           </div>
         </div>
         {showRing ? (
           <Dial remainingMs={time} totalMs={onBreak ? Math.max(time, 5 * 60_000) : t.total_ms}
-            running={running || onBreak} label={fmtMs(time)} />
+            running={running || onBreak} label={fmtMs(time)} tone={onBreak ? "ok" : "timer"}
+            hubClass="fill-paper-2" caption={onBreak ? "break" : undefined} />
         ) : (
           <div className="flex h-[104px] w-[104px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-ok-line text-ok">
             <span className="tabular font-mono text-2xl font-semibold">{doneCount}/{n}</span>

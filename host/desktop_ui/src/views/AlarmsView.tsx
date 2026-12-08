@@ -1,10 +1,14 @@
 import { BellRing, Pencil, Plus, Sparkles, Trash2, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import type { Alarm, Settings } from "../api/types";
 import { Button } from "../components/ui/button";
-import { Badge, Card, CardTitle, Empty, Input, Label, PageHeader, Select, Textarea } from "../components/ui/primitives";
+import { Badge, Card, CardTitle, Empty, FocusReadout, Input, Label, LitDot, PageHeader, SectionTitle, Select, Sheet, Textarea } from "../components/ui/primitives";
+import { firstAlarm } from "../lib/alarms";
+import { untilText } from "../lib/links";
+import { cn } from "../lib/utils";
 
 const DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 interface Form { id?: string; title: string; local_hhmm: string; schedule_kind: "ONCE" | "RECURRING"; fire_date: string;
@@ -34,6 +38,18 @@ export default function AlarmsView() {
   const [writing, setWriting] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   useEffect(() => { api.settings().then(setSettings).catch(() => undefined); }, []);
+  // ?open=<id> (Today, the Calendar, search): that alarm in the editor
+  const [params, setParams] = useSearchParams();
+  const openId = params.get("open");
+  useEffect(() => {
+    const a = openId && state?.alarms.find((x) => x.id === openId);
+    if (!a) return;
+    setF(fromAlarm(a));
+    setParams({}, { replace: true });
+  }, [openId, state?.alarms, setParams]);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 30_000); return () => window.clearInterval(t); }, []);
+  const next = state ? firstAlarm(state.alarms, now) : null;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const words = f.tts_script.trim() ? f.tts_script.trim().split(/\s+/).length : 0;
   const writeScript = async () => {
@@ -56,33 +72,50 @@ export default function AlarmsView() {
   return (
     <>
       <PageHeader title="Alarms" subtitle={`${pip.known ? "Gentle alarms that also ring on PIP when it's offline" : "Gentle alarms on this PC"} · ${state?.timezone ?? ""}`} />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <Card aria-label="Alarm list">
-          <CardTitle>Your alarms</CardTitle>
-          {!state || state.alarms.length === 0 ? <Empty>No alarms yet.</Empty> : (
-            <ul className="space-y-2">
-              {state.alarms.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-2 px-3 py-2">
-                  <span className="tabular text-xl font-black">{a.local_hhmm}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{a.title}</p>
-                    <p className="text-xs text-muted">{a.schedule_kind === "ONCE" ? (a.fire_utc ? new Date(a.fire_utc).toLocaleDateString() : "once")
-                      : (a.rrule_days ?? "").replaceAll(",", " ")} · {soundLabel(a)}</p>
-                  </div>
-                  {!a.enabled && <Badge>off</Badge>}
-                  {a.ack_state === "SNOOZED" && <Badge tone="accent">snoozed</Badge>}
-                  <Button size="sm" onClick={async () => {
-                    const r = await run(() => api.testAlarm(a.id));
-                    if (r) setNote(r.sent_to_device ? "Ringing on PIP now." : "Ringing here — PIP is not connected.");
-                  }}><BellRing size={14} aria-hidden /> Test on device</Button>
-                  <Button size="sm" variant="ghost" aria-label={`Edit ${a.title}`} onClick={() => setF(fromAlarm(a))}><Pencil size={14} aria-hidden /></Button>
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${a.title}`} onClick={() => run(() => api.deleteAlarm(a.id))}><Trash2 size={14} aria-hidden /></Button>
-                </li>))}
-            </ul>
-          )}
-          {note && <p className="mt-3 text-sm text-muted" role="status">{note}</p>}
-        </Card>
-        <Card aria-label={f.id ? "Edit alarm" : "New alarm"}>
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <Sheet aria-label="Alarm list" className="gap-6">
+          {next && <FocusReadout label="Next alarm" hero={next.alarm.local_hhmm} title={next.alarm.title}
+            onOpen={() => setF(fromAlarm(next.alarm))}
+            caption={`${new Date(next.at).toDateString() === now.toDateString() ? "Today"
+              : new Date(next.at).toLocaleDateString([], { weekday: "long" })} · ${untilText(next.at - now.getTime())}`}
+            meter={1 - Math.min(1, (next.at - now.getTime()) / 86_400_000)} meterLabel="How close it is, within a day" />}
+          <div>
+            <SectionTitle title="Your alarms" count={state?.alarms.length ?? 0} />
+            {!state || state.alarms.length === 0 ? <Empty>No alarms yet. Add one on the right.</Empty> : (
+              <ul className="space-y-0.5">
+                {state.alarms.map((a) => (
+                  <li key={a.id} data-testid="alarm-row" className={cn("group flex items-center gap-4 rounded-[10px] px-2 py-2 hover:bg-paper-2",
+                    f.id === a.id && "bg-paper-2 ring-2 ring-ink")}>
+                    <button type="button" onClick={() => setF(fromAlarm(a))} aria-label={`Edit ${a.title}`}
+                      className="flex min-w-0 flex-1 items-center gap-4 text-left">
+                      <span className={cn("tabular w-[4.5rem] shrink-0 font-mono text-[22px] font-semibold leading-none",
+                        a.enabled ? "text-ink" : "text-done")}>{a.local_hhmm}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("flex items-center gap-2 text-[15px] font-medium leading-snug text-ink", !a.enabled && "text-done")}>
+                          {next?.alarm.id === a.id && <LitDot label="Rings next" />}
+                          <span className="truncate">{a.title}</span></span>
+                        <span className="mt-0.5 block text-[13px] text-muted">{a.schedule_kind === "ONCE" ? (a.fire_utc ? new Date(a.fire_utc).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "once")
+                          : (a.rrule_days ?? "").split(",").map((d) => d[0] + d.slice(1).toLowerCase()).join(" ")} · {soundLabel(a)}</span>
+                      </span>
+                    </button>
+                    {!a.enabled && <Badge>off</Badge>}
+                    {a.ack_state === "SNOOZED" && <Badge tone="accent">snoozed</Badge>}
+                    <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                      <Button size="sm" variant="ghost" className="h-7 px-2 text-muted hover:bg-surface hover:text-ink" onClick={async () => {
+                        const r = await run(() => api.testAlarm(a.id));
+                        if (r) setNote(r.sent_to_device ? "Ringing on PIP now." : "Ringing here — PIP is not connected.");
+                      }}><BellRing size={14} aria-hidden /> Test</Button>
+                      <Button size="sm" variant="ghost" className="h-7 px-2 text-muted hover:bg-surface hover:text-ink" aria-label={`Delete ${a.title}`}
+                        onClick={() => { if (window.confirm(`Delete the alarm “${a.title}”?`)) void run(() => api.deleteAlarm(a.id)); }}>
+                        <Trash2 size={14} aria-hidden /></Button>
+                    </span>
+                  </li>))}
+              </ul>
+            )}
+            {note && <p className="mt-3 text-sm text-muted" role="status">{note}</p>}
+          </div>
+        </Sheet>
+        <Card aria-label={f.id ? "Edit alarm" : "New alarm"} className="p-6 sm:p-7">
           <CardTitle>{f.id ? "Edit alarm" : "New alarm"}</CardTitle>
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <div><Label htmlFor="al-title">Title</Label><Input id="al-title" value={f.title} onChange={(e) => set("title", e.target.value)} required /></div>

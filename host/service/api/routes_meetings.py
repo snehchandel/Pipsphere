@@ -55,23 +55,50 @@ class AskTurn(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=500)
     engine: str = Field(default="local", pattern="^(local|kimi)$")
+    # every question searches all meetings (ADR-053); a connected app may narrow it to one
     meeting_id: str | None = None
-    # earlier turns of this conversation, oldest first, for follow-up questions (the last few are used)
+    # earlier turns of this conversation, oldest first, for follow-up questions (the last few are used); with
+    # `chat_id` they come from the saved chat instead
     history: list[AskTurn] = Field(default_factory=list, max_length=20)
+    # the app keeps the conversation as a chat under Recent (chats.py): `save` starts one, `chat_id` continues it
+    save: bool = False
+    chat_id: str | None = Field(default=None, max_length=80)
+
+
+def chat_history(lines: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """A saved chat's lines as question/answer pairs."""
+    out: list[dict[str, str]] = []
+    for ln in lines:
+        if ln.get("who") == "you":
+            out.append({"question": str(ln.get("text") or ""), "answer": ""})
+        elif out and not out[-1]["answer"]:
+            out[-1]["answer"] = str(ln.get("text") or "")
+    return out
 
 
 @router.post("/meetings/ask")
 async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
-    """Answer a question from the meeting passages that match it (local AI by default)."""
+    """Answer a question about the meetings (local AI by default), with the places it cites."""
+    s = svc(req)
+    # a connected app's key never writes into the user's chat list
+    keep = (body.save or bool(body.chat_id)) and getattr(req.state, "app_key", None) is None
+    history = [t.model_dump() for t in body.history]
+    if keep and body.chat_id:
+        history = chat_history(s.chats.history(body.chat_id, last=2 * 4)) or history
     try:
-        return await asyncio.to_thread(svc(req).meetings.ask, body.question, body.engine, body.meeting_id,
-                                     [t.model_dump() for t in body.history])
+        out = await asyncio.to_thread(s.meetings.ask, body.question, body.engine, body.meeting_id, history)
     except LocalAIError as e:
         raise HTTPException(503, f"Local AI couldn't answer: {e}") from e
     except PlannerError as e:
         raise HTTPException(502, f"Kimi couldn't answer: {e}") from e
     except RuntimeError as e:
         raise HTTPException(409, str(e)) from e
+    if keep:
+        out["chat_id"] = s.chats.append(body.chat_id, [
+            {"who": "you", "text": body.question},
+            {"who": "pip", "text": str(out.get("answer") or ""), "engine": out.get("engine", ""),
+             "sources": out.get("sources") or []}], title=body.question, kind="meeting")
+    return out
 
 
 @router.get("/meetings/actions")
@@ -84,8 +111,14 @@ def meeting_actions(req: Request, archived: bool = False) -> dict[str, Any]:
 def meetings_graph(req: Request, archived: bool = False) -> dict[str, Any]:
     """Meetings, summaries, people and topics as a graph (the links the Obsidian notes make)."""
     s = svc(req)
+    note_rows = []
+    for brief in s.notes.notes():
+        full = s.notes.get(brief["id"])
+        if full:
+            note_rows.append({"id": full["id"], "title": full["title"],
+                              "body": " ".join(b.get("body") or "" for b in full["blocks"])})
     return build_graph(s.meetings.repo.all_with_summaries(), s.vocabulary(), include_archived=archived,
-                       people=[p["name"] for p in s.meetings.repo.profiles()])
+                       people=[p["name"] for p in s.meetings.repo.profiles()], notes=note_rows)
 
 
 @router.post("/meetings/clean-transcripts")

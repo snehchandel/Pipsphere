@@ -67,10 +67,12 @@ class ActionsMixin:
             self.timer_start()
 
     def timer_reset(self: DeviceStateManager) -> None:
+        """Restart (Focus page): the step on the timer gets its full time again, paused."""
         with self.lock:
             st = self.active_step()
             if st:
                 self.timer.load(st["duration_min"] * 60_000, st["duration_min"] * 60_000, "PAUSED")
+                self.tasks.set_step_remaining(st["id"], st["duration_min"] * 60)
             self.changed()
 
     def start_break(self: DeviceStateManager, minutes: int = 5) -> None:
@@ -100,7 +102,12 @@ class ActionsMixin:
             active = self.device.state().get("active_task_id") == step["task_id"]
             if active:
                 if nxt is None:
-                    self.tasks.update_task(step["task_id"], status="COMPLETED")
+                    if (task or {}).get("rrule_days"):
+                        today = datetime.now(self.tz).date().isoformat()
+                        self.tasks.mark_occurrence(step["task_id"], today, True)
+                        self.tasks.reset_steps(step["task_id"])
+                    else:
+                        self.tasks.update_task(step["task_id"], status="COMPLETED")
                     self._load_step(None, None)
                 else:
                     self.tasks.set_step_status(nxt["id"], "PENDING")
@@ -225,6 +232,114 @@ class ActionsMixin:
                     self.timer.start()
             self.changed(split_step=step["id"])
             return cur, nxt
+
+    def set_step_minutes(self: DeviceStateManager, step_id: str, minutes: int) -> dict[str, Any] | None:
+        """The user picks a step's length (Focus page). A step not started yet gets the full new time. The step on
+        the timer keeps the time already spent: the time left grows or shrinks by the difference (at least a
+        minute stays), running or paused as it was."""
+        with self.lock:
+            step = self.tasks.get_step(step_id)
+            if step is None or step["status"] == "COMPLETED":
+                return None
+            is_active = (self.active_step() or {}).get("id") == step_id
+            if is_active:
+                spent = max(0, self.timer.total_ms - self.timer.remaining_ms)
+                left = max(60_000, minutes * 60_000 - spent)
+                running = self.timer.state == "RUNNING"
+                self.timer.load(left, max(minutes * 60_000, left + spent), "PAUSED")
+                if running:
+                    self.timer.start()
+                self.tasks.set_step_minutes(step_id, minutes, left // 1000)
+            else:
+                self.tasks.set_step_minutes(step_id, minutes, minutes * 60)
+            self.changed(step_minutes=step_id)
+            return self.tasks.get_step(step_id)
+
+    @staticmethod
+    def _placeholder(task: dict[str, Any]) -> dict[str, Any] | None:
+        """The open step that is just the task's own name (a reminder or a note made into a task): a stand-in until
+        the task has real steps. The task's name is the bucket the steps sit in."""
+        name = task["title"].strip().lower()
+        return next((s for s in task["steps"] if s["status"] != "COMPLETED" and s["title"].strip().lower() == name), None)
+
+    def _hand_over(self: DeviceStateManager, ph: dict[str, Any], sid: str, tid: str) -> None:
+        """The placeholder goes and step `sid` takes its place in the order and on the timer: the time already spent
+        on the placeholder counts on the new step (at least a minute stays), running or paused as it was."""
+        on_timer = (self.active_step() or {}).get("id") == ph["id"]
+        running = on_timer and self.timer.state == "RUNNING"
+        spent = (self.timer.total_ms - self.timer.remaining_ms) if on_timer else \
+            max(0, ph["duration_min"] * 60 - ph["remaining_sec"]) * 1000
+        self.tasks.delete_step(ph["id"])
+        ids = [s["id"] for s in self.tasks.steps(tid) if s["id"] != sid]
+        ids.insert(min(ph["position"], len(ids)), sid)
+        self.tasks.reorder_steps(tid, ids)
+        new = self.tasks.get_step(sid) or {}
+        total = int(new.get("duration_min") or 1) * 60_000
+        left = max(60_000, total - spent) if spent else total
+        self.tasks.set_step_remaining(sid, left // 1000)
+        if on_timer:
+            self.tasks.set_step_status(sid, "ACTIVE")
+            self.timer.load(left, max(total, left), "PAUSED")
+            self.device.update(active_task_id=tid, active_step_id=sid)
+            if running:
+                self.timer.start()
+
+    def add_step(self: DeviceStateManager, tid: str, title: str, minutes: int) -> dict[str, Any] | None:
+        """The user adds a step by hand (after the others). The first real step replaces the task-name placeholder
+        and takes over its time. A finished task is open again; a task in focus with every step done puts the new
+        one on the timer."""
+        with self.lock:
+            task = self.tasks.get_task(tid)
+            if task is None:
+                return None
+            ph = self._placeholder(task) if title.strip().lower() != task["title"].strip().lower() else None
+            sid = self.tasks.add_step(tid, title, minutes)
+            if ph:
+                self._hand_over(ph, sid, tid)
+            if task["status"] == "COMPLETED":
+                self.tasks.update_task(tid, status="SCHEDULED")
+            if self.device.state().get("active_task_id") == tid and self.active_step() is None:
+                self._load_step(self.tasks.get_step(sid), tid)
+            self.changed(step_added=sid)
+            return self.tasks.get_step(sid)
+
+    def drop_placeholder_steps(self: DeviceStateManager) -> int:
+        """Tasks where the task-name placeholder sits beside real open steps (made before the hand-over existed):
+        the next open step takes its place and its time. Returns how many tasks changed."""
+        n = 0
+        with self.lock:
+            for task in self.tasks.list_tasks(include_done=False):
+                ph = self._placeholder(task)
+                other = next((s for s in task["steps"] if s["status"] != "COMPLETED" and s["id"] != (ph or {}).get("id")), None)
+                if ph and other:
+                    self._hand_over(ph, other["id"], task["id"])
+                    n += 1
+            if n:
+                self.changed()
+        return n
+
+    def remove_step(self: DeviceStateManager, sid: str) -> str:
+        """The user removes a step: "ok", "missing", or "last" (a task keeps at least one step; delete the task
+        instead). Removing the step on the timer moves the timer to the next open step, paused."""
+        with self.lock:
+            step = self.tasks.get_step(sid)
+            if step is None:
+                return "missing"
+            tid = step["task_id"]
+            if len(self.tasks.steps(tid)) <= 1:
+                return "last"
+            on_timer = (self.active_step() or {}).get("id") == sid
+            self.tasks.delete_step(sid)
+            if on_timer:
+                self.timer.load(0, 0, "STOPPED")
+                nxt = next((s for s in self.tasks.steps(tid) if s["status"] != "COMPLETED"), None)
+                if nxt is None:  # only finished steps were left: the task is done
+                    self.tasks.update_task(tid, status="COMPLETED")
+                    self._load_step(None, None)
+                else:
+                    self._load_step(nxt, tid)
+            self.changed(step_removed=sid)
+            return "ok"
 
     # ---- device buttons ---------------------------------------------------------------------------
     def apply_button(self: DeviceStateManager, btn: int, gesture: int, flags: int = 0) -> str:

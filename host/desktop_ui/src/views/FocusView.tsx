@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { useLive, usePip } from "../api/live";
 import { FocusCard } from "../components/FocusCard";
 import { StepList } from "../components/StepList";
+import { UnstickCard } from "../components/review/UnstickCard";
 import { Card, CardTitle, Empty, PageHeader } from "../components/ui/primitives";
 import { splitPreview } from "../components/RescueDialog";
 import { fmtMs } from "../api/live";
@@ -33,6 +34,7 @@ export default function FocusView() {
             double-click BOOT to park the task for later (its steps and time left are kept).</p>}
         </Card>
       </div>
+      <UnstickCard />
       {state?.active_task && (
         <Card className="mt-5" aria-label="All steps">
           <CardTitle aside={<span className="text-xs text-muted">Alt+↑/↓ to reorder</span>}>All steps</CardTitle>

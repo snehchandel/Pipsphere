@@ -35,7 +35,7 @@ export function ConnectionCard() {
         <dt className="text-muted">Paired with this PC</dt><dd>{n?.paired_on_pc && w.paired ? "Yes" : "Not yet (connect the USB cable once)"}</dd>
         {(w.networks?.length ?? 0) > 0 && <><dt className="text-muted">Saved networks</dt>
           <dd><ul aria-label="Saved networks" className="flex flex-wrap gap-1.5">{w.networks!.map((s) => (
-            <li key={s} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs">
+            <li key={s} className="inline-flex items-center gap-1 rounded-[var(--radius-tag)] border border-line px-2 py-0.5 text-xs">
               {s}{s === w.ssid && state === "UP" ? " · in use" : ""}
               <button type="button" aria-label={`Forget ${s}`} title={`Forget ${s}`} disabled={busy || !n?.linked}
                 className="text-muted hover:text-ink disabled:opacity-40"
