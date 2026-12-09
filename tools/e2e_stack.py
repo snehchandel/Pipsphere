@@ -37,10 +37,12 @@ class Stack:
         self.kimi = FakeKimi()  # test double for the Moonshot API (tests/support/fake_kimi.py)
         self.ollama = FakeOllama()  # test double for the local AI (tests/support/fake_ollama.py)
 
-    def start_sim(self, offline_events: str | None = None) -> None:
+    def start_sim(self, offline_events: str | None = None, mic: str | None = None) -> None:
         args = [str(SIM), "--tcp", f"127.0.0.1:{self.sim_port}"]
         if offline_events:
             args += ["--offline-events", offline_events]
+        if mic:  # a WAV/PCM file the simulator streams as its microphone while recording (e2e_notes.py)
+            args += ["--mic", mic]
         self.sim = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(0.3)
 

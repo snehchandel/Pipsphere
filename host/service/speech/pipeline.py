@@ -24,6 +24,7 @@ MAX_BYTES = MAX_SECONDS * 16000 * 2  # of 16 kHz mono PCM16
 # 7 = a voice note (ADR-054): tidied and saved in Notes, never planned
 ACTIVITIES = ["BRAIN_DUMP", "CALENDAR", "FOCUS", "ALARMS", "MEETING", "AUTO", "ANSWER", "NOTE"]
 MEETING = 4
+NOTE = 7
 AUTO = 5  # after the wake word: the user says which activity ("Meeting", "Alarms, wake me at 7") - decided here
 CANCELLED = 2  # AUDIO_END reason: the device opened its picker instead (nothing was said)
 DETECT_FIRST_S = 1.6  # first look at what was said after this much audio...
@@ -49,6 +50,7 @@ class VoicePipeline:
         self.activity: dict[int, str] = {}
         self.last: dict[str, Any] = {"status": "IDLE"}
         self.meetings: Any = None  # MeetingService: records activity 4 (MEETING) streams to disk
+        self.note_recorder: Any = None  # NoteRecorder: activity 7 (NOTE) streams to disk, no limit (notes/recording.py)
         self._lock = threading.RLock()
         self._detect: dict[int, dict[str, Any]] = {}  # AUTO streams still waiting for their activity
         # the day summary (daily/session.py): while it waits for an answer, the next voice message IS the answer
@@ -60,6 +62,9 @@ class VoicePipeline:
     def start(self, stream_id: int, activity: int = 0) -> None:
         if activity == MEETING and self.meetings is not None:
             self.meetings.start(stream_id)
+            return
+        if activity == NOTE and self.note_recorder is not None:
+            self.note_recorder.start(stream_id)
             return
         answering = self.answer_waiting is not None and self.answer_waiting()
         with self._lock:
@@ -74,6 +79,9 @@ class VoicePipeline:
         with self._lock:
             if self.meetings is not None and self.meetings.owns(stream_id):
                 self.meetings.data(stream_id, pcm, seq)
+                return
+            if self.note_recorder is not None and self.note_recorder.owns(stream_id):
+                self.note_recorder.data(stream_id, pcm, seq)
                 return
             buf = self.streams.get(stream_id)
             if buf is None or len(buf) + len(pcm) > MAX_BYTES:
@@ -129,6 +137,9 @@ class VoicePipeline:
         with self._lock:
             if self.meetings is not None and self.meetings.owns(stream_id):
                 self.meetings.end(stream_id)
+                return
+            if self.note_recorder is not None and self.note_recorder.owns(stream_id):
+                self.note_recorder.end(stream_id)
                 return
             pcm = bytes(self.streams.pop(stream_id, b""))
             activity = self.activity.pop(stream_id, "BRAIN_DUMP")

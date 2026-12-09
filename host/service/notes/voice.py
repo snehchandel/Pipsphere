@@ -24,7 +24,8 @@ from .tagging import suggest_tags, words
 
 log = logging.getLogger("pip.notes")
 MODES = ("local", "off")
-AI_MAX_CHARS = 12000  # ~10 minutes of speech; longer goes in as spoken (cleaned by rules), never cut
+PART_CHARS = 6000  # the local AI tidies ~5 minutes of speech at a time (a long note goes part by part)
+AI_MAX_CHARS = 200_000  # ~3 hours; longer goes in as spoken (cleaned by rules), never cut
 SYSTEM = (
     "You tidy a voice note that someone dictated to PIP, their desk companion. Rewrite it as a short Markdown note.\n"
     "- Remove fillers (um, uh, like, you know, I mean), false starts and repeated words.\n"
@@ -56,6 +57,18 @@ def faithful(spoken: str, written: str) -> tuple[bool, str]:
         if len(kept & said) < 0.5 * len(said):
             return False, "half of what was said is missing"
     return True, ""
+
+
+def parts(text: str, size: int = PART_CHARS) -> list[str]:
+    """`text` in pieces of at most ~`size` characters, cut between sentences."""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    out: list[str] = []
+    for s in sentences:
+        if out and len(out[-1]) + 1 + len(s) <= size:
+            out[-1] += " " + s
+        else:
+            out.append(s)
+    return out or [text.strip()]
 
 
 def rules_note(text: str) -> tuple[str, str]:
@@ -93,8 +106,29 @@ class VoiceNotes:
         current = [t["name"] for t in self.tags.for_items("note", [nid]).get(nid, [])] if nid else []
         return suggest_tags(title, text, [t["name"] for t in self.tags.list()], self._topics(), others, current)
 
-    def tidy(self, spoken: str) -> dict[str, Any]:
-        """{title, markdown, tags, engine, note} for what was said (`spoken` = transcript as heard)."""
+    def _tidy_part(self, text: str, known: list[str]) -> tuple[dict[str, Any] | None, str]:
+        """The local AI's version of one part, or (None, why it was not used)."""
+        assert self.local_ai is not None
+        user = (f"Known tags: {', '.join(known) if known else '(none yet)'}\n"
+                f"Spellings of names and terms: {', '.join(self.vocabulary()[:40]) or '(none)'}\n\n"
+                f"Voice note as transcribed:\n{text}")
+        try:
+            out = self.local_ai.chat_json(SYSTEM, user, SCHEMA, purpose="voice_note",
+                                          max_out=min(4000, 300 + len(text) // 2),
+                                          num_ctx=min(16384, 2048 + len(text) // 2))
+        except LocalAIError as e:
+            log.warning("voice note: local AI failed: %s", e)
+            return None, f"local AI failed: {e}"
+        written = str(out.get("markdown") or "").strip()
+        ok, why = faithful(text, written) if written else (False, "the AI returned nothing")
+        if not ok:
+            log.info("voice note: AI version not used (%s)", why)
+            return None, why
+        return out, ""
+
+    def tidy(self, spoken: str, progress: Callable[[str, float], None] | None = None) -> dict[str, Any]:
+        """{title, markdown, tags, engine, note} for what was said (`spoken` = transcript as heard). A long note is
+        tidied part by part; a part whose AI version fails the check keeps its rule-cleaned words."""
         cleaned = clean_text(spoken, self.vocabulary()) or spoken.strip()
         title, body = rules_note(cleaned)
         engine, why, ai_tags = "rules", "", []
@@ -104,34 +138,40 @@ class VoiceNotes:
         elif self.local_ai is None:
             why = "no local AI"
         elif len(cleaned) > AI_MAX_CHARS:
-            why = "too long to tidy in one go; kept as spoken"
+            why = "too long to tidy; kept as spoken"
         else:
             known = [t["name"] for t in self.tags.list()][:60] + self._topics()[:30]
-            user = (f"Known tags: {', '.join(known) if known else '(none yet)'}\n"
-                    f"Spellings of names and terms: {', '.join(self.vocabulary()[:40]) or '(none)'}\n\n"
-                    f"Voice note as transcribed:\n{cleaned}")
-            try:
-                out = self.local_ai.chat_json(SYSTEM, user, SCHEMA, purpose="voice_note",
-                                              max_out=min(4000, 300 + len(cleaned) // 2),
-                                              num_ctx=min(16384, 2048 + len(cleaned) // 2))
-                written = str(out.get("markdown") or "").strip()
-                ok, why = faithful(cleaned, written) if written else (False, "the AI returned nothing")
-                if ok:
-                    body = md.to_markdown(md.from_markdown(written))  # one canonical Markdown
-                    title = str(out.get("title") or "").strip()[:80] or title
-                    allowed = {k.lower(): k for k in known}
-                    ai_tags = [allowed[t.lower()] for t in out.get("tags") or [] if str(t).lower() in allowed][:3]
-                    engine, why = self.local_ai.engine, ""
-                else:
-                    log.info("voice note: AI version not used (%s)", why)
-            except LocalAIError as e:
-                why = f"local AI failed: {e}"
-                log.warning("voice note: %s", why)
+            allowed = {k.lower(): k for k in known}
+            pieces = parts(cleaned)
+            bodies, misses, ai_title = [], [], ""
+            for i, piece in enumerate(pieces):
+                if progress:
+                    progress("tidying", i / len(pieces))
+                out, miss = self._tidy_part(piece, known)
+                if out is None:
+                    bodies.append(rules_note(piece)[1])
+                    misses.append(miss)
+                    continue
+                bodies.append(str(out.get("markdown")).strip())
+                ai_title = ai_title or str(out.get("title") or "").strip()[:80]
+                for t in out.get("tags") or []:
+                    if str(t).lower() in allowed and allowed[str(t).lower()] not in ai_tags:
+                        ai_tags.append(allowed[str(t).lower()])
+            if len(misses) < len(pieces):
+                body = md.to_markdown(md.from_markdown("\n\n".join(bodies)))  # one canonical Markdown
+                title, ai_tags = ai_title or title, ai_tags[:3]
+                engine = self.local_ai.engine
+                why = f"{len(misses)} of {len(pieces)} parts kept as spoken ({misses[0]})" if misses else ""
+            else:
+                why, ai_tags = misses[0], []
+        if progress:
+            progress("tidying", 1.0)
         return {"title": title, "markdown": body, "tags": ai_tags, "engine": engine, "note": why}
 
-    def make(self, spoken: str, source: str = "pip", folder_id: str | None = None) -> dict[str, Any]:
+    def make(self, spoken: str, source: str = "pip", folder_id: str | None = None,
+             progress: Callable[[str, float], None] | None = None) -> dict[str, Any]:
         """Tidy what was said and save it as a page. Returns the page (with `engine` and `engine_note`)."""
-        t = self.tidy(spoken)
+        t = self.tidy(spoken, progress)
         hints = list(t["tags"])
         for s in self.candidates(None, t["title"], md.plain_text(t["markdown"])):
             if s["name"].lower() not in {h.lower() for h in hints}:

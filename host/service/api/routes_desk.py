@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import struct
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -13,6 +14,7 @@ from ..calendar.ask import ask as ask_day
 from ..meetings.local_ai import LocalAIError
 from ..notes.store import NoteStore
 from ..planner import PlannerError
+from ..protocol.frames import AckStatus, Activity, FrameType
 from ..speech.cleanup import clean_text
 from ..tags import COLORS, TagRepo
 from .routes_core import svc
@@ -113,8 +115,9 @@ class ChooseIn(BaseModel):
 
 @router.get("/notes")
 def list_notes(req: Request, folder_id: str | None = None) -> dict[str, Any]:
+    """Every page (or one folder's) for the sidebar tree, plus recently opened pages. Favourites are `starred`."""
     store = _notes(req)
-    return {"folders": store.folders(), "notes": store.notes(folder_id)}
+    return {"folders": store.folders(), "notes": store.notes(folder_id), "recent": store.recent()}
 
 
 @router.post("/notes/folders")
@@ -124,7 +127,140 @@ def add_folder(body: FolderIn, req: Request) -> dict[str, Any]:
 
 @router.post("/notes")
 def create_note(body: NoteIn, req: Request) -> dict[str, Any]:
-    return _notes(req).create(body.title, body.folder_id, body.icon, body.cover)
+    return _notes(req).create(body.title, body.folder_id, body.icon, body.cover, parent_id=body.parent_id,
+                              body_md=body.body_md)
+
+
+@router.get("/notes/search")
+def search_notes(req: Request, q: str = "") -> dict[str, Any]:
+    """Full-text search over titles and text (every word, word starts match), titles ranked first."""
+    return {"query": q, "results": _notes(req).find(q[:200])}
+
+
+@router.get("/notes/mentions")
+def note_mentions(req: Request, q: str = "") -> dict[str, Any]:
+    """Open tasks and reminders for an @mention."""
+    return {"items": _notes(req).mention_candidates(q[:80])}
+
+
+@router.get("/notes/mention/{kind}/{item_id}")
+def mention_target(kind: Literal["task", "reminder"], item_id: str, req: Request) -> dict[str, Any]:
+    """Where a mention opens: the task on Tasks, the reminder on its calendar day."""
+    s = svc(req)
+    if kind == "task":
+        row = s.db.one("SELECT id FROM tasks WHERE id=?", (item_id,))
+        if row is None:
+            raise HTTPException(404, "That task is gone.")
+        return {"path": f"/tasks?open={item_id}"}
+    row = s.db.one("SELECT due_utc FROM reminders WHERE id=?", (item_id,))
+    if row is None:
+        raise HTTPException(404, "That reminder is gone.")
+    try:
+        day = datetime.fromisoformat(str(row["due_utc"]).replace("Z", "+00:00")).astimezone(s.manager.tz).date()
+    except ValueError:
+        day = datetime.now(s.manager.tz).date()
+    return {"path": f"/calendar?date={day.isoformat()}&item={item_id}"}
+
+
+@router.post("/notes/resolve")
+def resolve_note(body: NoteResolveIn, req: Request) -> dict[str, Any]:
+    """The page a [[link]] names; made (empty) when it doesn't exist and `create` is set."""
+    store = _notes(req)
+    hit = store.by_title(body.title)
+    if hit:
+        return {"id": hit["id"], "title": hit["title"], "created": False}
+    if not body.create:
+        raise HTTPException(404, "No page has that title.")
+    note = store.create(body.title, parent_id=body.parent_id)
+    return {"id": note["id"], "title": note["title"], "created": True}
+
+
+@router.get("/notes/settings")
+def note_settings(req: Request) -> dict[str, Any]:
+    s = svc(req)
+    return {"voice_note_ai": str(s.settings.prefs().get("voice_note_ai") or "local"),
+            "local_ai": s.local_ai.status() if hasattr(s, "local_ai") else {"running": False}}
+
+
+@router.put("/notes/settings")
+def put_note_settings(body: NoteSettingsIn, req: Request) -> dict[str, Any]:
+    svc(req).settings.save_prefs(voice_note_ai=body.voice_note_ai)
+    return {"voice_note_ai": body.voice_note_ai}
+
+
+@router.post("/notes/voice")
+async def voice_note_from_text(body: VoiceNoteIn, req: Request) -> dict[str, Any]:
+    """What was said (a transcript) -> a tidied page, the same way a voice note from PIP is made."""
+    s = svc(req)
+    note = await asyncio.to_thread(s.voice_notes.make, body.text, "dictation", body.folder_id)
+    s.hub.publish("notes_updated", {"id": note["id"], "source": "dictation"})
+    return note
+
+
+# ---- a long note on PIP's microphone, started and stopped from the app (ADR-054) -----------------------------
+NOTE_RECORD_FW = (1, 13, 0)  # LISTEN `activity` + RECORD_STOP
+RECORD_STOP = int(getattr(FrameType, "RECORD_STOP", 0x25))  # host -> PIP: end the recording in progress
+
+
+def _version(v: Any) -> tuple[int, ...]:
+    try:
+        return tuple(int(x) for x in str(v).split("-")[0].split(".")[:3])
+    except ValueError:
+        return ()
+
+
+def _can_record(s: Any) -> tuple[bool, str]:
+    if not s.link.linked:
+        return False, "PIP isn't connected."
+    fw = s.link.telemetry.get("fw_ver")
+    if not fw:
+        return False, "Waiting for PIP to report its firmware."
+    if _version(fw) < NOTE_RECORD_FW:
+        return False, f"Update PIP to firmware {'.'.join(map(str, NOTE_RECORD_FW))} or newer to record from here."
+    return True, ""
+
+
+@router.get("/notes/record")
+def note_record_status(req: Request) -> dict[str, Any]:
+    """The recording on PIP: idle, recording (seconds), transcribing / tidying (progress), saved, empty, failed."""
+    s = svc(req)
+    ok, why = _can_record(s)
+    return {**s.note_recorder.recording(), "can_start": ok, "why": why,
+            "firmware": s.link.telemetry.get("fw_ver") if s.link.linked else None}
+
+
+@router.post("/notes/record/start")
+async def note_record_start(req: Request) -> dict[str, Any]:
+    """Open PIP's microphone for a note with no time limit, until Stop (or a KEY hold on PIP)."""
+    s = svc(req)
+    ok, why = _can_record(s)
+    if not ok:
+        raise HTTPException(409, why)
+    status = await s.link.request(FrameType.LISTEN, struct.pack("<HHHH", 0, 0, 0, int(Activity.NOTE)))
+    if status is None:
+        raise HTTPException(503, "PIP didn't answer. Check the connection and try again.")
+    if status == AckStatus.DENIED:
+        raise HTTPException(409, "PIP is busy (recording, ringing or showing a menu). Finish that first.")
+    if status != AckStatus.OK:
+        raise HTTPException(502, f"PIP refused to record (status {int(status)}).")
+    with s.manager.lock:  # PIP pauses a running focus step for the note, as for a meeting - the host agrees
+        if s.manager.timer.state == "RUNNING":
+            s.manager.timer_pause()
+    return s.note_recorder.recording()
+
+
+@router.post("/notes/record/stop")
+async def note_record_stop(req: Request) -> dict[str, Any]:
+    """End PIP's recording; the note is made from it (transcribed, then tidied)."""
+    s = svc(req)
+    status = await s.link.request(RECORD_STOP, struct.pack("<I", 0))
+    if status is None:
+        raise HTTPException(503, "PIP didn't answer. Hold KEY on PIP to stop it.")
+    if status == AckStatus.DENIED:
+        raise HTTPException(409, "PIP isn't recording.")
+    if status != AckStatus.OK:
+        raise HTTPException(502, f"PIP couldn't stop (status {int(status)}). Hold KEY on PIP to stop it.")
+    return s.note_recorder.recording()
 
 
 @router.get("/notes/{nid}")
@@ -136,11 +272,41 @@ def get_note(nid: str, req: Request) -> dict[str, Any]:
     return note
 
 
-@router.patch("/notes/{nid}")
-def patch_note(nid: str, body: NotePatch, req: Request) -> dict[str, Any]:
-    note = _notes(req).update(nid, **body.model_dump(exclude_unset=True))
+@router.post("/notes/{nid}/viewed")
+def note_viewed(nid: str, req: Request) -> dict[str, bool]:
+    """The app opened the page: it goes to the top of Recently viewed."""
+    if not _notes(req).viewed(nid):
+        raise HTTPException(404, "note not found")
+    return {"ok": True}
+
+
+@router.get("/notes/{nid}/tag-suggestions")
+def note_tag_suggestions(nid: str, req: Request) -> dict[str, Any]:
+    """Tags this page could carry: the voice-note pipeline's picks first, then the user's tags named in it, meeting
+    topics it talks about and tags on similar pages. Offered only; nothing is applied."""
+    s = svc(req)
+    note = _notes(req).get(nid)
     if note is None:
         raise HTTPException(404, "note not found")
+    from ..notes.markdown import plain_text
+    current = {t["name"].lower() for t in TagRepo(s.db).for_items("note", [nid]).get(nid, [])}
+    out = [{"name": h, "why": "picked for this voice note"} for h in note.get("tag_hints") or []
+           if h.lower() not in current]
+    for c in s.voice_notes.candidates(nid, note["title"], plain_text(note["body_md"])):
+        if c["name"].lower() not in {o["name"].lower() for o in out}:
+            out.append(c)
+    return {"suggestions": out[:6]}
+
+
+@router.patch("/notes/{nid}")
+def patch_note(nid: str, body: NotePatch, req: Request) -> dict[str, Any]:
+    try:
+        note = _notes(req).update(nid, **body.model_dump(exclude_unset=True))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    if note is None:
+        raise HTTPException(404, "note not found")
+    note["tags"] = TagRepo(svc(req).db).for_items("note", [nid]).get(nid, [])
     return note
 
 
