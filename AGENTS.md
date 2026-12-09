@@ -67,6 +67,7 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 | Path | What lives there |
 |---|---|
 | `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions across all meetings (`ask.py`, ADR-053: local AI gets notes-first routing + transcript passages inside a budget sized to its 8k context, KV-cache-friendly order, cited `[Meeting @ mm:ss]`; Kimi gets the relevant meetings whole). Recordings: `data/meetings/<id>.wav`. |
+| `host/service/updates/`, `host/service/reports/` | Auto-update and error reports (ADR-056): the signed release manifest (`manifest.py`: format 2, per-platform assets, Ed25519, `TRUSTED_KEYS`), the updater (`updater.py`: check every 6 h, background download, SHA-256 checks, `QuietState` gate, `WindowsInstaller` / `MacInstaller`), the report scrubber (`scrub.py`) and the report bundle + GitHub issue link + opt-in problem list (`report.py`). Version: `service/version.py`. Routes: `api/routes_updates.py`. UI: `components/UpdatesCard.tsx`, `components/ErrorReport.tsx`, `api/updates.ts`. Release: `tools/sign_release.py`, `tools/release.ps1`. |
 | `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `PIP.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
 | `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback; on a Mac CoreAudio mics + a BlackHole-type loopback device, ADR-060; wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
 | `host/service/notes/` | Notes (ADR-054): Markdown is the source of truth (`notes.body_md`); `markdown.py` parses/writes blocks (headings, lists with indents, to-dos, quotes, callouts `> [!tone]`, dividers, code, toggles), `[[links]]` and `[@mentions](pip:task/<id>)`; `store.py` (folders, nested pages, favourites, recently viewed, backlinks via `note_links`, rename rewrites links, mentions -> `item_links`, FTS5 search); `tagging.py` (tag suggestions, offered not applied); `voice.py` (voice notes: local AI tidy part by part + faithfulness check, rules fallback, never Kimi); `recording.py` (NOTE streams to disk with no limit, 2-minute transcription pieces, crash recovery; started from the app by LISTEN activity 7 + stopped by RECORD_STOP, firmware 1.13+). Routes in `api/routes_desk.py`; UI `views/NotesView.tsx` + `components/notes/` (own block editor) + `api/notes.ts`; E2E `tools/e2e_notes.py`. |
@@ -283,13 +284,14 @@ on 20 ms idle with a partial frame.
 - **API** (all under `/api/v1`): health, state, tasks/steps/timer/plan/commit, calendar, reminders, parked,
   confirmation, alarms (+ test, ack, script), voice sessions, speech (preload, say, say.wav), settings (API key,
   Kimi model, preferences), ai (usage, budget, prices), weather, device (diagnostics, framebuffer.png, network,
-  wifi, wake, wake/test, day (end of day, ADR-051), simulate-button), firmware (status, upload, update), error/dismiss, diagnostics/export.
+  wifi, wake, wake/test, day (end of day, ADR-051), simulate-button), firmware (status, upload, update), error/dismiss, diagnostics/export, updates (status, settings, check, install,
+  dismiss), reports (settings, problems, preview, `{id}`/save, reveal; ADR-056).
   WebSocket: `/ws/events`.
 - **Lists and chats are one source each:** every page that lists a day's items reads the host's `/calendar` day items
   (`desktop_ui/src/lib/agenda.ts`: tasks, reminders, alarms, meeting items to decide, synced events); the full state
   carries open overdue tasks too. Ask PIP conversations, questions about meetings (kind `meeting`, opened on their own page `/meetings/ask/<id>`, answers keep their sources) and spoken day readouts are one chat list in SQLite
   (`service/chats.py`, `/api/v1/chats`, event `chats_updated`; closed to connected apps' keys) shown under Recent.
-- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–020). Add a new
+- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–021). Add a new
   numbered file; never edit an applied one.
 
 ---
@@ -321,6 +323,16 @@ Output: `build/app/dist/PIP/` (~350 MB) and `build/app/PIP-Setup-<version>.exe` 
 firmware (the image is bundled for the updater). `tools/smoke_exe.py <exe> --gpu` also checks CUDA with the add-on.
 Runtime dependencies belong in `host/requirements-runtime.txt` (what gets bundled); a new lazily imported module
 or data file may need an entry in `tools/pip.spec`. Install over the old version to update; data is kept.
+
+**Releasing an update (ADR-056):** bump `version` in `host/pyproject.toml`, write the release notes to a file, then
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -NotesFile notes.md   # build, sign, DRAFT release (gh)
+```
+It never publishes or pushes: review the draft on GitHub, then publish it with the `gh release edit` line it prints
+(only then do installed copies see it). `-DryRun` builds and signs without touching GitHub. The signing key lives in
+the OS credential store (`tools/sign_release.py new-key`, service `pip-release`) or `PIP_RELEASE_KEY`; never in the
+repository. Back it up once with `sign_release.py backup-key <file>` and keep the file offline. Mac: add the `.dmg`
+with `sign_release.py sign --merge PIP-update.json --asset macos=build/app/PIP-<version>.dmg` and re-upload the manifest.
 
 **macOS app (PIP.app + .dmg, ADR-060):** on a Mac with `.venv` on Python 3.11+ and Node.js 20.19+:
 ```bash
@@ -513,6 +525,14 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   cap, KEY hold, a meeting and a voice message stopped too, old answers unchanged; `test_protocol`), the simulator
   over TCP (LISTEN note -> AUDIO_START activity 7, `--mic` audio, RECORD_STOP -> AUDIO_END with the sample count).
   Built, **not yet on the board** (the update is the user's call).
+- Updates and error reports (ADR-056, app 1.4.0): unit tests (manifest signatures and tampering, versions, the quiet
+  gate, the download/install flow with a fake installer, the scrubber on a fixture full of fictional personal data)
+  and the desktop E2E. **Not yet:** a real update from one published release to the next (needs the first signed
+  release; the release key was made in this PC's credential store, id `fd75acb9`, and must be backed up), the Mac
+  install path on a Mac, an Authenticode certificate for the Windows installer.
+- Firmware 1.14.0 (ADR-061: Step done screen leads with UP NEXT in a framed module; the finished step is one line):
+  rendered and golden updated, built, **not yet on the board** (the update is the user's call). App: +5 min, Up next
+  on Focus, Notes folder colours / Tutorial folder / sticky sidebar; checked in the browser against the simulator.
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.
 - Prices in `ai_cost.py` are list prices from Nov 2026 web sources (the highspeed cached rate is an assumption);
   the user can edit them in Settings.

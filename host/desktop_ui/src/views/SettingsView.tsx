@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
+import { Bot, Bug, CalendarDays, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, RefreshCw, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -15,6 +15,9 @@ import { TemplatesCard } from "../components/TemplatesCard";
 import { WeatherCard } from "../components/WeatherCard";
 import { CalendarAccountsCard } from "../components/CalendarAccounts";
 import { CalendarWizard } from "../components/CalendarWizard";
+import { ErrorReportCard } from "../components/ErrorReport";
+import { UpdatesCard } from "../components/UpdatesCard";
+import { openErrorReport } from "../api/updates";
 import { AwayWizard, PipWizard } from "../components/wizards";
 import { Button } from "../components/ui/button";
 import { Card, CardTitle } from "../components/ui/primitives";
@@ -24,7 +27,7 @@ import { cn } from "../lib/utils";
 
 /* Settings, one topic at a time: a short list of sections on the left, that section's cards on the right. */
 
-type Sec = "general" | "meetings" | "speech" | "ai" | "connections" | "calendars" | "pip" | "weather";
+type Sec = "general" | "meetings" | "speech" | "ai" | "connections" | "calendars" | "pip" | "weather" | "updates";
 
 const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] = [
   { id: "general", label: "General", icon: Settings2, hint: "Setup, privacy, this PC" },
@@ -35,6 +38,7 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
   { id: "calendars", label: "Calendars", icon: CalendarDays, hint: "Google and iCloud, both ways" },
   { id: "pip", label: "PIP device", icon: Cpu, hint: "Wi-Fi, firmware, wake word" },
   { id: "weather", label: "Weather", icon: CloudSun, hint: "Your location" },
+  { id: "updates", label: "Updates & help", icon: RefreshCw, hint: "New versions of PIP, error reports" },
 ];
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
@@ -136,7 +140,10 @@ export default function SettingsView() {
               <CardTitle>Getting help</CardTitle>
               <p className="text-sm text-muted">Something not working? Export a report and send it with a description of what happened.
                 It contains settings and logs, never your transcripts or keys.</p>
-              <Button size="sm" className="mt-3" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export a report</Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="primary" onClick={() => openErrorReport()}><Bug size={14} aria-hidden /> Send error report</Button>
+                <Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export a report</Button>
+              </div>
             </Card>
           </>}
           {sec === "meetings" && <><MeetingAiCard /><TemplatesCard /><RecordingsFolderCard /><VocabularyCard /></>}
@@ -168,6 +175,7 @@ export default function SettingsView() {
               <Button variant="primary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={14} aria-hidden /> Connect a PIP</Button>
             </Card>))}
           {sec === "weather" && <WeatherCard />}
+          {sec === "updates" && <><UpdatesCard /><ErrorReportCard /></>}
         </Section>
       )}
       {wiz === "pip" && <PipWizard open onOpenChange={(o) => { if (!o) setWiz(""); }} onDone={() => void refresh()} />}

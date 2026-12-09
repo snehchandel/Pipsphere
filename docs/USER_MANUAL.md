@@ -214,7 +214,12 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   another page (a name that doesn't exist yet makes a new page when you click it) - the linked page lists it under
   **Linked from**, and renaming a page updates its links. Type **@** to mention a task or reminder; clicking the
   mention opens it. Pages can hold pages (**Add a page inside**), have an icon and cover, can be favourites, and the
-  last ones you opened are under **Recently viewed**. **Search notes** finds words anywhere in your pages. Folders
+  last ones you opened are under **Recently viewed**. Coming back to Notes opens the page you had open last; picking
+  a folder opens its newest page, and **New page** goes into the folder you are in. **...** beside a folder gives it
+  a colour; a page's colour (page options) shows in the sidebar too. The sidebar stays put while a long page
+  scrolls. The sort menu beside **Pages** orders the list by name (A-Z or Z-A), last edited, last opened, newest or
+  oldest; pages inside a page follow the same order, and the choice is remembered. Tags sit on their own row (three shown, **+N more** for the rest). The **Tutorial** folder explains every
+  tab, one page each - edit it or delete it. **Search notes** finds words anywhere in your pages. Folders
   and tags are the same as for tasks; PIP **suggests tags** (your own tags you mentioned, meeting topics, tags of
   similar notes) - click one to add it. Notes are stored as plain Markdown, so the Obsidian folder can read them.
   **Voice notes** from PIP (picker → **Note**) show a **from PIP** pill and keep what you actually said under
@@ -227,8 +232,11 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   done. The PC writes down what you said and tidies it (the page shows how far it has got; a long recording takes a
   while, less with a graphics card), then opens the new page. The recording is kept on the PC; if the PC stops mid-way, the note is made
   at the next start. Needs PIP firmware 1.13.0 or newer (Device → Firmware → Update PIP).
-- **Focus:** the full focus timer — Start/Pause (or **Space**), **Complete step**, **Cut in half** (**S**),
-  **Park for later** — with the cut-in-half preview and every step of the task (Alt+↑/↓ to reorder).
+- **Focus:** the full focus timer — Start/Pause (or **Space**), **+5 min** (more time for the step, running or
+  paused), **Complete step**, **Cut in half** (**S**), **Park for later** — and every step of the task (Alt+↑/↓ to
+  reorder). When a step is done, the finished step is one quiet line and the step **Up next** is shown large, with
+  its length; PIP's screen does the same (firmware 1.14.0). Time ran out before you finished? **5 min more** brings
+  that step back with five minutes, running.
   Ticked a step off too soon? **Redo** beside a done step (or **Not done yet** right after finishing one) makes it
   the current step again with its full time; the step you were on keeps its time left and comes next.
 - **Meetings:** every recorded (or imported) meeting with its date, time, length and speakers. Play the audio and
@@ -443,10 +451,28 @@ words are not lost: they're saved as a parked note you can promote later.
   monthly cap: at 80 % you get a warning, at 100 % PIP stops planning (screen: *AI budget reached*) and parks your
   words until you raise the cap or the month ends. Prices per model are editable if Moonshot changes them.
 
+## 6a2. Updates and error reports
+- **Updates:** **Settings → Updates & help** shows your version and the newest one with what's new. *Check for
+  updates* is on (PIP looks every few hours; *Check now* looks at once). *Install updates automatically* is your
+  choice - PIP asks once, in the setup wizard or on that card. With it on, PIP downloads the new version, checks
+  that it really comes from PIP's makers (signature and checksum), and installs it when nothing is going on: never
+  during a recording, a focus session, a transcription or a ringing alarm. PIP closes for about half a minute and
+  opens again; your data stays. With it off, press **Update now** when it suits you. After an update the card says
+  so and, if the new app brings newer firmware for PIP, offers **Update PIP** (one click, ~25 s over USB).
+- **Error reports:** press **Send error report** (Settings → Updates & help or General → Getting help, or on an
+  error message). Write what you were doing and press **Show what will be sent**: you see every file of the report
+  exactly as it would be shared. Before you see it PIP removes keys and passwords, names, your tasks, notes and
+  meetings, transcripts, Wi-Fi names, IP and MAC addresses and your user name in folder paths. **Save and open a
+  GitHub issue** saves the zip on this PC and opens a prefilled issue page; drag the zip in and press *Submit new
+  issue*. Nothing is sent until you do that (GitHub issues are public). **Save the report only** just keeps the zip.
+- **Keep a list of problems** (off by default): PIP notes what went wrong, on this PC only, and shows the count on
+  the Error reports card so you can review and send them together - or forget them.
+
 ## 6b. Error screens
 If anything goes wrong or gets stuck (for example "Planning…" never finishes), PIP shows a ⚠ error screen with a
 short explanation instead of freezing, flashing briefly to get your attention. **Press any button to dismiss.**
-The same message appears in the app with a Dismiss button. Details are written to `data/logs/errors.log`.
+The same message appears in the app with a Dismiss button and **Send error report** (see 6a2). Details are written
+to `data/logs/errors.log`.
 
 ## 6c. Using PIP away from home
 At home the app finds PIP on your Wi-Fi by itself. On another network (the office, a café, your phone's hotspot) the

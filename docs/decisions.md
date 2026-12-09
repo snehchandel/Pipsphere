@@ -1066,6 +1066,89 @@ random picks from a library.
   follows the mention, the link and the backlink, searches, and records a voice note on the simulator
   (`sim_rlcd --mic`).
 
+## ADR-056 — Signed updates with permission, and error reports the user reads before sharing
+- **Why:** the packaged app (ADR-034) had no way to learn about a new version, and a user hitting a problem could only
+  export a raw diagnostics file (settings, logs) by hand. Both need care: an updater is a way to run code on the
+  user's PC, and a report is a way for their words to leave it.
+- **Feed:** GitHub Releases of the public repository. Every release carries `PIP-update.json`, read from
+  `https://github.com/snehchandel/Pipsphere/releases/latest/download/PIP-update.json` (drafts and pre-releases are never
+  "latest"; `PIP_UPDATE_URL` overrides, the tests and the E2E stack point it at a closed port). Every hop, redirects
+  included, must be HTTPS (an httpx request hook refuses the rest).
+- **Manifest (format 2):** `{"signed": {...}, "key": "<id>", "sig": "<base64>"}`. `signed` holds app, version, published,
+  notes, firmware (the bundled firmware version) and `assets` per platform: `windows-x64` -> `PIP-Setup-<version>.exe`,
+  `macos` -> `PIP-<version>.dmg`, each with an https URL ending in that name, a size and a SHA-256. The signature is
+  Ed25519 over canonical JSON of `signed` (sorted keys, no spaces, UTF-8); the key id is the first 8 hex digits of the
+  SHA-256 of the raw public key, and `updates/manifest.py` `TRUSTED_KEYS` maps ids to public keys so a key can be
+  rotated by shipping the new one a release ahead. Unknown platforms are skipped (an older app reads a newer
+  manifest), known ones are checked field by field, and a version that is not newer is ignored.
+- **The signing key** never enters the repository or its tests. `tools/sign_release.py new-key` makes it in the OS
+  credential store through `keyring` (service `pip-release`: Windows Credential Manager, the macOS Keychain or the
+  Secret Service on Linux) and prints the `TRUSTED_KEYS` line; `backup-key FILE` writes it out once for an offline
+  backup (lose it and every installed copy needs a manual update to a new key). CI and other machines pass it in
+  `PIP_RELEASE_KEY` (base64 seed or a PEM file path). Tests make throwaway keys.
+- **Choices (Settings > Updates & help):** *Check for updates* is on by default (every 6 h, first 2 min after
+  start). *Install updates automatically* is off until the user answers the question once, in the setup wizard or
+  on the Updates card; without it a new version is only shown with its notes and an *Update now* button.
+- **Download and install:** the installer for this system is downloaded in the background to `<data>/updates/`, its
+  size and SHA-256 checked, and checked again right before it runs. It installs only at a quiet moment: no recording
+  (PIP, PC or phone), no running focus timer, no meeting transcription or summary, no voice command, no ringing
+  alarm, no firmware update, no spoken day summary (`QuietState`; if the state cannot be read, it counts as busy).
+  Automatic installs also need 2 minutes of continuous quiet; *Update now* goes at the first quiet moment.
+  `PlatformInstaller` keeps the per-system step behind one interface:
+  - **Windows:** the Inno Setup installer with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /update=1 /relaunch=…`
+    and a log in `<data>/updates/`. PIP quits; `InitializeSetup` waits up to 60 s for PIP's single-instance mutex to
+    go; the installer replaces the program files (data in `%LOCALAPPDATA%\PIP` is untouched) and its `[Run]` entry
+    starts PIP again (`--updated`, `--background` if the window was hidden).
+  - **macOS:** a shell script that waits for PIP to quit, mounts the `.dmg`, checks the app with
+    `codesign --verify --deep --strict` and `spctl --assess`, replaces the bundle with `ditto`, detaches and opens PIP.
+  - A copy run from the source folder never installs (it shows the version and says to update with git).
+  After the restart the app shows "PIP was updated from X to Y" and, if the bundled firmware is newer than the
+  board's, offers it through the existing in-app firmware updater (one click, never automatic).
+- **Release:** `tools/release.ps1 -NotesFile notes.md` builds (`build_exe.ps1`), signs the manifest and creates a
+  **draft** GitHub release with `gh` (or replaces the assets of an existing draft); it never publishes and never
+  pushes. The maintainer reviews the draft and publishes it with the `gh release edit vX --draft=false` it prints. The
+  Mac `.dmg` is added to the same manifest with `sign_release.py sign --merge PIP-update.json --asset macos=…`.
+- **Error reports:** *Send error report* (Settings > Updates & help, Settings > General > Getting help, the error
+  banner and failed-action messages) opens a dialog: the user writes what happened, PIP builds the report on the PC
+  and **shows every file in it, exactly as it would be shared**. Files: README, summary.json (versions of the app,
+  firmware bundled and on the board, Windows or macOS, Python; transport and link facts), errors.txt (end of
+  `errors.log`), events.txt (recent `event_log` problems), device.json (PIP's diagnostics), pip.log (end of the main
+  log, optional), problems.json (the opt-in list below), note.txt.
+- **Scrubbing (`reports/scrub.py`), before the user sees anything:** keys and tokens (Kimi `sk-…`, app keys `pip_…`,
+  long hex such as the link token, bearer and `password=`/`token=`-style values, GitHub and JWT tokens), the secrets PIP
+  holds, emails, MAC, IPv4 and IPv6 addresses (not times or versions; `127.0.0.1` stays), Wi-Fi names, `.local`/
+  `.lan`/`.ts.net` host names, user names in paths (`C:\Users\<name>`, `/Users/<name>`, `/home/<name>`), the PC and
+  account name, the user's name and every speaker and remembered voice, the titles of tasks, steps, reminders,
+  alarms, parked thoughts, meetings, notes, folders, tags, chats and synced events, any run of six words taken from
+  transcripts, summaries, notes and other text the user wrote, and quoted strings that are not code identifiers.
+  JSON values under keys that hold personal data (ssid, ip, mac, host, name, title, text, transcript, location, path…) are replaced by `<removed>`. What stays:
+  times, levels, logger names, exception types, code file paths, line numbers, versions, counts.
+- **Delivery: a prefilled GitHub issue plus the zip saved on the PC.** *Save and open a GitHub issue* saves
+  `PIP-error-report-<time>.zip` to `<data>/reports/` and opens the repository's new-issue page with the (scrubbed)
+  note and summary in the text; the user drags the zip in and presses *Submit*. Nothing is sent by PIP itself: there
+  is no upload endpoint to run, secure or keep, the user sees the public page before anything is public, and the
+  issue is where a fix gets discussed anyway. Rejected: an upload server (cost, keys in the app, a place where
+  reports pile up), email (needs a mail account or a mail client, attachments get lost), Sentry-style automatic
+  crash upload (sends before the user sees it).
+- **Crash reporting, opt-in:** *Keep a list of problems for me to review and send* (off by default) notes each
+  error PIP reports (`errors.report()` -> `Problems`, the last 200, time + category + title, scrubbed when a report is built) in
+  `<data>/reports/problems.json`. It is shown on the card and included in the next report the user chooses to send;
+  it is never sent by itself.
+- **Windows-only today:** the Inno installer path is built and tested; the update itself has not yet run end to end
+  from one published release to the next (needs the first signed release). The Mac path (`.dmg` + script) is
+  written and unit-tested as a command but has not run on a Mac. The Windows installer is not Authenticode-signed
+  (SmartScreen may warn on a manual install; the updater does not depend on it, its trust is the Ed25519 manifest).
+  Linux has no installer.
+- **Verified:** `tests/unit/test_updates.py` (manifest good, foreign key, tampered fields, garbage signature, wrong
+  fields, version order incl. pre-releases, the quiet gate, download -> install with a fake installer, no permission,
+  corrupt download, file changed after download, tampered feed, http refused, after-update notice, platform installer
+  commands, `sign_release.py` build + merge, no private key in the repository); `tests/unit/test_error_report.py` (a
+  database, settings, logs and device report full of fictional names, task text, transcripts, keys, Wi-Fi name, IP,
+  MAC, email and user paths come out clean while the technical detail stays; the API shows the report without saving
+  it, saves only on request and makes no network request; the crash list only when turned on); `tools/e2e_updates.py`
+  in the desktop E2E (the two choices, Check now against an unreachable feed, the report dialog showing its files and
+  closing without saving).
+
 ## ADR-057 — The board catches up with the app (firmware 1.12.0)
 - **Why:** the app gained priorities, reminder notes, synced calendars, meeting action items on the calendar, the
   "today as a lit key" calendar with a time-gone meter, the spoken day summary, Restart on the focus timer and voice
@@ -1145,3 +1228,34 @@ recording with the hardened runtime), the local-network prompt and the board fou
 the board over USB (`/dev/cu.usbmodem*`; that opening the port does not reset it, as `open_serial()` ensures on
 Windows), a BlackHole recording of a real call, the login item after a real logout/login, Keychain access after an
 update, the QoS change on speech, Piper and Kokoro voices, and Whisper/Parakeet/Ollama speed on Apple silicon.
+
+## ADR-061 — Focus looks forward; Notes keep your place (firmware 1.14.0)
+
+**Context.** A step ran out of time with work left, and the only way back was *Not done yet* (the full time again).
+After a step, the Focus card and PIP's screen led with the step just finished ("Done: ...") while the step that
+comes next was a small grey line. On Notes, the sidebar scrolled away with a long page, a new page landed outside
+the folder being worked in, the last page was not open on return, page and folder colours did not show in the
+sidebar, many tags crowded the toolbar, and selected text was hard to see in either theme.
+
+**Decision.**
+- `POST /timer/add?minutes=5` (`add_time`): the step on the timer gets 5 more minutes, running or paused as it
+  was, and its length grows by the same. On Step done (time ran out, or Complete came too soon) the step just
+  ticked off (`done_step_id`) comes back with the 5 minutes, running; the step that was lined up waits again.
+  Focus shows **+5 min** next to Complete step, and **5 min more** on Step done.
+- Step done looks forward (the focus-item rules of BRAND.md): the finished step is one quiet struck-through line
+  with a tick; the step **Up next** is the hero, in an ink frame with the lit key, its number in mono and its
+  length, and the clock already shows its time. PIP (firmware 1.14.0) draws the same: a "Done" line, then a framed
+  module with a black UP NEXT band, the next title in 20 px bold and its minutes. The Rescue preview card on Focus is
+  gone (Cut in half keeps its own dialog).
+- Notes: folders take a colour (`note_folders.color`, migration 021; red, green, blue, rose, sun, ink via
+  `PATCH /folders/{id}`), shown on the folder icon; a page's colour (page options) tints its icon in the sidebar;
+  the sidebar is sticky with its own scroll; the last page opened (localStorage, else Recently viewed, else a
+  favourite) opens on arrival; picking a folder opens its newest page; New page goes into the picked folder, else
+  the open page's folder; tags have their own row, three shown, the rest behind "+N more"; `::selection` uses a
+  clear blue token (`--color-selection`) in both themes.
+- A **Tutorial** folder (`notes/tutorial.py`): "Start here" (a favourite, linking every page) and one page per tab
+  (purpose, what you can do, what the buttons do), written once at startup and remembered in `app_flags`
+  (`tutorial_v1`), so deleting it is final. `pip_tutorial=False` (tests, the E2E stack) skips it.
+
+**Consequences.** Firmware 1.14.0 is built, not yet on the board. The tutorial text must follow the UI when
+buttons are renamed.

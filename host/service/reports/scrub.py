@@ -54,7 +54,8 @@ PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 # quoted text: code identifiers stay ('busy_kind', "TRANSCRIBING", 'service.meetings'), anything else is the user's
 _QUOTED = re.compile(r"(?P<q>['\"])(?P<t>[^'\"\n]{1,400})(?P=q)")
-_IDENT = re.compile(r"^(?:[a-z_][a-z0-9_.:/-]*|[A-Z][A-Z0-9_]*|<[a-z]+>|[\d.:, -]+)$")
+_IDENT = re.compile(r"^(?:[a-z_][a-z0-9_.:/-]*|[A-Z][A-Z0-9_]*|<[a-z]+>|[\d.:, -]+"
+                    r"|(?:[A-Za-z]:)?[\\/][^'\"\n]*\.(?:py|pyc|pyd|dll|so|dylib|exe))$")  # code files in tracebacks
 
 
 def _words(text: str) -> list[str]:
@@ -125,13 +126,13 @@ class Scrubber:
             s = s.replace(sec, "<secret>")
         for lit in self.literals:
             s = re.sub(re.escape(lit), "<private>", s, flags=re.IGNORECASE)
+        for t in self.titles:  # the user's own words first: a title may contain a name
+            s = t.sub("<text>", s)
+        s = self._drop_own_text(s)
         for pat, rep in PATTERNS:
             s = pat.sub(rep, s)
         if self._name_re:
             s = self._name_re.sub("<name>", s)
-        for t in self.titles:
-            s = t.sub("<text>", s)
-        s = self._drop_own_text(s)
         return _QUOTED.sub(lambda m: m.group(0) if _IDENT.match(m.group("t")) else f"{m.group('q')}<text>{m.group('q')}", s)
 
     def _drop_own_text(self, s: str) -> str:

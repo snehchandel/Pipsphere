@@ -15,7 +15,11 @@ const buttonVariants = cva(
         accent: "bg-accent text-on-accent hover:bg-accent-hover",
         outline: "border border-line-strong bg-surface text-ink-3 hover:bg-paper-2",
         ghost: "text-ink-2 hover:bg-paper-2",
-        danger: "border border-line-strong bg-transparent text-danger hover:bg-danger-soft",
+        // quiet pastel side doors on the Focus timer: a calm green for a break, a soft blue for more time. Tinted
+        // enough to find, never louder than the main action.
+        rest: "border border-ok-line bg-ok-soft text-ok hover:brightness-[0.97]",
+        more: "border border-event-line bg-event-soft text-event hover:brightness-[0.97]",
+        danger:"border border-line-strong bg-transparent text-danger hover:bg-danger-soft",
       },
       size: { sm: "h-8 px-3 text-xs", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
     },

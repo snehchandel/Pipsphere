@@ -40,6 +40,7 @@ class DeviceStateManager(ActionsMixin, ReconcileMixin):
         self.overlay: str | None = None
         self.page = "FOCUS"
         self.done_title = ""
+        self.done_step_id: str | None = None  # the step the Step done screen is about (+5 min brings it back)
         self.thinking_stage = ""
         self.ringing: dict[str, Any] | None = None
         self.pending: dict[str, Any] | None = None  # plan awaiting time confirmation

@@ -16,6 +16,7 @@ from playwright.sync_api import Page, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from e2e_stack import ROOT, Stack  # noqa: E402
 from e2e_notes import notes_editor  # noqa: E402
+from e2e_updates import updates_settings  # noqa: E402
 
 OUT = ROOT / "artifacts/desktop"
 VIEWS = [("today", "/"), ("upcoming", "/upcoming"), ("calendar", "/calendar"), ("notes", "/notes"),
@@ -81,7 +82,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     stack.wait(lambda: stack.state()["active_task"], 5, "plan committed")
     log.append("desktop->device: brain dump parsed (steps/starter/parked/alarm) and accepted")
     page.goto(base + "/focus")  # Focus owns the step list and tools; Today shows the step in focus with its dial
-    page.get_by_role("button", name="Start", exact=True).click()  # Focus also has a "2-minute start"
+    page.get_by_role("button", name="Start", exact=True).click()  # Focus also has "Just start: 2 min"
     stack.wait(lambda: stack.http.get("/api/v1/device/diagnostics").json()["diag"]["ui_state"] == "RUNNING", 6,
                "device RUNNING")
     png = stack.http.get("/api/v1/device/framebuffer.png").content
@@ -106,6 +107,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     assert page.get_by_role("button", name="Complete step").count() == 0  # the full controls live on Focus only
     assert page.get_by_label("Time remaining").count() == 1
     log.append("today: Now focusing card (dial with time left + Open Focus), one timer per page")
+    page.locator('button[aria-keyshortcuts="/"]').click()  # Ask PIP lives in the dock (bottom right); on Today it holds the day chat
     page.fill("#ask-day-input", "unsaved thought survives")
     rev = stack.state()["revision"]
     step_id = stack.state()["active_step_id"]
@@ -119,6 +121,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
                stack.state()["active_task"]["steps"]}[step_id]["status"] == "COMPLETED", 12, "offline reconcile")
     log.append("sim restarted with queued STEP_COMPLETE -> reconciled, revision incremented")
     page.fill("#ask-day-input", "")
+    page.get_by_role("dialog", name="Ask PIP").get_by_role("button", name="Close").click()
     log += calendar_drag(page, stack, base)
     log += today_drag(page, stack, base)
     log += focus_edit(page, stack, base)
@@ -128,6 +131,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     log += meeting_review(page, stack, base)
     log += review_rituals(page, stack, base)
     log += notes_editor(page, stack, base)  # Notes: blocks, links, mentions, drag, search, voice note (e2e_notes.py)
+    log += updates_settings(page, stack, base, OUT / "1440x900")  # Updates & help, error report (e2e_updates.py)
     return log
 
 
@@ -253,6 +257,7 @@ def tasks_board(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_role("button", name="Cancel").wait_for()  # the panel's form is the fresh "new" one (it remounts)
     page.locator("#nt-title").fill("Plant the tulips")
     page.locator("#nt-note").fill("Bulbs are in the shed.")
+    page.locator("#nt-tags").click()  # TagInput: a closed "Add a tag" button carries the id until clicked, then the input does
     page.locator("#nt-tags").fill("garden")
     page.keyboard.press("Enter")
     page.get_by_label("Break into steps with AI").uncheck()
@@ -300,6 +305,7 @@ def reminders_links(page: Page, stack: Stack, base: str) -> list[str]:
     page.locator("#nr-title").fill("Water the ferns")
     page.locator("#nr-time").fill("23:30")
     page.locator("#nr-note").fill("The big pot too")
+    page.locator("#nr-tags").click()  # TagInput opens on click (see tasks_board)
     page.locator("#nr-tags").fill("garden")
     page.keyboard.press("Enter")  # commits the tag; must not submit the form
     page.wait_for_url("**/reminders?open=new")
@@ -503,15 +509,14 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
 
 
 def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
-    """Stuck? on Focus (2-minute start on the timer, a thought parked, a when-and-where cue), then Review: progress
+    """Just start: 2 min on the Focus timer (a parked thought for the inbox comes through the API), then Review: progress
     without streaks, the weekly review (parked inbox emptied, an intention saved) and the end-of-day shutdown (where
     I left off + tomorrow's first thing with its time, nothing carried over)."""
     task = stack.state()["active_task"]
     assert task, "a task is in focus"
     tid = task["id"]
     page.goto(base + "/focus")
-    stuck = page.get_by_label("Stuck", exact=True)
-    stuck.get_by_role("button", name="2-minute start").click()
+    page.get_by_role("button", name="Just start: 2 min").click()
     def on_timer() -> str:  # the step on the timer ("" while the click is still on its way)
         st = stack.state()
         return next((s["title"] for s in (st["active_task"] or {}).get("steps", []) if s["id"] == st["active_step_id"]), "")
@@ -519,14 +524,9 @@ def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     st = stack.state()
     cur = next(s for s in st["active_task"]["steps"] if s["id"] == st["active_step_id"])
     assert cur["duration_min"] == 2 and st["timer"]["state"] == "RUNNING"
-    stuck.get_by_label("Thought to park").fill("Look up train times")
-    stuck.get_by_role("button", name="Park", exact=True).click()
+    stack.http.post("/api/v1/unstick/capture", json={"text": "Look up train times"})  # for the weekly inbox below
     stack.wait(lambda: any(p["title"] == "Look up train times" for p in stack.state()["parked"]), 5, "thought parked")
-    stuck.get_by_label("When and where").fill("When I sit down after lunch, I'll open the report")
-    stuck.get_by_role("button", name="Save", exact=True).click()
-    stack.wait(lambda: (stack.state()["active_task"] or {}).get("if_then_cue", "").startswith("When I sit down"), 5,
-               "cue saved")
-    page.screenshot(path=str(OUT / "1440x900/focus_stuck.png"), full_page=True)
+    page.screenshot(path=str(OUT / "1440x900/focus_starter.png"), full_page=True)
     stack.http.post(f"/api/v1/steps/{cur['id']}/complete")  # the starter is done: a finished step for Progress
 
     page.goto(base + "/review?tab=progress")
@@ -562,7 +562,7 @@ def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     assert stack.state()["active_task"]["id"] == tid  # nothing carried over
     page.screenshot(path=str(OUT / "1440x900/review_shutdown.png"), full_page=True)
     stack.http.delete(f"/api/v1/tasks/{first['id']}")
-    return ["focus: Stuck? -> 2-minute start on the timer, thought parked, when-and-where cue saved",
+    return ["focus: Just start: 2 min -> 2-minute starter on the timer",
             ("review: progress without streaks, weekly review (parked inbox emptied, intention saved), "
              "shutdown (left-off note, tomorrow 09:30 first thing, timer paused, nothing carried over)")]
 

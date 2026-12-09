@@ -12,26 +12,58 @@ static void headline(rlcd_fb_t *fb, const font_t *f, int y, const char *s, ui_me
     ui_meta_add(meta, "primary_text", CONTENT_X, y, text_width(f, s) + 1, f->line_h, -1);
 }
 
+/* Step done: the step just finished gets one quiet line with a tick; the step that comes next is the hero - a framed
+ * module with a black UP NEXT band, its title large and its length (the eye goes forward, not back) */
+#define NEXT_X CONTENT_X
+#define NEXT_W (CONTENT_W + 1)
+#define NEXT_Y 84
+#define NEXT_BAND_H 20
+#define NEXT_C 5
+
+static void next_band(rlcd_fb_t *fb, int x, int y, int w, int h, int c)
+{
+    fb_fill_rect(fb, x + c, y, w - 2 * c, h, INK_BLACK);
+    fb_fill_rect(fb, x, y + c, w, h - c, INK_BLACK);
+    fb_fill_triangle(fb, x, y + c, x + c, y, x + c, y + c, INK_BLACK);
+    fb_fill_triangle(fb, x + w - 1, y + c, x + w - 1 - c, y, x + w - 1 - c, y + c, INK_BLACK);
+}
+
 void ui_screen_done(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
 {
     ui_chrome_top(fb, m, meta);
     ui_chrome_mascot(fb, m, PIP_EXPR_DONE, "Nice!", meta);
-    headline(fb, &FONT_24B, 44, "Step Done!", meta);
     const char *done = m->done_title[0] ? m->done_title : "Step complete";
-    int n = text_draw_wrap(fb, &FONT_12, CONTENT_X, 80, CONTENT_W, 3, 2, done, INK_BLACK);
-    ui_meta_add(meta, "secondary_text", CONTENT_X, 80, CONTENT_W, n * (FONT_12.line_h + 2), -1);
+    /* the finished step: a tick and one or two quiet lines */
+    fb_line(fb, CONTENT_X + 1, 49, CONTENT_X + 4, 53, 2, INK_BLACK);
+    fb_line(fb, CONTENT_X + 4, 53, CONTENT_X + 10, 45, 2, INK_BLACK);
+    text_draw_bold(fb, &FONT_12B, CONTENT_X + 16, 42, "Done", INK_BLACK);
+    int dx = CONTENT_X + 16 + text_width(&FONT_12B, "Done") + 6;
+    int n = text_draw_wrap(fb, &FONT_12, dx, 42, CONTENT_R - dx, 2, 1, done, INK_BLACK);
+    ui_meta_add(meta, "secondary_text", CONTENT_X, 42, CONTENT_W, n * (FONT_12.line_h + 1), -1);
     if (m->next_step_title[0]) {
-        text_draw(fb, &FONT_11, CONTENT_X, 142, "UP NEXT", INK_BLACK);
-        char buf[96];
-        snprintf(buf, sizeof buf, "%s (%um)", m->next_step_title, (unsigned)m->next_step_min);
-        int k = text_draw_wrap(fb, &FONT_14B, CONTENT_X, 158, CONTENT_W, 3, 2, buf, INK_BLACK);
-        ui_meta_add(meta, "next_step", CONTENT_X, 142, CONTENT_W, 16 + k * (FONT_14B.line_h + 2), -1);
-        ui_hint_t h[] = {{ICON_PLAY, "Next"}, {ICON_CHECK, "Rest"}};
+        int bottom = BAR_Y - 8;
+        next_band(fb, NEXT_X, NEXT_Y, NEXT_W, NEXT_BAND_H, NEXT_C);
+        fb_rect(fb, NEXT_X, NEXT_Y + NEXT_C, NEXT_W, bottom - NEXT_Y - NEXT_C, 2, INK_BLACK);
+        text_draw_bold(fb, &FONT_12B, NEXT_X + 10, NEXT_Y + (NEXT_BAND_H - FONT_12B.line_h) / 2, "UP NEXT", INK_WHITE);
+        /* a lit key on the band: a white dot with a black core */
+        fb_fill_circle(fb, NEXT_X + NEXT_W - 14, NEXT_Y + NEXT_BAND_H / 2, 5, INK_WHITE);
+        fb_fill_circle(fb, NEXT_X + NEXT_W - 14, NEXT_Y + NEXT_BAND_H / 2, 2, INK_BLACK);
+        ui_meta_add(meta, "primary_text", NEXT_X, NEXT_Y, NEXT_W, NEXT_BAND_H, -1);
+        int ty = NEXT_Y + NEXT_BAND_H + 8;
+        int k = text_draw_wrap(fb, &FONT_20B, NEXT_X + 10, ty, NEXT_W - 20, 3, 2, m->next_step_title, INK_BLACK);
+        ui_meta_add(meta, "next_step", NEXT_X + 10, ty, NEXT_W - 20, k * (FONT_20B.line_h + 2), -1);
+        char len[24];
+        snprintf(len, sizeof len, "%u min", (unsigned)m->next_step_min);
+        int ly = bottom - 8 - FONT_16B.line_h;
+        fb_hline(fb, NEXT_X + 10, ly - 6, NEXT_W - 20, 1, INK_BLACK);
+        text_draw(fb, &FONT_16B, NEXT_X + 10, ly, len, INK_BLACK);
+        ui_hint_t h[] = {{ICON_PLAY, "Start"}, {ICON_CHECK, "Rest"}};
         ui_chrome_bar(fb, m, h, 2, meta);
     } else {
-        const char *fin = "All steps finished. Well done.";
-        int k = text_draw_wrap(fb, &FONT_14B, CONTENT_X, 150, CONTENT_W, 2, 2, fin, INK_BLACK);
-        ui_meta_add(meta, "next_step", CONTENT_X, 150, CONTENT_W, k * (FONT_14B.line_h + 2), -1);
+        headline(fb, &FONT_24B, 96, "All done!", meta);
+        const char *fin = "Every step finished. Well done.";
+        int k = text_draw_wrap(fb, &FONT_14B, CONTENT_X, 136, CONTENT_W, 2, 2, fin, INK_BLACK);
+        ui_meta_add(meta, "next_step", CONTENT_X, 136, CONTENT_W, k * (FONT_14B.line_h + 2), -1);
         ui_hint_t h[] = {{ICON_CHECK, "ok"}};
         ui_chrome_bar(fb, m, h, 1, meta);
     }

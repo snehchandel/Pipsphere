@@ -7,6 +7,7 @@ from typing import Any
 from .storage.db import Database, utcnow
 
 KINDS = ("task", "note", "reminder", "meeting")
+FOLDER_COLORS = ("none", "red", "green", "blue", "rose", "sun", "ink")
 
 
 class Library:
@@ -33,6 +34,14 @@ class Library:
     def rename_folder(self, fid: str, name: str) -> bool:
         with self.db.tx() as c:
             return c.execute("UPDATE note_folders SET name=? WHERE id=?", (name.strip()[:48], fid)).rowcount == 1
+
+    def set_folder_color(self, fid: str, color: str) -> bool:
+        """The folder's colour in the Notes sidebar (FOLDER_COLORS; "none" = plain)."""
+        if color not in FOLDER_COLORS:
+            raise ValueError(f"unknown colour '{color}'")
+        with self.db.tx() as c:
+            return c.execute("UPDATE note_folders SET color=? WHERE id=?",
+                             (None if color == "none" else color, fid)).rowcount == 1
 
     def delete_folder(self, fid: str) -> bool:
         """The folder goes; what was in it stays, in no folder."""

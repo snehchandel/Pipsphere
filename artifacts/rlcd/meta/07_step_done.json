@@ -5,11 +5,11 @@
     {"name": "top_left", "x": 8, "y": 3, "w": 87, "h": 29, "parent": -1},
     {"name": "top_right", "x": 161, "y": 5, "w": 231, "h": 26, "parent": -1},
     {"name": "mascot_stage", "x": 4, "y": 38, "w": 144, "h": 224, "parent": -1},
-    {"name": "primary_text", "x": 154, "y": 44, "w": 150, "h": 29, "parent": -1},
-    {"name": "secondary_text", "x": 154, "y": 80, "w": 238, "h": 17, "parent": -1},
-    {"name": "next_step", "x": 154, "y": 142, "w": 238, "h": 35, "parent": -1},
+    {"name": "secondary_text", "x": 154, "y": 42, "w": 238, "h": 32, "parent": -1},
+    {"name": "primary_text", "x": 154, "y": 84, "w": 239, "h": 20, "parent": -1},
+    {"name": "next_step", "x": 164, "y": 112, "w": 219, "h": 26, "parent": -1},
     {"name": "bottom_bar", "x": 0, "y": 264, "w": 400, "h": 36, "parent": -1},
-    {"name": "bar_hints", "x": 8, "y": 274, "w": 122, "h": 15, "parent": 6},
+    {"name": "bar_hints", "x": 8, "y": 274, "w": 125, "h": 15, "parent": 6},
     {"name": "bar_status", "x": 306, "y": 273, "w": 86, "h": 18, "parent": 6}
   ]
 }

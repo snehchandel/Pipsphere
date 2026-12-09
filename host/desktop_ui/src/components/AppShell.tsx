@@ -10,6 +10,8 @@ import { useTheme } from "../lib/theme";
 import { usePlanJob } from "../lib/planning";
 import { cn } from "../lib/utils";
 import { AskPipDock } from "./AskPipDock";
+import { ErrorReportDialog } from "./ErrorReport";
+import { openErrorReport } from "../api/updates";
 import { PipMark } from "./PipMark";
 import { PlanningNotice } from "./PlanningNotice";
 import { SearchPalette, useSearchHotkey } from "./SearchPalette";
@@ -149,7 +151,10 @@ function ErrorBanner() {
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
       bg-danger-soft px-4 py-3 shadow-raised">
       <p className="text-sm"><span className="font-semibold text-danger">{e.title}.</span> {e.text}</p>
-      <Button size="sm" variant="primary" onClick={() => run(() => api.dismissError())}>Dismiss</Button>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => openErrorReport(`${e.title}. ${e.text}`)}>Send error report</Button>
+        <Button size="sm" variant="primary" onClick={() => run(() => api.dismissError())}>Dismiss</Button>
+      </div>
     </div>
   );
 }
@@ -318,10 +323,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <ConfirmBanner />
             <RecordingBanner />
             {error && <p role="alert" className="rounded-xl bg-surface px-4 py-2 text-sm text-ink-2 shadow-raised">
-              {error}</p>}
+              {error} <button type="button" className="ml-1 font-semibold underline" onClick={() => openErrorReport(error)}>Send error report</button></p>}
           </div>
         </div>
         {children}
+        <ErrorReportDialog />
         <AskPipDock />
       </main>
     </div>

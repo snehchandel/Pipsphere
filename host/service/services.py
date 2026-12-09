@@ -29,7 +29,7 @@ from .daily import summary as daily_summary
 from .daily.session import DaySummary
 from .device.firmware import FirmwareUpdater
 from .device.link import DeviceLink, make_transport
-from .device.voice_out import speak_on_device
+from .device.voice_out import speak_on_device, speech_turn
 from .library import Library
 from .meetings.local_ai import DEFAULT_MODEL as LOCAL_AI_MODEL
 from .meetings.local_ai import LocalAI
@@ -39,6 +39,7 @@ from .meetings.voice_embed import MODELS as SPEAKER_MODELS
 from .meetings.voice_embed import embedder as speaker_embedder
 from .notes.recording import NoteRecorder
 from .notes.store import NoteStore
+from .notes.tutorial import seed_tutorial
 from .notes.voice import VoiceNotes
 from .planner import PlannerError, TaskPlanner, make_planner, resolve_model
 from .protocol import FrameType
@@ -128,6 +129,11 @@ class Services:
         self.stt.vocabulary = self.meetings.stt.vocabulary = self.vocabulary()
         self.nudges = NudgeScheduler(self.manager)
         self.notes = NoteStore(self.db)
+        if settings.pip_tutorial:  # the Tutorial folder in Notes, written once (notes/tutorial.py)
+            try:
+                seed_tutorial(self.db, self.notes)
+            except Exception:  # never stop the app over a help page
+                log.exception("could not write the Tutorial folder")
         # voice notes from PIP (ADR-054): tidied by the local AI (prefs voice_note_ai local|off), never by Kimi
         self.voice_notes = VoiceNotes(self.notes, TagRepo(self.db), self.local_ai,
                                       mode=lambda: str(self.settings.prefs().get("voice_note_ai") or "local"),
@@ -452,13 +458,20 @@ class Services:
         bg.add(task)
         task.add_done_callback(bg.discard)
 
-    async def _nudge(self, text: str) -> None:
+    async def _nudge(self, texts: list[str]) -> None:
+        """Nudges due together (three reminders at 9:00) are one chime and one spoken message, and wait for any
+        speech already playing: PIP's speaker plays one stream at a time (voice_out.speech_turn)."""
         try:
-            if self.link.linked:
+            if not self.link.linked or not texts:
+                return
+            async with speech_turn(self.link):
+                if not self.link.linked:
+                    return
                 self.link.play_chime(6)  # CONFIRM
                 if self.tts.enabled:
-                    await asyncio.sleep(0.7)
-                    await self.speak(text)
+                    pcm = await asyncio.to_thread(self.tts.synthesize_pcm, " ".join(texts))
+                    await asyncio.sleep(0.7)  # let the chime finish first
+                    await speak_on_device(self.link, pcm, hold_turn=False)
         except Exception as e:
             errors.report(self.db, "nudge", "Nudge failed", str(e), e)
 
@@ -522,8 +535,9 @@ class Services:
                 self.alarm_scheduler.check()
                 self.meetings.tick()
                 self.daily.tick()  # the day summary at the time chosen in Settings
-                for text in self.nudges.check():  # reminders due, tasks whose start time came: chime + say it
-                    self._spawn(self._nudge(text))
+                fired = self.nudges.check()  # reminders due, tasks whose start time came: chime + say them
+                if fired:
+                    self._spawn(self._nudge(fired))
             except Exception:
                 log.exception("alarm check failed")
             await asyncio.sleep(1.0)

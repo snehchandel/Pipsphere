@@ -75,6 +75,35 @@ class ActionsMixin:
                 self.tasks.set_step_remaining(st["id"], st["duration_min"] * 60)
             self.changed()
 
+    def add_time(self: DeviceStateManager, minutes: int = 5) -> bool:
+        """+5 min (Focus page): not finished in time. The step on the timer gets the extra minutes, running or paused
+        as it was. On the Step done screen (the time ran out, or Complete came too soon) the step just ticked off
+        comes back with the extra minutes, running; the step that was lined up waits as the next one again."""
+        minutes = max(1, min(60, int(minutes)))
+        add_ms = minutes * 60_000
+        with self.lock:
+            if self.overlay == "STEP_DONE":
+                done = self.tasks.get_step(self.done_step_id) if self.done_step_id else None
+                if done is None or self.redo_step(done["id"]) is None:
+                    return False
+                self.timer.load(add_ms, add_ms, "PAUSED")
+                self.tasks.set_step_remaining(done["id"], minutes * 60)
+                self.timer.start()
+                self.set_ack(f"+{minutes} min: {done['title']}")
+                self.changed(added_time=done["id"])
+                return True
+            st = self.active_step()
+            if st is None or self.overlay == "BREAK":
+                return False
+            running = self.timer.state == "RUNNING"
+            left = self.timer.remaining_ms + add_ms
+            self.timer.load(left, self.timer.total_ms + add_ms, "PAUSED")
+            if running:
+                self.timer.start()
+            self.tasks.set_step_minutes(st["id"], st["duration_min"] + minutes, left // 1000)
+            self.changed(added_time=st["id"])
+            return True
+
     def start_break(self: DeviceStateManager, minutes: int = 5) -> None:
         with self.lock:
             self.timer.pause()
@@ -97,6 +126,7 @@ class ActionsMixin:
                 return None
             self.tasks.set_step_status(step["id"], "COMPLETED", 0)
             self.done_title = step["title"]
+            self.done_step_id = step["id"]
             task = self.tasks.get_task(step["task_id"])
             nxt = next((s for s in (task or {}).get("steps", []) if s["status"] == "PENDING"), None)
             active = self.device.state().get("active_task_id") == step["task_id"]

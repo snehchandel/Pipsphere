@@ -283,6 +283,17 @@ def reorder(body: ReorderIn, req: Request) -> dict[str, Any]:
     return s.manager.tasks.get_task(body.task_id) or {}
 
 
+@router.post("/timer/add")
+def timer_add(req: Request, minutes: int = 5) -> dict[str, Any]:
+    """Not finished in time: more minutes for the step on the timer, or the step just ticked off comes back."""
+    m = svc(req).manager
+    if not 1 <= minutes <= 60:
+        raise HTTPException(422, "minutes must be 1-60")
+    if not m.add_time(minutes):
+        raise HTTPException(409, "no step to add time to")
+    return m.full_state()
+
+
 @router.post("/timer/{action}")
 def timer(action: str, req: Request) -> dict[str, Any]:
     m = svc(req).manager

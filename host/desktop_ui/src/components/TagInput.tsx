@@ -8,9 +8,12 @@ import { cn } from "../lib/utils";
  *  opens a box that lists the tags that already exist and contain the typed words, arrow keys + Enter pick, and a
  *  name that does not exist yet is offered as "Create ...". `all` is only a head start; the list is refreshed from
  *  the host whenever the box opens. */
-export function TagInput({ value, onChange, all: seed, id }: {
+export function TagInput({ value, onChange, all: seed, id, limit }: {
   value: string[]; onChange: (names: string[]) => void; all?: Tag[]; id?: string;
+  /** show this many chips and fold the rest behind "+N more" */
+  limit?: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [all, setAll] = useState<Tag[]>(seed ?? []);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -34,12 +37,17 @@ export function TagInput({ value, onChange, all: seed, id }: {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {value.map((v) => (
+      {(limit && !expanded ? value.slice(0, limit) : value).map((v) => (
         <span key={v} className="inline-flex items-center gap-1 rounded-full bg-paper-2 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-ink-2">
           {v}
           <button type="button" aria-label={`Remove tag ${v}`} onClick={() => onChange(value.filter((n) => n !== v))}
             className="flex h-5 w-5 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink"><X size={12} aria-hidden /></button>
         </span>))}
+      {limit !== undefined && value.length > limit && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}
+          title={expanded ? undefined : value.slice(limit).join(", ")}
+          className="inline-flex h-6 cursor-pointer items-center rounded-full px-2 text-xs font-semibold text-muted hover:bg-paper-2 hover:text-ink">
+          {expanded ? "Show fewer" : `+${value.length - limit} more`}</button>)}
       {open ? (
         <span className="relative">
           <input ref={input} id={id} aria-label="Add a tag" role="combobox" aria-expanded={options.length > 0} aria-controls={listId} value={text}

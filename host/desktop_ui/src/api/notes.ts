@@ -24,7 +24,7 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   return (await res.json()) as T;
 }
 
-export type NoteList = { folders: { id: string; name: string }[]; notes: NoteBrief[]; recent: NoteBrief[] };
+export type NoteList = { folders: { id: string; name: string; color?: string | null }[]; notes: NoteBrief[]; recent: NoteBrief[] };
 export type NotePatch = {
   title?: string; folder_id?: string | null; parent_id?: string | null; icon?: string; cover?: string;
   starred?: boolean; blocks?: Omit<NoteBlock, "position">[]; tag_hints?: string[];

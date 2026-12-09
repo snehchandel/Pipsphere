@@ -1,8 +1,9 @@
-import { Check, Cpu, Laptop, Loader2, Mic, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { Check, Cpu, Laptop, Loader2, Mic, RefreshCw, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
+import { updatesApi } from "../api/updates";
 import type { MicLevel, MicOption, SetupStatus } from "../api/types";
 import { cn } from "../lib/utils";
 import { ConnectionCard } from "./DeviceCards";
@@ -14,7 +15,7 @@ import { Input, Label, Select } from "./ui/primitives";
 /* First run: a few short steps, each one sentence of why plus one thing to do, every one skippable. Big downloads
    run in the background. It can be run again from Settings. */
 
-type StepId = "welcome" | "how" | "name" | "mic" | "ai" | "pip" | "phone" | "kimi" | "done";
+type StepId = "welcome" | "how" | "name" | "mic" | "ai" | "pip" | "phone" | "kimi" | "updates" | "done";
 
 function Shell({ step, total, title, why, children, onBack, onNext, nextLabel = "Next", nextDisabled, skip }: {
   step: number; total: number; title: string; why: string; children?: ReactNode; onBack?: () => void; onNext: () => void;
@@ -66,7 +67,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
   }, []);
 
   const steps: StepId[] = ["welcome", "how", "name", ...(with_.includes("pc") ? ["mic" as const] : []), "ai",
-    ...(with_.includes("pip") ? ["pip" as const] : []), ...(with_.includes("phone") ? ["phone" as const] : []), "kimi", "done"];
+    ...(with_.includes("pip") ? ["pip" as const] : []), ...(with_.includes("phone") ? ["phone" as const] : []), "kimi", "updates", "done"];
   const id = steps[Math.min(i, steps.length - 1)];
   const next = () => setI((x) => Math.min(steps.length - 1, x + 1));
   const back = i > 0 ? () => setI((x) => x - 1) : undefined;
@@ -182,6 +183,17 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             onNext={next} skip={next}>
             {st?.kimi_key ? <p className="flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> A Kimi key is set.</p> : (
               <p className="text-sm text-muted">Add your key later in <b>Settings › Kimi</b> (it's stored in Windows' credential manager). Meetings work without it.</p>)}
+          </Shell>)}
+
+        {id === "updates" && (
+          <Shell {...common} title="Keep PIP up to date?" why="New versions fix problems and add features. PIP can install them by itself."
+            onNext={async () => { await run(() => updatesApi.setPrefs({ check: true, auto: true })); next(); }} nextLabel="Yes, install updates"
+            skip={async () => { await run(() => updatesApi.setPrefs({ check: true, auto: false })); next(); }}>
+            <ul className="space-y-2 text-sm">
+              <li className="flex gap-2"><RefreshCw size={16} className="mt-0.5 shrink-0" aria-hidden /> Only when nothing is going on: never during a recording, a focus session or a transcription.</li>
+              <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden /> Only versions signed by PIP's makers, checked before they run. Your data stays as it is.</li>
+            </ul>
+            <p className="mt-4 text-xs text-muted">Skip, and PIP tells you about new versions and asks first. Change it any time in Settings › Updates &amp; help.</p>
           </Shell>)}
 
         {id === "done" && (

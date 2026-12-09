@@ -25,7 +25,8 @@ export function AskPipDock() {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
-      if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setOpen(true); }
+      // a page with its own "/" search (Upcoming) handles the key first and marks it: then the dock stays shut
+      if (e.key === "/" && !e.defaultPrevented && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setOpen(true); }
       else if (e.key === "Escape") { setOpen(false); openChat(null); }
     };
     window.addEventListener("keydown", key);

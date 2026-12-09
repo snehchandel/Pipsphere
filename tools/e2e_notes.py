@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from e2e_stack import SIM, Stack
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 
 def _body(stack: Stack, nid: str) -> str:
@@ -25,8 +25,10 @@ def notes_editor(page: Page, stack: Stack, base: str) -> list[str]:
     task = stack.http.post("/api/v1/tasks", json={"title": "Water the beds", "target_date": time.strftime("%Y-%m-%d"),
                                                   "steps": [{"title": "Fill the can", "duration_min": 5}]}).json()
     page.goto(base + "/notes")
+    page.wait_for_url("**/notes/note_*")  # Notes opens the last page you had open (here the newest, Seed list)
+    shown = page.url
     page.get_by_role("button", name="New page").click()
-    page.wait_for_url("**/notes/note_*")
+    page.wait_for_url(lambda u: "/notes/note_" in u and u != shown)
     nid = page.url.rsplit("/", 1)[1]
     page.get_by_label("Page title").fill("Garden plan")
     page.get_by_label("Page title").press("Enter")
@@ -131,16 +133,33 @@ def voice_note(page: Page, stack: Stack, base: str) -> list[str]:
         heard = [w for w in sure if w in text.lower()]
         assert len(heard) >= 3, (text, heard)
     page.goto(f"{base}/notes/{note['id']}")
-    expect(page.get_by_text("from PIP", exact=True)).to_be_visible()  # the chip, not "Voice notes from PIP"
+    expect(_pip_chip(page)).to_be_visible()
     log = [f"notes: voice note via the simulator (Note picked on PIP) -> \"{note['title']}\" from PIP, raw words kept"]
     return log + record_from_app(page, stack, base, note["id"])
 
 
+def _pip_chip(page: Page) -> Locator:
+    """The "from PIP" chip on the open page (the page list also says "from PIP" under each voice note)."""
+    return page.get_by_role("article").get_by_text("from PIP", exact=True)
+
+
 def record_from_app(page: Page, stack: Stack, base: str, last: str) -> list[str]:
-    """Record on PIP from the app (LISTEN activity 7, no limit) and Stop (RECORD_STOP): the new page opens by itself."""
+    """Record on PIP from the app (LISTEN activity 7, no limit) and Stop (RECORD_STOP): the new page opens by itself.
+    The Record button uses the app's default microphone, so PIP is made the default for this step and put back after."""
+    before = stack.http.get("/api/v1/recording/sources").json()["default_mic"]
+    stack.http.put("/api/v1/recording/default-mic", json={"mic": "pip"}).raise_for_status()
+    try:
+        return _record_on_pip(page, stack, base, last)
+    finally:
+        stack.http.put("/api/v1/recording/default-mic", json={"mic": before}).raise_for_status()
+
+
+def _record_on_pip(page: Page, stack: Stack, base: str, last: str) -> list[str]:
     status = stack.http.get("/api/v1/notes/record").json()
-    if not status["can_start"] or status.get("mic", {}).get("kind") != "pip":
-        return [f"notes: record on PIP from the app SKIPPED ({status['why'] or status.get('pip_why') or 'PIP not the mic'})"]
+    if not status["can_start"]:
+        return [f"notes: record on PIP from the app SKIPPED ({status['why'] or status.get('pip_why')})"]
+    if status["mic"]["kind"] != "pip":  # PIP is the default, so only old firmware lands here
+        return [f"notes: record on PIP from the app SKIPPED ({status.get('pip_why') or 'PIP not the mic'})"]
     page.goto(f"{base}/notes/{last}")
     rec = page.get_by_role("complementary", name="Pages and folders")
     rec.get_by_role("button", name="Record", exact=True).click()
@@ -151,5 +170,5 @@ def record_from_app(page: Page, stack: Stack, base: str, last: str) -> list[str]
     note = stack.http.get(f"/api/v1/notes/{page.url.rstrip('/').rsplit('/', 1)[-1]}").json()
     assert note["source"] == "pip" and len([w for w in ("key", "blue", "pot", "oil", "mower")
                                             if w in note["raw_transcript"].lower()]) >= 3, note["raw_transcript"]
-    expect(page.get_by_text("from PIP", exact=True)).to_be_visible()  # the chip, not "Voice notes from PIP"
+    expect(_pip_chip(page)).to_be_visible()
     return [f"notes: Record on PIP from the app -> Stop -> \"{note['title']}\" opened by itself"]

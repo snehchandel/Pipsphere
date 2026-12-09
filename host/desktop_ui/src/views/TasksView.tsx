@@ -1,10 +1,11 @@
-import { ArrowRight, Check, Columns3, Filter, Folder as FolderIcon, LayoutList, Plus, Search, Table2, X } from "lucide-react";
+import { ArrowRight, Check, Columns3, Filter, Folder as FolderIcon, LayoutList, Play, Plus, Search, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { fmtMs } from "../api/live";
 import { useLive } from "../api/live";
 import type { Folder, NoteBrief, Tag, Task } from "../api/types";
+import { focusItem } from "../components/SidePanels";
 import { NewTaskForm, setStage, SourcePill, TaskEditor } from "../components/TaskPanel";
 import { Button } from "../components/ui/button";
 import { Pill } from "../components/ui/pill";
@@ -146,6 +147,20 @@ function stepsText(t: Task): string | null {
   return `${t.steps.filter((s) => s.status === "COMPLETED").length}/${t.steps.length} steps`;
 }
 
+/** Put an open task on the timer (paused, its first open step loaded) and go to Focus, where it can be broken into
+ *  steps. Hidden for done tasks and for the task already in focus. */
+function FocusButton({ t, compact = false }: { t: Task; compact?: boolean }) {
+  const { state, run } = useLive();
+  const nav = useNavigate();
+  if (stageOf(t) === "done" || state?.active_task?.id === t.id) return null;
+  return (
+    <Button size="sm" variant={compact ? "ghost" : "primary"} aria-label={`Focus on ${t.title}`} title="Put it on the timer and open Focus"
+      className={cn("shrink-0", compact && "h-7 px-2")}
+      onClick={async (e) => { e.stopPropagation(); await focusItem(run, { kind: "task", id: t.id }); nav("/focus"); }}>
+      <Play size={14} aria-hidden /> Focus</Button>
+  );
+}
+
 /** One task as a row (list) or a card (board): tick, name, then what it is at a glance. */
 function TaskRow({ t, today, picked, onOpen, card = false, folders }: {
   t: Task; today: string; picked: boolean; onOpen: () => void; card?: boolean; folders: Folder[];
@@ -177,6 +192,7 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders }: {
           <TagChips tags={t.tags} />
         </span>
       </span>
+      <FocusButton t={t} compact />
     </div>
   );
 }
@@ -236,7 +252,8 @@ function TableView({ tasks, today, picked, open, folders }: {
               <tr key={t.id} data-testid="task-row" onClick={() => open(t.id)}
                 className={cn("cursor-pointer hover:bg-paper-2 [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]", picked === t.id && "bg-paper-2")}>
                 <td className={td}><span className="flex items-start gap-2"><Tick t={t} today={today} run={run} />
-                  <span className={cn("text-sm font-medium [overflow-wrap:anywhere]", stage === "done" && "text-done line-through")}>{t.title}</span></span></td>
+                  <span className={cn("min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]", stage === "done" && "text-done line-through")}>{t.title}</span>
+                  <FocusButton t={t} compact /></span></td>
                 <td className={td} onClick={(e) => e.stopPropagation()}>
                   <Select aria-label={`Status of ${t.title}`} value={stage} className="h-8 w-32 py-0 text-xs"
                     onChange={(e) => void run(() => setStage(t, e.target.value as Stage))}>
@@ -277,7 +294,7 @@ function TaskFocus({ tasks, today, onOpen }: { tasks: Task[]; today: string; onO
   return <FocusReadout label={late ? "First up · overdue" : "First up today"} title={next.title} onOpen={() => onOpen(next.id)}
     hero={next.start_hhmm ?? (late ? shortDay(next.target_date) : "Today")}
     caption={next.steps.length > 1 ? `${next.steps.length} steps · ${next.steps.reduce((m, s) => m + s.duration_min, 0)} min` : `${next.steps[0]?.duration_min ?? 25} min`}
-    className="bg-surface" />;
+    actions={<FocusButton t={next} />} className="bg-surface" />;
 }
 
 export default function TasksView() {

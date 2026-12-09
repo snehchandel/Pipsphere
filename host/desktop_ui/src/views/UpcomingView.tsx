@@ -127,8 +127,8 @@ export default function UpcomingView() {
       e.preventDefault();
       search.current?.focus();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);  // capture: runs before the Ask PIP dock's "/" (AskPipDock)
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
   useEffect(() => {
     if (!notice) return;

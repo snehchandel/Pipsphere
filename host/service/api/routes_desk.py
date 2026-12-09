@@ -429,12 +429,26 @@ def folder_page(fid: str, req: Request) -> dict[str, Any]:
     return {"folder": f, "notes": _notes(req).notes(fid), "tasks": tasks, "reminders": reminders}
 
 
+class FolderPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=48)
+    color: str | None = Field(default=None, max_length=12)
+
+
 @router.patch("/folders/{fid}")
-def rename_folder(fid: str, body: FolderIn, req: Request) -> dict[str, bool]:
-    if not svc(req).library.rename_folder(fid, body.name):
+def rename_folder(fid: str, body: FolderPatch, req: Request) -> dict[str, bool]:
+    """Rename a folder and/or give it a colour (red, green, blue, rose, sun, ink; none = plain)."""
+    lib = svc(req).library
+    if lib.folder(fid) is None:
         raise HTTPException(404, "folder not found")
+    if body.name is not None:
+        lib.rename_folder(fid, body.name)
+    if body.color is not None:
+        try:
+            lib.set_folder_color(fid, body.color)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
     svc(req).manager.changed()
-    return {"renamed": True}
+    return {"renamed": body.name is not None, "colored": body.color is not None}
 
 
 @router.delete("/folders/{fid}")

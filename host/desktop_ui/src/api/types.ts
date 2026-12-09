@@ -14,7 +14,7 @@ export interface NoteBrief {
   id: string; title: string; folder_id: string | null; folder?: string | null; icon: string; cover: string;
   starred: number; updated_at: string;
   /** a page inside another page (ADR-054); app | pip (a voice note from the board) | dictation */
-  parent_id?: string | null; source?: string; viewed_at?: string | null;
+  parent_id?: string | null; source?: string; viewed_at?: string | null; created_at?: string;
 }
 /** One block of a Markdown page (ADR-054, host/service/notes/markdown.py). `body` is the block's text with inline
  *  Markdown; lists carry an indent, to-dos `checked`, code a `lang`, callouts a `tone`, toggles their hidden `inner`. */

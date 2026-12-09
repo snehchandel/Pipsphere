@@ -71,6 +71,8 @@ export const api = {
   redoStep: (id: string) => req<FullState>("POST", `/steps/${id}/redo`),
   splitStep: (id: string) => req<{ current_sec: number; next_sec: number }>("POST", `/steps/${id}/rescue-split`),
   reorderSteps: (task_id: string, step_ids: string[]) => req<unknown>("PATCH", "/steps/reorder", { task_id, step_ids }),
+  /** Not finished in time: more minutes for the step on the timer; on Step done the step just ticked off comes back. */
+  addTime: (minutes = 5) => req<FullState>("POST", `/timer/add?minutes=${minutes}`),
   timer: (action: "start" | "pause" | "resume" | "break" | "reset" | "end-break" | "next") =>
     req<FullState>("POST", `/timer/${action}`),
   alarms: () => req<Alarm[]>("GET", "/alarms"),
@@ -298,6 +300,8 @@ export const api = {
   newFolder: (name: string) => req<{ id: string; name: string }>("POST", "/folders", { name }),
   renameFolder: (id: string, name: string) => req<unknown>("PATCH", `/folders/${id}`, { name }),
   deleteFolder: (id: string) => req<unknown>("DELETE", `/folders/${id}`),
+  /** red, green, blue, rose, sun, ink; "none" = plain */
+  folderColor: (id: string, color: string) => req<unknown>("PATCH", `/folders/${id}`, { color }),
   link: (a_kind: string, a_id: string, b_kind: string, b_id: string) =>
     req<unknown>("POST", "/links", { a_kind, a_id, b_kind, b_id }),
   unlink: (a_kind: string, a_id: string, b_kind: string, b_id: string) =>
