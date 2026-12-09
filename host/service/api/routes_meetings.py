@@ -18,7 +18,7 @@ from ..meetings.graph import build_graph
 from ..meetings.handoff import PROMPT as SUMMARY_PROMPT
 from ..meetings.local_ai import LocalAIError
 from ..meetings.obsidian import DEFAULT_FOLDER, detected_vaults
-from ..meetings.service import SUMMARY_MODES, trimmed
+from ..meetings.service import trimmed
 from ..planner import PlannerError
 from .routes_core import svc
 
@@ -579,8 +579,7 @@ def _meeting_settings(req: Request) -> dict[str, Any]:
     p = s.settings.prefs()
     vault = str(p.get("obsidian_vault") or "")
     from ..speech.stt import cuda_usable
-    return {"summary_mode": s.meeting_summary_mode(), "summary_modes": list(SUMMARY_MODES),
-            "summary_quality": s.meeting_summary_quality(), "my_name": s.my_name(),
+    return {"summary_quality": s.meeting_summary_quality(), "my_name": s.my_name(),
             "my_name_set": bool(str(p.get("my_name") or "").strip()),
             "speech_model": str(p.get("meeting_stt_model") or "auto"), "speech_model_active": s.meeting_stt_model(),
             "speech_models": list(s.MEETING_STT_MODELS), "gpu_speech": cuda_usable(),
@@ -599,7 +598,6 @@ def meeting_settings(req: Request) -> dict[str, Any]:
 
 
 class MeetingSettingsIn(BaseModel):
-    summary_mode: str | None = Field(default=None, pattern="^(local|kimi|off)$")
     local_ai_model: str | None = Field(default=None, min_length=2, max_length=80, pattern=r"^[\w.:/-]+$")
     obsidian_vault: str | None = Field(default=None, max_length=400)  # "" turns the vault off
     obsidian_folder: str | None = Field(default=None, min_length=1, max_length=60)
@@ -626,8 +624,6 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
     if body.obsidian_folder is not None:
         vault_changed = vault_changed or body.obsidian_folder.strip() != s.settings.prefs().get("obsidian_folder")
         s.settings.save_prefs(obsidian_folder=body.obsidian_folder.strip())
-    if body.summary_mode is not None:
-        s.settings.save_prefs(meeting_summary=body.summary_mode)
     if body.local_ai_model is not None:
         s.settings.save_prefs(local_ai_model=body.local_ai_model)
     if body.summary_quality is not None:

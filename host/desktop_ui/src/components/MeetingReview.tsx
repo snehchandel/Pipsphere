@@ -523,7 +523,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
         {m.summary_status === "FAILED" && m.summary_error && <p className="mb-3 text-sm text-danger">The note couldn't be made: {m.summary_error}</p>}
         {m.summary ? <SummaryDoc m={m} seek={seek} reload={reload} /> : !summarizing && <Empty>{ready
           ? "No note yet. Press Generate note - it's written on this PC (pick another AI in the menu next to it)."
-          : "The note is written after the transcript is ready."}</Empty>}
+          : "Once the transcript is ready, press Generate note to write the summary."}</Empty>}
       </div>
     </section>
   );

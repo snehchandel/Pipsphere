@@ -91,7 +91,7 @@ export interface MeetingListItem extends Meeting { has_summary: boolean; speaker
 export interface MeetingList {
   meetings: MeetingListItem[];
   status: {
-    stt: string; busy: string; busy_kind: string; queued: number; summaries_queued: number; summary_mode: string;
+    stt: string; busy: string; busy_kind: string; queued: number; summaries_queued: number;
     summary_progress: Record<string, { part: number; parts: number }>; recording: { id: string; recorded_s: number }[];
   };
 }
@@ -142,7 +142,6 @@ export interface LocalModels {
   pull: { active: boolean; model: string; status: string; error: string; percent: number | null };
 }
 export interface MeetingSettings {
-  summary_mode: "local" | "kimi" | "off"; summary_modes: string[];
   local_ai: { running: boolean; url: string; model: string; model_ready: boolean; models: string[]; detail: string;
     pull: { active: boolean; model: string; status: string; error: string } };
   obsidian: { vault: string; folder: string; enabled: boolean; detected: string[] };

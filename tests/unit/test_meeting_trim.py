@@ -69,8 +69,6 @@ def test_trim_meeting_keeps_the_middle_and_redoes_the_summary(tmp_path: Path) ->
         for bad in ({"end_s": 13.0}, {"start_s": 6.0, "end_s": 9.0}, {"start_s": 0}):  # too long, < 5 s kept, no change
             assert c.post(f"/api/v1/meetings/{mid}/trim", json=bad).status_code == 422, bad
         assert c.post(f"/api/v1/meetings/{mid}/untrim").status_code == 422  # nothing trimmed yet
-        summaries: list[str] = []
-        ms._auto_summary = summaries.append  # type: ignore[method-assign]
         r = c.post(f"/api/v1/meetings/{mid}/trim", json={"start_s": 2.5, "end_s": 9.0}).json()
         assert r == {"queued": True, "start_s": 2.5, "end_s": 9.0, "cut_off_s": 5.5}
         assert ms.wait_idle(30)
@@ -83,7 +81,7 @@ def test_trim_meeting_keeps_the_middle_and_redoes_the_summary(tmp_path: Path) ->
         assert (datetime.fromisoformat(m["started_at"]) - started).total_seconds() == 2  # 2.5 s, to the second
         assert "Ana" in [sp["name"] for sp in m["speakers"]]  # names stay; no new transcription
         assert {sp["key"] for sp in m["speakers"]} <= keys
-        assert summaries == [mid]
+        assert m["summary_status"] == "NONE"  # a trim never starts a summary by itself
         assert c.get(f"/api/v1/meetings/{mid}/audio").content[44:] == pcm[int(2.5 * SR) * 2: 9 * SR * 2]
         assert not c.get("/api/v1/meetings/search?q=Someone").json()["hits"]
 

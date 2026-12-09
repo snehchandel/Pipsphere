@@ -241,9 +241,10 @@ on 20 ms idle with a partial frame.
   faster-whisper instance `pip_meeting_model`, 10-min windows, numpy speaker detection, remembered voices, optional
   summary). API under `/meetings` + `/voices`; WebSocket event `meeting_updated` (status, progress,
   summary_status, summary_part/parts).
-- **Meeting summaries, Obsidian, questions** (ADR-031): after each transcription the summary is made **on this PC**
-  by default (Ollama, `meetings/local_ai.py` + `summarize.py`, default model `gemma4:e4b` (ADR-041); prefs
-  `meeting_summary` local|kimi|off, `local_ai_model`; `PIP_LOCAL_AI_URL`). The meetings worker runs transcriptions first; summaries go part by part
+- **Meeting summaries, Obsidian, questions** (ADR-031): a summary is made only when the user asks (Generate note,
+  `POST /meetings/{id}/summarize`; never after a transcription or trim by itself, ADR-062), **on this PC** by default
+  (Ollama, `meetings/local_ai.py` + `summarize.py`, default model `gemma4:e4b` (ADR-041); prefs `local_ai_model`;
+  `PIP_LOCAL_AI_URL`). The meetings worker runs transcriptions first; summaries go part by part
   and yield between parts to a new transcription or a voice command (overlay LISTENING/TRANSCRIBING). A failed
   local summary never falls back to Kimi. Each meeting is written to the Obsidian vault (prefs `obsidian_vault`,
   `obsidian_folder`): note + transcript + index + action items; user text under the marker and ticks survive.

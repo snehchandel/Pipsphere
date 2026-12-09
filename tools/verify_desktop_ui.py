@@ -407,8 +407,10 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
                5, "speaker renamed")
     page.get_by_label("Name for Priya").wait_for()  # the dialog reloaded with the new name
     page.keyboard.press("Escape")
+    assert stack.http.get(f"/api/v1/meetings/{mid}").json()["summary_status"] == "NONE"  # never by itself (ADR-062)
+    page.get_by_role("button", name="Generate note", exact=True).click()
     stack.wait(lambda: stack.http.get(f"/api/v1/meetings/{mid}").json()["summary_status"] == "READY", 30,
-               "summarised on this PC")
+               "summarised on this PC when asked")
     page.get_by_text("Summary by this PC").wait_for()
     # another summary format (Template menu): only the format step reruns, the sections appear, action items stay
     page.get_by_role("button", name="PIP standard").click()
@@ -478,7 +480,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_role("button", name="Recording", exact=True).click()
     page.get_by_role("menuitem", name="Undo the trim", exact=False).click()
     stack.wait(lambda: (x := now())["status"] == "READY" and x["trimmed"] == {"start_s": 0, "end_s": 0}
-               and x["summary_status"] == "READY", 240, "trim undone, transcribed and summarised again")
+               and x["summary_status"] == "READY", 240, "trim undone and transcribed again (the summary is kept)")
     back = now()
     assert len(back["segments"]) == len(m["segments"]) and back["started_at"] == m["started_at"]
     # Graph tab: the meeting, its summary and Priya are nodes; meeting -> transcript, summary, person -> back to the list

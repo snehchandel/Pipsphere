@@ -353,8 +353,9 @@ Archive, delete and the graph are under **⋯**.
   your PC (an 8 GB laptop GPU: `gemma4:e4b`, a 6 GB download that uses about 5 GB of the GPU). **Download & use** fetches it and switches to it when the
   download finishes; **Use** switches between downloaded models; the bin removes one from disk (not the one in
   use). Any other model from ollama.com/library can be typed in below the list. Until then summaries show *"local AI not running"* and
-  you can still use **Kimi** per meeting. **After each transcription** can be set to *Summarise on this PC*
-  (default), *Summarise with Kimi* or *Don't summarise*. PIP never switches to Kimi by itself. **Summary quality:**
+  you can still use **Kimi** per meeting. A meeting is never summarised by itself: when its transcript is ready,
+  open it and press **Generate note** (on this PC by default; the menu next to it offers Kimi or another AI).
+  PIP never switches to Kimi by itself. **Summary quality:**
   *Careful* (default, about 2 minutes per meeting: it double-checks every action item against what was said) or
   *Fast* (one pass, about 40 seconds). **Meeting speech-to-text:** *Automatic* uses NVIDIA Parakeet, the most
   accurate model for meetings recorded across a room (on an NVIDIA graphics card about 1-2 minutes per hour of

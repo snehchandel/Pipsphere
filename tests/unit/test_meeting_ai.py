@@ -140,7 +140,7 @@ def test_new_transcription_goes_first_and_the_summary_resumes_where_it_stopped(m
             box["b"] = svc.import_audio(wav, "Meeting B", datetime(2026, 11, 24, 16, tzinfo=UTC))
 
     llm = ScriptedLLM(on_call)
-    svc = _service(manager, tmp_path, llm, summary_mode=lambda: "local", summary_quality=lambda: "fast")
+    svc = _service(manager, tmp_path, llm, summary_quality=lambda: "fast")
     stt = svc.stt
     orig = stt.transcribe_segments
 
@@ -156,8 +156,9 @@ def test_new_transcription_goes_first_and_the_summary_resumes_where_it_stopped(m
     first_t = order.index("transcribe")
     assert order[:first_t] == ["meeting_notes"]  # A stepped aside after its first part...
     assert order[first_t + 1:first_t + parts] == ["meeting_notes"] * (parts - 1)  # ...and resumed without redoing it
-    assert order[-1] == "meeting_summary" and order.count("meeting_summary") == 2  # A's merge, then B's summary
-    assert svc.repo.get(a)["summary_status"] == "READY" and svc.repo.get(box["b"])["summary_status"] == "READY"
+    assert order[-1] == "meeting_summary" and order.count("meeting_summary") == 1  # A's merge
+    assert svc.repo.get(a)["summary_status"] == "READY"
+    assert svc.repo.get(box["b"])["summary_status"] == "NONE"  # transcribed, not summarised: the user asks for that
     assert svc.repo.get(a)["summary_engine"] == "local/test"
     assert llm.unloads >= 1  # the summariser's model was let go before Whisper ran
 
@@ -299,7 +300,7 @@ def test_app_summarises_on_this_pc_writes_obsidian_and_answers(tmp_path) -> None
     with TestClient(create_app(s)) as c:
         svcs = c.app.state.services  # type: ignore[attr-defined]
         st = c.get("/api/v1/settings/meetings").json()
-        assert st["summary_mode"] == "local" and st["local_ai"]["running"] and not st["local_ai"]["model_ready"]
+        assert "summary_mode" not in st and st["local_ai"]["running"] and not st["local_ai"]["model_ready"]
         assert c.post("/api/v1/settings/local-ai/pull").status_code == 200  # the user downloads the model
         deadline = time.monotonic() + 10
         while not c.get("/api/v1/settings/meetings").json()["local_ai"]["model_ready"] and time.monotonic() < deadline:
@@ -311,6 +312,10 @@ def test_app_summarises_on_this_pc_writes_obsidian_and_answers(tmp_path) -> None
         pcm = (np.random.default_rng(0).normal(0, 2000, 16000 * 6)).astype("<i2").tobytes()
         mid = c.post("/api/v1/meetings/import?filename=in.wav&title=Budget%20chat",
                      content=wav_header(len(pcm)) + pcm).json()["id"]
+        assert svcs.meetings.wait_idle(30)
+        assert c.get(f"/api/v1/meetings/{mid}").json()["summary_status"] == "NONE"  # never summarised by itself
+        assert not ollama.chats
+        assert c.post(f"/api/v1/meetings/{mid}/summarize").json()["queued"]  # the user presses Generate note
         assert svcs.meetings.wait_idle(30)
         m = c.get(f"/api/v1/meetings/{mid}").json()
         assert m["summary_status"] == "READY" and m["summary_engine"] == "local/gemma4:e4b"

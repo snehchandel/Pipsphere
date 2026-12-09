@@ -239,12 +239,7 @@ export function MeetingAiCard() {
   return (
     <Card aria-label="Meetings">
       <CardTitle><span className="inline-flex items-center gap-2"><Cpu size={16} aria-hidden /> Meetings</span></CardTitle>
-      <Label htmlFor="sum-mode">After each transcription</Label>
-      <Select id="sum-mode" value={m.summary_mode} onChange={(e) => void save({ summary_mode: e.target.value })}>
-        <option value="local">Summarise on this PC (free, nothing leaves it)</option>
-        <option value="kimi">Summarise with Kimi (uses your AI budget)</option>
-        <option value="off">Don't summarise</option>
-      </Select>
+      <p className="text-xs text-muted">No meeting is summarised by itself: press Generate note on a meeting when you want its summary.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="sum-quality">Summary quality (on this PC)</Label>
           <Select id="sum-quality" value={m.summary_quality} onChange={(e) => void save({ summary_quality: e.target.value })}>

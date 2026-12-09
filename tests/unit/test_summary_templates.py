@@ -81,6 +81,8 @@ def test_meeting_summary_uses_the_chosen_format_and_can_change_it(tmp_path) -> N
         pcm = (np.random.default_rng(1).normal(0, 2000, 16000 * 5)).astype("<i2").tobytes()
         mid = c.post("/api/v1/meetings/import?filename=s.wav&title=Standup", content=wav_header(len(pcm)) + pcm).json()["id"]
         assert svcs.meetings.wait_idle(30)
+        assert c.post(f"/api/v1/meetings/{mid}/summarize").json()["queued"]  # summaries start only when asked
+        assert svcs.meetings.wait_idle(30)
         m = c.get(f"/api/v1/meetings/{mid}").json()
         assert m["summary"]["template"] == "standup" and m["summary"]["sections"][0]["title"] == "Per person"
         assert "Per person" in c.get(f"/api/v1/meetings/{mid}/export?format=md").text

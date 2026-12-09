@@ -80,7 +80,6 @@ COPY_CHUNK = 4 << 20
 MAX_GAP_CHUNKS = 30000          # a seq jump larger than this (10 min) is a restart, not lost audio
 VOICE_WAIT_S = 300.0            # a summary waits at most this long for a voice command to finish
 IDLE_EXIT_S = 30.0              # the worker frees Whisper and exits after this long with nothing to do
-SUMMARY_MODES = ("local", "kimi", "off")
 Notify = Callable[[str, dict[str, Any]], None]
 
 
@@ -322,7 +321,7 @@ def end_sentences(segments: list[dict[str, Any]]) -> None:
 class MeetingService:
     def __init__(self, manager: DeviceStateManager, data_dir: Path, model_name: str, notify: Notify,
                  summarizer: Callable[[], Any] | None = None, stt: SpeechToText | None = None,
-                 local_ai: LocalAI | None = None, summary_mode: Callable[[], str] = lambda: "off",
+                 local_ai: LocalAI | None = None,
                  vault: Callable[[], ObsidianVault | None] = lambda: None,
                  vocabulary: Callable[[], list[str]] | None = None,
                  voice_busy: Callable[[], bool] = lambda: False,
@@ -346,7 +345,6 @@ class MeetingService:
         self.notify = notify
         self.summarizer = summarizer  # -> a planner with summarize_meeting(text) (Kimi, budget-checked)
         self.local_ai = local_ai      # Ollama on this PC: the default summariser
-        self.summary_mode = summary_mode  # "local" (default in the app) | "kimi" | "off": after each transcription
         self.vault = vault            # the Obsidian vault to write meetings into, or None
         self.vocabulary = vocabulary or (lambda: list(getattr(self.stt, "vocabulary", [])))
         self.voice_busy = voice_busy  # a voice command is being captured / transcribed right now
@@ -497,8 +495,8 @@ class MeetingService:
         for m in self.repo.with_status("QUEUED", "TRANSCRIBING"):
             self.enqueue(m["id"])
         for m in self.repo.with_status("READY"):
-            if m.get("summary_status") in ("QUEUED", "SUMMARIZING"):  # interrupted by a restart: do it again
-                if self.summary_mode() == "local" and self.local_ai is not None:
+            if m.get("summary_status") in ("QUEUED", "SUMMARIZING"):  # asked for, interrupted by a restart: do it again
+                if self.local_ai is not None:
                     self.enqueue_summary(m["id"])
                 else:
                     self.repo.update(m["id"], summary_status="NONE")
@@ -786,24 +784,7 @@ class MeetingService:
         self.repo.update(mid, status="READY", progress=1.0, duration_s=round(total, 2), speech_model=self.engine_label())
         log.info("meeting %s transcribed: %d segments", mid, len(segments))
         self.notify("meeting_updated", {"id": mid, "status": "READY", "progress": 1.0})
-        self._auto_summary(mid)
-        self.touched(mid)
-
-    def _auto_summary(self, mid: str) -> None:
-        """After a transcription: summarise as Settings say - on this PC (default), with Kimi, or not at all."""
-        mode = self.summary_mode()
-        if mode == "local" and self.local_ai is not None:
-            self.enqueue_summary(mid)
-        elif mode == "kimi" and self.summarizer is not None:
-            def run() -> None:
-                try:
-                    self.summarize(mid, "kimi")
-                except Exception as e:  # shown on the meeting; the transcript is fine
-                    self.repo.update(mid, summary_status="FAILED", summary_error=str(e)[:300])
-                    self.notify("meeting_updated", {"id": mid, "status": "READY", "summary_status": "FAILED"})
-                    self.touched(mid)
-            self.repo.update(mid, summary_status="QUEUED", summary_error=None)
-            threading.Thread(target=run, name="pip-meeting-kimi", daemon=True).start()
+        self.touched(mid)  # no summary yet: the user asks for one on the meeting's page
 
     # ---- speech engine (ADR-039) -----------------------------------------------------------------------
     def _make_stt(self, name: str) -> Any:
@@ -1034,7 +1015,6 @@ class MeetingService:
             log.info("meeting %s trimmed: %.0f s off the start, now %.0f s", mid, head_s, dur)
             self.notify("meeting_updated", {"id": mid, "status": status})
             if had_lines:
-                self._auto_summary(mid)  # as after a transcription (Settings: on this PC, Kimi or off)
                 self.touched(mid)
             else:
                 self.enqueue(mid)
@@ -1568,6 +1548,6 @@ class MeetingService:
     def status(self) -> dict[str, Any]:
         return {"stt": self.stt.status, "busy": self._busy, "busy_kind": self._busy_kind,
                 "queued": max(0, self._q.qsize() - len(self._trims)),  # transcriptions waiting (a trim is quick)
-                "summaries_queued": len(self._sq), "summary_mode": self.summary_mode(),
+                "summaries_queued": len(self._sq),
                 "summary_progress": {k: {"part": v[0], "parts": v[1]} for k, v in self._sum_progress.items()},
                 "recording": [{"id": r.mid, "recorded_s": round(r.bytes / (SR * 2), 1)} for r in self._rec.values()]}

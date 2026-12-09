@@ -1259,3 +1259,14 @@ sidebar, many tags crowded the toolbar, and selected text was hard to see in eit
 
 **Consequences.** Firmware 1.14.0 is built, not yet on the board. The tutorial text must follow the UI when
 buttons are renamed.
+
+## ADR-062 — Meeting summaries start only when the user asks
+
+**Context.** After every transcription (and after a trim) the host started a summary by itself, on this PC or with
+Kimi, as the Settings choice "After each transcription" said. The user wants to decide when a meeting is summarised:
+an automatic run keeps the GPU busy right after a recording and can spend the AI budget on meetings nobody needs a note for.
+
+**Decision.** A finished transcription only marks the meeting READY. The summary starts when the user presses
+**Generate note** on the meeting (`POST /meetings/{id}/summarize`, local or Kimi) or uploads one from another AI.
+The Settings choice and the `meeting_summary` pref are gone (`summary_mode` left `/settings/meetings` and the worker
+status). A summary the user asked for that a restart interrupted is still resumed at startup.

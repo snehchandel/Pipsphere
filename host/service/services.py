@@ -34,7 +34,7 @@ from .library import Library
 from .meetings.local_ai import DEFAULT_MODEL as LOCAL_AI_MODEL
 from .meetings.local_ai import LocalAI
 from .meetings.obsidian import DEFAULT_FOLDER, ObsidianVault
-from .meetings.service import SUMMARY_MODES, MeetingService
+from .meetings.service import MeetingService
 from .meetings.voice_embed import MODELS as SPEAKER_MODELS
 from .meetings.voice_embed import embedder as speaker_embedder
 from .notes.recording import NoteRecorder
@@ -105,7 +105,7 @@ class Services:
         self.lan = LanServer(data_dir)
         self.meetings = MeetingService(self.manager, data_dir, self.meeting_stt_model(), self._meeting_event,
                                        summarizer=self.planner, local_ai=self.local_ai,
-                                       summary_mode=self.meeting_summary_mode, vault=self.vault,
+                                       vault=self.vault,
                                        vocabulary=self.vocabulary, voice_busy=self._voice_busy,
                                        summary_quality=self.meeting_summary_quality, my_name=self.my_name,
                                        refine_task=self.refine_task_steps, cleanup=self.transcript_cleanup,
@@ -197,11 +197,6 @@ class Services:
     # ---- meetings: local AI summaries + Obsidian vault ----------------------------------------------
     def local_ai_model(self) -> str:
         return str(self.settings.prefs().get("local_ai_model") or LOCAL_AI_MODEL)
-
-    def meeting_summary_mode(self) -> str:
-        """After each transcription: "local" (default, on this PC), "kimi" (uses the AI budget) or "off"."""
-        mode = str(self.settings.prefs().get("meeting_summary") or "local")
-        return mode if mode in SUMMARY_MODES else "local"
 
     def transcript_cleanup(self) -> bool:
         """Drop "um"/"uh" and stutters from transcripts and voice commands (Settings; default on)."""

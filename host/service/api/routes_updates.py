@@ -138,7 +138,7 @@ async def report_preview(body: PreviewIn, req: Request) -> dict[str, Any]:
     fw = firmware_offer(s)
     facts = {"transport": s.link.transport_kind, "linked": s.link.linked, "planner": s.planner_mode,
              "speech_to_text": s.stt.status, "text_to_speech": s.tts.status, "meeting_model": s.meeting_stt_model(),
-             "meeting_summary": s.meeting_summary_mode(), "local_ai_model": s.local_ai_model(),
+             "local_ai_model": s.local_ai_model(),
              "gpu_speech_pack": bool(s.gpu_pack.installed()), "update_state": s.updates.state}
     events = [dict(r) for r in s.db.query("SELECT ts_utc, level, category, message FROM event_log ORDER BY id DESC LIMIT 200")]
 

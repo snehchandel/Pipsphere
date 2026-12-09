@@ -189,7 +189,7 @@ export const api = {
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
   cleanTranscripts: () => req<{ lines_changed: number; lines_removed: number }>("POST", "/meetings/clean-transcripts"),
   meetingSettings: () => req<MeetingSettings>("GET", "/settings/meetings"),
-  setMeetingSettings: (body: { summary_mode?: string; local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string; summary_template?: string;
+  setMeetingSettings: (body: { local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string; summary_template?: string;
     recordings_dir?: string; move_existing?: boolean;
     summary_quality?: string; my_name?: string; speech_model?: string; transcript_cleanup?: boolean }) =>
     req<MeetingSettings>("PUT", "/settings/meetings", body),
