@@ -11,13 +11,16 @@ from pydantic import BaseModel, Field
 
 from ..calendar.agenda import logical_today, upcoming_feed
 from ..calendar.ask import ask as ask_day
+from ..capture.pc import choose_mic, list_sources
 from ..meetings.local_ai import LocalAIError
+from ..notes.recording import seconds
 from ..notes.store import NoteStore
 from ..planner import PlannerError
 from ..protocol.frames import AckStatus, Activity, FrameType
 from ..speech.cleanup import clean_text
 from ..tags import COLORS, TagRepo
 from .routes_core import svc
+from .routes_recording import default_mic_pref
 
 router = APIRouter(prefix="/api/v1")
 
@@ -220,22 +223,46 @@ def _can_record(s: Any) -> tuple[bool, str]:
     return True, ""
 
 
+def _note_mic(s: Any) -> tuple[dict[str, Any], str]:
+    """The microphone a note records on (the app's default, routes_recording.default_mic_pref) and, when PIP is the
+    default but can't record right now, why."""
+    pref = default_mic_pref(s)
+    pip_ok, pip_why = _can_record(s)
+    if pref == "pip" and pip_ok:
+        return {"kind": "pip", "name": "PIP"}, ""
+    return choose_mic(pref, pip_ok, list_sources()["microphones"]), pip_why if pref == "pip" else ""
+
+
 @router.get("/notes/record")
 def note_record_status(req: Request) -> dict[str, Any]:
-    """The recording on PIP: idle, recording (seconds), transcribing / tidying (progress), saved, empty, failed."""
+    """The note recording: idle, recording (seconds), transcribing / tidying (progress), saved, empty, failed, and
+    the microphone a new one would use (`mic`: PIP, or this PC's when PIP isn't connected or isn't the default)."""
     s = svc(req)
-    ok, why = _can_record(s)
-    return {**s.note_recorder.recording(), "can_start": ok, "why": why,
+    mic, pip_why = _note_mic(s)
+    busy = s.pc_recorder.active and s.pc_recorder.kind != "note"
+    ok = mic["kind"] != "none" and not (mic["kind"] == "pc" and busy)
+    why = ("No microphone found. Plug one in or connect PIP." if mic["kind"] == "none"
+           else "A meeting is recording on this PC." if not ok else "")
+    return {**s.note_recorder.recording(), "can_start": ok, "why": why, "mic": mic, "pip_why": pip_why,
             "firmware": s.link.telemetry.get("fw_ver") if s.link.linked else None}
 
 
 @router.post("/notes/record/start")
 async def note_record_start(req: Request) -> dict[str, Any]:
-    """Open PIP's microphone for a note with no time limit, until Stop (or a KEY hold on PIP)."""
+    """Record a note with no time limit until Stop: on PIP (or a KEY hold there) when PIP is the app's microphone and
+    connected, else on this PC's microphone."""
     s = svc(req)
-    ok, why = _can_record(s)
-    if not ok:
-        raise HTTPException(409, why)
+    mic, _ = await asyncio.to_thread(_note_mic, s)
+    if mic["kind"] == "none":
+        raise HTTPException(409, "No microphone found. Plug one in or connect PIP.")
+    if mic["kind"] == "pc":
+        try:
+            await asyncio.to_thread(s.pc_recorder.start, mic["id"], False, "", s.note_recorder)
+        except RuntimeError as e:
+            raise HTTPException(409, "A meeting is recording on this PC. Stop it first.") from e
+        except Exception as e:  # no microphone, audio service down
+            raise HTTPException(503, f"Couldn't open the microphone: {e}") from e
+        return s.note_recorder.recording()
     status = await s.link.request(FrameType.LISTEN, struct.pack("<HHHH", 0, 0, 0, int(Activity.NOTE)))
     if status is None:
         raise HTTPException(503, "PIP didn't answer. Check the connection and try again.")
@@ -251,8 +278,11 @@ async def note_record_start(req: Request) -> dict[str, Any]:
 
 @router.post("/notes/record/stop")
 async def note_record_stop(req: Request) -> dict[str, Any]:
-    """End PIP's recording; the note is made from it (transcribed, then tidied)."""
+    """End the note recording (this PC's microphone or PIP's); the note is made from it (transcribed, then tidied)."""
     s = svc(req)
+    if s.pc_recorder.active and s.pc_recorder.kind == "note":
+        await asyncio.to_thread(s.pc_recorder.stop)
+        return s.note_recorder.recording()
     status = await s.link.request(RECORD_STOP, struct.pack("<I", 0))
     if status is None:
         raise HTTPException(503, "PIP didn't answer. Hold KEY on PIP to stop it.")
@@ -269,6 +299,8 @@ def get_note(nid: str, req: Request) -> dict[str, Any]:
     if note is None:
         raise HTTPException(404, "note not found")
     note["tags"] = TagRepo(svc(req).db).for_items("note", [nid]).get(nid, [])
+    wav = svc(req).note_recorder.folder / f"{nid}.wav"  # the kept recording of a voice note: its length
+    note["recording_seconds"] = round(seconds(wav)) if wav.exists() else None
     return note
 
 
@@ -539,7 +571,7 @@ async def agenda_ask(body: AskIn, req: Request) -> dict[str, Any]:
         raise HTTPException(503, f"Local AI couldn't answer: {exc}") from exc
     except PlannerError as exc:
         raise HTTPException(502, f"Kimi couldn't answer: {exc}") from exc
-    if body.save or body.chat_id:
+    if keep:
         result["chat_id"] = s.chats.append(body.chat_id, [
             {"who": "you", "text": body.question},
             {"who": "pip", "text": str(result.get("answer") or ""), "engine": result["engine"]}], title=body.question)

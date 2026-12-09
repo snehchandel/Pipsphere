@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from ..capture.pc import level_check, list_sources
+from ..capture.pc import choose_mic, level_check, list_sources
 from .routes_core import svc
 
 router = APIRouter(prefix="/api/v1")
@@ -22,14 +22,34 @@ class StartIn(BaseModel):
     title: str = Field(default="", max_length=80)
 
 
+class DefaultMicIn(BaseModel):
+    mic: str = Field(default="pip", max_length=300)  # "pip", a microphone id from /recording/sources, "" = system default
+
+
+def default_mic_pref(s: Any) -> str:
+    """prefs `default_mic`: PIP unless the user picked one of this PC's microphones."""
+    v = s.settings.prefs().get("default_mic")
+    return "pip" if v is None else str(v)
+
+
 @router.get("/recording/sources")
 async def sources(req: Request) -> dict[str, Any]:
-    """What can record a meeting: this PC's microphones and sound, the PIP board, phones and apps streaming now."""
+    """What can record a meeting: this PC's microphones and sound, the PIP board, phones and apps streaming now,
+    and the app's default microphone (`default_mic`: the setting; `default_now`: what it means right now)."""
     s = svc(req)
     out = await asyncio.to_thread(list_sources)
     out["pip"] = {"connected": bool(s.link.linked), "how": "Hold KEY on PIP, pick Meeting, then hold KEY again to start."}
     out["recording"] = _now(req)
+    out["default_mic"] = default_mic_pref(s)
+    out["default_now"] = choose_mic(out["default_mic"], bool(s.link.linked), out["microphones"])
     return out
+
+
+@router.put("/recording/default-mic")
+def set_default_mic(body: DefaultMicIn, req: Request) -> dict[str, Any]:
+    """The app's microphone for notes and new recordings: "pip" (when connected; otherwise this PC's) or a PC mic."""
+    svc(req).settings.save_prefs(default_mic=body.mic)
+    return {"default_mic": body.mic}
 
 
 def _now(req: Request) -> dict[str, Any]:

@@ -37,7 +37,8 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [streams, setStreams] = useState<RecordingSources["recording"]["streams"]>([]);
   useEffect(() => { void api.recording().then((r) => setStreams(r.streams)).catch(() => undefined); }, [streamsN]);
-  if (!pcRec.active && streams.length === 0) return null;
+  const pcMeeting = pcRec.active && pcRec.kind !== "note"; // a voice note on this PC's mic shows on Notes
+  if (!pcMeeting && streams.length === 0) return null;
   const stop = async () => {
     setBusy(true);
     const r = await run(() => api.stopRecording());
@@ -46,11 +47,11 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
   };
   return (
     <div role="region" aria-label="Recording now" className="mb-3 space-y-2 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3">
-      {pcRec.active && <>
+      {pcMeeting && <>
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-danger">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />{pcRec.paused ? "Paused" : "Recording on this PC"}</span>
-          <span className="tabular text-2xl font-bold tracking-[-0.02em]">{clock(pcRec.seconds ?? 0)}</span>
+          <span className="tabular text-2xl font-bold">{clock(pcRec.seconds ?? 0)}</span>
           <div className="min-w-56 flex-1 space-y-1">
             <Meter label="You (microphone)" level={pcRec.mic?.level ?? 0} />
             {pcRec.pc_sound?.on && <Meter label="The call (PC sound)" level={pcRec.pc_sound.level} />}
@@ -88,9 +89,24 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<MicLevel | "busy" | null>(null);
   const [phone, setPhone] = useState(false);
+  const [savedMic, setSavedMic] = useState(false);
   const load = useCallback(() => {
-    void api.recordingSources().then((s) => { setSrc(s); setMic((m) => m || s.microphones.find((x) => x.default)?.id || ""); }).catch(() => undefined);
+    void api.recordingSources().then((s) => {
+      setSrc(s);
+      // start from the app's default microphone: PIP when it's the default and connected, else that PC mic
+      if (s.default_now.kind === "pip") setWhere("pip");
+      setMic((m) => m || (s.default_now.kind === "pc" ? s.default_now.id : "") || s.microphones.find((x) => x.default)?.id || "");
+    }).catch(() => undefined);
   }, []);
+  const saveDefault = async (value: string) => {
+    const r = await run(() => api.setDefaultMic(value));
+    if (!r) return;
+    setSrc((s) => (s ? { ...s, default_mic: value } : s));
+    setSavedMic(true);
+    if (value === "pip") { if (src?.pip.connected) setWhere("pip"); }
+    else { setWhere("pc"); if (value) setMic(value); }
+  };
+  const winDefault = src?.microphones.find((m) => m.default)?.name;
   useEffect(() => { if (open) load(); }, [open, load]);
   const chosen = src?.microphones.find((m) => m.id === mic);
   const start = async () => {
@@ -103,6 +119,18 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
     <>
       <Dialog open={open} onOpenChange={onOpenChange} title="New recording" description="Whatever records it, this PC transcribes and summarises it. Nothing leaves it.">
         <div className="space-y-4">
+          <div>
+            <Label htmlFor="nr-default">Default microphone</Label>
+            <Select id="nr-default" value={src?.default_mic ?? "pip"} disabled={!src}
+              onChange={(e) => { setSavedMic(false); void saveDefault(e.target.value); }}>
+              {pip.known && <option value="pip">PIP{src && !src.pip.connected ? " (not connected now)" : ""}</option>}
+              <option value="">{`Windows default${winDefault ? ` (${winDefault})` : ""}`}</option>
+              {(src?.microphones ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </Select>
+            <p className="mt-1 text-xs text-muted" role={savedMic ? "status" : undefined}>
+              {savedMic ? "Saved. " : ""}Notes' Record button and new recordings use it.
+              {src?.default_mic === "pip" && ` When PIP isn't connected, ${winDefault ?? "this PC's microphone"} is used.`}</p>
+          </div>
           <div role="radiogroup" aria-label="Record with" className="space-y-2">
             <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={20} />} title="This PC"
               hint="Its microphone, a headset or a USB mic - and the sound of a call." />

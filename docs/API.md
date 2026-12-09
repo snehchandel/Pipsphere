@@ -103,6 +103,7 @@ curl -k -H "Authorization: Bearer $PIP_KEY" --data-binary @call.m4a \
 | Call | What it does |
 |---|---|
 | `GET /recording/sources` | microphones on the PC, "this PC's sound", whether PIP or a phone is recording |
+| `PUT /recording/default-mic` | the app's default microphone `{"mic": "pip"}` (PIP when connected, else the PC's default) or a microphone id; `/recording/sources` returns it as `default_mic` and what it means now as `default_now` |
 | `POST /recording/start` `{"mic": null, "system_audio": true, "title": ""}` | record on the PC (mic = you, PC sound = the call, on separate tracks) |
 | `POST /recording/pause`, `/recording/resume`, `/recording/stop` | control it |
 | `GET /recording` | what is recording now, elapsed time, input levels |

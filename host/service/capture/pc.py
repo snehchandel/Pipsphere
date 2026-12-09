@@ -97,6 +97,17 @@ def list_sources() -> dict[str, Any]:
         return {"microphones": [], "pc_sound": {"available": False, "name": "", "bluetooth": False}, "error": str(e)}
 
 
+def choose_mic(pref: str, pip_ok: bool, mics: list[dict[str, Any]]) -> dict[str, Any]:
+    """The app's microphone (prefs `default_mic`: "pip", a microphone id, or "" = the system default): PIP while it
+    is the default and can record, else the chosen microphone if it is still there, else the system default, else
+    the first one. {"kind": "pip"} | {"kind": "pc", "id", "name"} | {"kind": "none"}."""
+    if pref == "pip" and pip_ok:
+        return {"kind": "pip", "name": "PIP"}
+    pick = (next((m for m in mics if pref and m["id"] == pref), None) or next((m for m in mics if m.get("default")), None)
+            or (mics[0] if mics else None))
+    return {"kind": "pc", "id": pick["id"], "name": pick["name"]} if pick else {"kind": "none", "name": ""}
+
+
 class _Source:
     """One capture thread. `buf` holds float32 samples not yet mixed."""
 
@@ -174,20 +185,25 @@ class PcRecorder:
         self._warning = ""
         self._tracks: Any = None
         self._mic_name = ""
+        self._sink: Any = meetings  # where the audio goes: the meetings, or the note recorder for a voice note
+        self.kind = "meeting"
 
     @property
     def active(self) -> bool:
         return self.mid is not None
 
-    def start(self, mic: str | None = None, system_audio: bool = True, title: str = "") -> str:
-        system_audio = system_audio and pc_sound_available()
+    def start(self, mic: str | None = None, system_audio: bool = True, title: str = "", sink: Any = None) -> str:
+        """Record a meeting, or with `sink` (the note recorder: start/data/end like the meetings) a voice note -
+        the microphone only."""
+        system_audio = system_audio and sink is None and pc_sound_available()
         with self._lock:
             if self.mid is not None:
                 raise RuntimeError("a recording is already running on this PC")
             self._sid += 1
             self._stop.clear()
+            self._sink, self.kind = (sink, "note") if sink is not None else (self.meetings, "meeting")
             self._sources = [_Source("mic", mic)] + ([_Source("pc", None)] if system_audio else [])
-            mid = self.meetings.start(self._sid, source="PC", title=title)
+            mid = self._sink.start(self._sid, source="PC", title=title)
             self.mid, self.paused, self.recorded, self._silent_s, self._warning = mid, False, 0, 0.0, ""
             tracks = Path(self.meetings.dir) / f"{mid}.tracks.raw"
             self._tracks = open(tracks, "wb") if system_audio else None  # noqa: SIM115 - closed in stop()
@@ -223,7 +239,7 @@ class PcRecorder:
             if peak > 1.0:
                 mix = mix / peak
             pcm = (np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes()
-            self.meetings.data(self._sid, pcm)
+            self._sink.data(self._sid, pcm)
             if self._tracks is not None and pc is not None:
                 st = np.empty(due * 2, dtype="<i2")
                 st[0::2] = (np.clip(mic, -1, 1) * 32767).astype("<i2")
@@ -271,7 +287,7 @@ class PcRecorder:
                 self._tracks = None
             self.mid = None
             self._sources = []
-        self.meetings.end(self._sid)
+        self._sink.end(self._sid)
         log.info("PC recording %s stopped after %.0f s", mid, self.recorded / SR)
         self.notify("recording_updated", self.status())
         return mid
@@ -281,7 +297,8 @@ class PcRecorder:
             return {"active": False}
         srcs = {s.kind: s for s in self._sources}
         mic, pc = srcs.get("mic"), srcs.get("pc")
-        return {"active": True, "meeting_id": self.mid, "paused": self.paused, "seconds": round(self.recorded / SR, 1),
+        return {"active": True, "kind": self.kind, "meeting_id": self.mid, "paused": self.paused,
+                "seconds": round(self.recorded / SR, 1),
                 "mic": {"name": mic.name if mic else "", "level": round(mic.level, 4) if mic else 0.0,
                         "bluetooth": looks_bluetooth(mic.name) if mic else False, "error": mic.error if mic else ""},
                 "pc_sound": {"on": pc is not None, "level": round(pc.level, 4) if pc else 0.0,

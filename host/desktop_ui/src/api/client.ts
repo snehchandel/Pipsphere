@@ -253,6 +253,7 @@ export const api = {
     req<PcRecording>("POST", "/recording/start", { source: "pc", mic, system_audio, title }),
   pauseRecording: (resume = false) => req<PcRecording>("POST", resume ? "/recording/resume" : "/recording/pause"),
   stopRecording: () => req<{ meeting_id: string }>("POST", "/recording/stop"),
+  setDefaultMic: (mic: string) => req<{ default_mic: string }>("PUT", "/recording/default-mic", { mic }),
   micLevel: (mic: string | null) => req<MicLevel>("GET", `/recording/level${mic ? `?mic=${encodeURIComponent(mic)}` : ""}`),
 
   // connected apps and phones

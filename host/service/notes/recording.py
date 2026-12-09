@@ -1,4 +1,4 @@
-"""Long voice notes recorded on PIP's microphone (ADR-054).
+"""Long voice notes recorded on PIP's microphone, or on this PC's when PIP isn't the app's microphone (ADR-054).
 
 The app asks PIP to record a note (LISTEN with activity NOTE, firmware 1.13+): PIP records with no time limit and no
 pause cut-off until the app's Stop (RECORD_STOP) or a KEY hold on PIP. A note picked in PIP's voice menu comes here too.
@@ -65,6 +65,7 @@ class NoteRecorder:
         self.on_error = on_error
         self._recs: dict[int, _Recording] = {}
         self._since: dict[int, float] = {}
+        self._source: dict[int, str] = {}  # "pip" | "pc"
         self._lock = threading.Lock()
         self._work = threading.Lock()  # one recording is turned into a note at a time
         self.status: dict[str, Any] = {"state": "idle"}
@@ -73,14 +74,18 @@ class NoteRecorder:
     def owns(self, stream_id: int) -> bool:
         return stream_id in self._recs
 
-    def start(self, stream_id: int) -> None:
+    def start(self, stream_id: int, source: str = "DEVICE", title: str = "") -> str:
+        """A recording begins: PIP's stream (source DEVICE) or this PC's microphone (source PC, capture/pc.py)."""
         self.folder.mkdir(parents=True, exist_ok=True)
         path = self.folder / f"rec-{datetime.now():%Y%m%d-%H%M%S}-{stream_id}.wav"
         with self._lock:
             self._recs[stream_id] = _Recording(path.stem, path)
             self._since[stream_id] = time.time()
-        log.info("note recording started (stream %d)", stream_id)
-        self._set({"state": "recording", "stream_id": stream_id, "started": self._since[stream_id]})
+            self._source[stream_id] = "pc" if source == "PC" else "pip"
+        log.info("note recording started (stream %d, %s)", stream_id, self._source[stream_id])
+        self._set({"state": "recording", "stream_id": stream_id, "started": self._since[stream_id],
+                   "source": self._source[stream_id]})
+        return path.stem
 
     def data(self, stream_id: int, pcm: bytes, seq: int | None = None) -> None:
         rec = self._recs.get(stream_id)
@@ -91,6 +96,7 @@ class NoteRecorder:
         with self._lock:
             rec = self._recs.pop(stream_id, None)
             self._since.pop(stream_id, None)
+            self._source.pop(stream_id, None)
         if rec is None:
             return
         secs = rec.close()
@@ -103,7 +109,7 @@ class NoteRecorder:
         with self._lock:
             for sid, rec in self._recs.items():
                 st = {"state": "recording", "stream_id": sid, "started": self._since.get(sid),
-                      "seconds": round(rec.bytes / (SR * 2), 1)}
+                      "seconds": round(rec.bytes / (SR * 2), 1), "source": self._source.get(sid, "pip")}
         return st
 
     def recover(self) -> None:

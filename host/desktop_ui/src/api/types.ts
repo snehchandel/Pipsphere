@@ -24,7 +24,7 @@ export interface NoteBlock {
 }
 export interface NoteBacklink { id: string; title: string; icon: string; context: string }
 export interface NotePage extends NoteBrief {
-  blocks: NoteBlock[]; tags?: Tag[]; body_md?: string; raw_transcript?: string | null; tag_hints?: string[];
+  blocks: NoteBlock[]; tags?: Tag[]; body_md?: string; raw_transcript?: string | null; recording_seconds?: number | null; tag_hints?: string[];
   children?: NoteBrief[]; path?: { id: string; title: string; icon: string }[]; backlinks?: NoteBacklink[];
 }
 export interface NoteHit extends NoteBrief { snippet: string }
@@ -280,7 +280,7 @@ export interface SpeechModelOption { id: string; name: string; languages: string
 // ---- recording on this PC / phones (capture/) ---------------------------------------------------------------------
 export interface MicOption { id: string; name: string; default: boolean; bluetooth: boolean }
 export interface PcRecording {
-  active: boolean; meeting_id?: string; paused?: boolean; seconds?: number; warning?: string;
+  active: boolean; kind?: "meeting" | "note"; meeting_id?: string; paused?: boolean; seconds?: number; warning?: string;
   mic?: { name: string; level: number; bluetooth: boolean; error: string };
   pc_sound?: { on: boolean; level: number; error: string };
 }
@@ -289,7 +289,11 @@ export interface RecordingNow { pc: PcRecording; streams: StreamRecording[]; pip
 export interface RecordingSources {
   microphones: MicOption[]; pc_sound: { available: boolean; name: string; bluetooth: boolean }; error?: string;
   pip: { connected: boolean; how: string }; recording: RecordingNow;
+  /** The app's microphone (prefs default_mic): "pip", a microphone id, or "" = the system default. */
+  default_mic: string; default_now: AppMic;
 }
+/** What the app's default microphone means right now: PIP, one of this PC's, or nothing to record with. */
+export interface AppMic { kind: "pip" | "pc" | "none"; id?: string; name: string }
 
 // ---- connected apps (access/) ----------------------------------------------------------------------------------------
 export interface ConnectedApp { id: string; name: string; kind: "app" | "phone"; prefix: string; scopes: string[];

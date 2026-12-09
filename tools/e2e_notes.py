@@ -2,6 +2,7 @@
 an @mention, a to-do ticked, a block dragged, search, and a voice note recorded through the simulator's microphone."""
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -138,14 +139,14 @@ def voice_note(page: Page, stack: Stack, base: str) -> list[str]:
 def record_from_app(page: Page, stack: Stack, base: str, last: str) -> list[str]:
     """Record on PIP from the app (LISTEN activity 7, no limit) and Stop (RECORD_STOP): the new page opens by itself."""
     status = stack.http.get("/api/v1/notes/record").json()
-    if not status["can_start"]:
-        return [f"notes: record on PIP from the app SKIPPED ({status['why']})"]
+    if not status["can_start"] or status.get("mic", {}).get("kind") != "pip":
+        return [f"notes: record on PIP from the app SKIPPED ({status['why'] or status.get('pip_why') or 'PIP not the mic'})"]
     page.goto(f"{base}/notes/{last}")
-    rec = page.get_by_role("region", name="Record on PIP")
-    rec.get_by_role("button", name="Record on PIP").click()
-    expect(rec.get_by_role("status")).to_contain_text("Recording on PIP", timeout=8000)
+    rec = page.get_by_role("complementary", name="Pages and folders")
+    rec.get_by_role("button", name="Record", exact=True).click()
+    expect(rec.get_by_role("button", name=re.compile(r"^Stop recording"))).to_be_visible(timeout=8000)
     time.sleep(5.5)  # the simulator streams the same recording as its microphone
-    rec.get_by_role("button", name="Stop").click()
+    rec.get_by_role("button", name=re.compile(r"^Stop recording")).click()
     page.wait_for_url(lambda u: "/notes/" in u and not u.rstrip("/").endswith(last), timeout=90_000)
     note = stack.http.get(f"/api/v1/notes/{page.url.rstrip('/').rsplit('/', 1)[-1]}").json()
     assert note["source"] == "pip" and len([w for w in ("key", "blue", "pot", "oil", "mower")

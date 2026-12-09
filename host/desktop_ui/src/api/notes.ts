@@ -30,10 +30,12 @@ export type NotePatch = {
   starred?: boolean; blocks?: Omit<NoteBlock, "position">[]; tag_hints?: string[];
 };
 
-/** A long note on PIP's microphone (GET /notes/record): idle, recording, transcribing, tidying, saved, empty, failed. */
+/** A long voice note (GET /notes/record): idle, recording, transcribing, tidying, saved, empty, failed. `mic` is
+    what a new one records on (the app's default microphone: PIP, or this PC's); `source` what this one records on. */
 export type NoteRecording = {
   state: "idle" | "recording" | "transcribing" | "tidying" | "saved" | "empty" | "failed";
   can_start: boolean; why: string; firmware?: string | null;
+  mic?: { kind: "pip" | "pc" | "none"; id?: string; name: string }; pip_why?: string; source?: "pip" | "pc";
   started?: number; seconds?: number; progress?: number; note_id?: string; title?: string; error?: string;
 };
 

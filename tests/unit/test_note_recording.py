@@ -10,6 +10,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from service.api import routes_desk
+from service.capture import pc
+from service.capture.pc import choose_mic
 from service.config import Settings
 from service.main import create_app
 from service.meetings.local_ai import LocalAI
@@ -164,10 +166,12 @@ def test_note_streams_go_to_the_recorder(manager) -> None:  # type: ignore[no-un
 def test_recording_from_the_app_needs_firmware_1_13(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
                  pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"))
+    monkeypatch.setattr(routes_desk, "list_sources", lambda: {"microphones": []})  # this PC has no microphone
     with TestClient(create_app(s)) as c:
         services = c.app.state.services  # type: ignore[attr-defined]
         r = c.get("/api/v1/notes/record").json()
-        assert r["state"] == "idle" and not r["can_start"] and r["why"] == "PIP isn't connected."
+        assert r["state"] == "idle" and not r["can_start"] and r["mic"]["kind"] == "none"
+        assert r["pip_why"] == "PIP isn't connected."
         assert c.post("/api/v1/notes/record/start").status_code == 409
         sent: list[tuple[int, bytes]] = []
 
@@ -178,8 +182,9 @@ def test_recording_from_the_app_needs_firmware_1_13(tmp_path, monkeypatch) -> No
         monkeypatch.setattr(services.link, "linked", True)
         monkeypatch.setattr(services.link, "telemetry", {"fw_ver": "1.12.0"})
         monkeypatch.setattr(services.link, "request", request)
+        assert "1.13.0" in c.get("/api/v1/notes/record").json()["pip_why"]
         r = c.post("/api/v1/notes/record/start")
-        assert r.status_code == 409 and "1.13.0" in r.json()["detail"] and sent == []  # never LISTEN 7 to old firmware
+        assert r.status_code == 409 and sent == []  # never LISTEN 7 to old firmware
         services.link.telemetry = {"fw_ver": "1.13.0"}
         assert c.get("/api/v1/notes/record").json()["can_start"]
         services.manager.timer.load(60_000, state="RUNNING")  # a focus step is running
@@ -195,3 +200,94 @@ def test_recording_from_the_app_needs_firmware_1_13(tmp_path, monkeypatch) -> No
         monkeypatch.setattr(services.link, "request", busy)
         assert c.post("/api/v1/notes/record/start").status_code == 409
         assert c.post("/api/v1/notes/record/stop").json()["detail"] == "PIP isn't recording."
+
+
+MICS = [{"id": "usb-1", "name": "USB Mic", "default": False, "bluetooth": False},
+        {"id": "built-in", "name": "Built-in Mic", "default": True, "bluetooth": False}]
+
+
+def test_the_default_microphone_is_pip_then_this_pcs() -> None:
+    assert choose_mic("pip", True, MICS) == {"kind": "pip", "name": "PIP"}
+    assert choose_mic("pip", False, MICS) == {"kind": "pc", "id": "built-in", "name": "Built-in Mic"}  # system default
+    assert choose_mic("usb-1", True, MICS)["id"] == "usb-1"  # a PC mic chosen as the default beats a connected PIP
+    assert choose_mic("gone", False, MICS)["id"] == "built-in"  # unplugged: the system default
+    assert choose_mic("", False, MICS[:1])["id"] == "usb-1"  # no system default: the first one
+    assert choose_mic("pip", False, [])["kind"] == "none"
+
+
+def test_without_pip_a_note_records_on_this_pcs_microphone(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                 pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"))
+    monkeypatch.setattr(routes_desk, "list_sources", lambda: {"microphones": MICS})
+    with TestClient(create_app(s)) as c:
+        services = c.app.state.services  # type: ignore[attr-defined]
+        r = c.get("/api/v1/notes/record").json()
+        assert r["can_start"] and r["mic"] == {"kind": "pc", "id": "built-in", "name": "Built-in Mic"}
+        calls: list[tuple[Any, ...]] = []
+        monkeypatch.setattr(services.pc_recorder, "start", lambda *a: calls.append(("start", *a)) or "x")
+        assert c.post("/api/v1/notes/record/start").status_code == 200
+        assert calls == [("start", "built-in", False, "", services.note_recorder)]  # mic only, into the note recorder
+        monkeypatch.setattr(type(services.pc_recorder), "active", property(lambda self: True))
+        services.pc_recorder.kind = "note"
+        monkeypatch.setattr(services.pc_recorder, "stop", lambda: calls.append(("stop",)) or "x")
+        assert c.post("/api/v1/notes/record/stop").status_code == 200 and calls[-1] == ("stop",)
+        services.pc_recorder.kind = "meeting"  # a meeting holds this PC's microphone
+        assert c.get("/api/v1/notes/record").json()["why"] == "A meeting is recording on this PC."
+        assert c.put("/api/v1/recording/default-mic", json={"mic": "usb-1"}).status_code == 200
+        assert services.settings.prefs()["default_mic"] == "usb-1"
+
+
+class _Mic:  # TEST DOUBLE: a soundcard microphone that hears silence
+    id, name = "built-in", "Built-in Mic"
+
+    def recorder(self, **_: Any) -> Any:
+        class Rec:
+            def __enter__(self) -> Any:
+                return self
+
+            def __exit__(self, *a: object) -> None:
+                return None
+
+            def record(self, numframes: int) -> np.ndarray:
+                time.sleep(numframes / SR)
+                return np.zeros((numframes, 1), dtype=np.float32)
+        return Rec()
+
+
+class _Sc:  # TEST DOUBLE: soundcard's module API
+    def get_microphone(self, mid: str, include_loopback: bool = False) -> _Mic:
+        assert not include_loopback, "a voice note never records the PC's sound"
+        return _Mic()
+
+    def default_microphone(self) -> _Mic:
+        return _Mic()
+
+
+def test_pc_recorder_feeds_a_note(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(pc, "_sc", lambda: _Sc())
+    got: list[tuple[str, Any]] = []
+
+    class Sink:
+        def start(self, sid: int, source: str = "", title: str = "") -> str:
+            got.append(("start", source))
+            return "rec-1"
+
+        def data(self, sid: int, pcm: bytes) -> None:
+            got.append(("data", len(pcm)))
+
+        def end(self, sid: int) -> None:
+            got.append(("end", sid))
+
+    class NoMeetings:
+        dir = "."
+
+        def __getattr__(self, name: str) -> Any:
+            raise AssertionError(f"a note must not touch the meetings ({name})")
+
+    r = pc.PcRecorder(NoMeetings(), lambda k, p: None)
+    assert r.start("built-in", True, "", sink=Sink()) == "rec-1"
+    assert r.status()["kind"] == "note" and not r.status()["pc_sound"]["on"]  # microphone only
+    time.sleep(0.8)
+    r.stop()
+    assert got[0] == ("start", "PC") and got[-1][0] == "end" and any(k == "data" for k, _ in got)
+    assert r.kind == "note" and not r.active
