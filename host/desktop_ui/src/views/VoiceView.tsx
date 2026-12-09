@@ -54,7 +54,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
           <p className="mb-1 text-xs font-semibold text-muted">Scheduled</p>
           <ul className="space-y-1.5">
             {plan.scheduled.map((s, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-2 text-[15px]">
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-2 text-sm">
                 <Pill kind={s.kind === "ALARM" ? "alarm" : s.kind === "REMINDER" ? "reminder" : "task"}>{s.kind[0] + s.kind.slice(1).toLowerCase()}</Pill>
                 <span className="flex-1 font-medium">{s.title}</span>
                 <span className="tabular text-xs text-muted">{s.due_local?.replace("T", " ") ?? s.when_text}</span>

@@ -49,7 +49,7 @@ export function Wizard({ open, onOpenChange, title, steps, step, onStep, onFinis
           <div className="mb-3 flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-semibold text-muted">{title}</p>
-              <D.Title className="text-xl font-extrabold tracking-tight">{s.title}</D.Title>
+              <D.Title className="text-xl font-extrabold">{s.title}</D.Title>
               {s.why ? <D.Description className="mt-1 text-sm text-muted">{s.why}</D.Description>
                 : <D.Description className="sr-only">{s.title}</D.Description>}
             </div>
@@ -58,7 +58,7 @@ export function Wizard({ open, onOpenChange, title, steps, step, onStep, onFinis
           <ol aria-label="Steps" className="mb-4 flex gap-1.5">
             {steps.map((st, k) => (
               <li key={k} title={st.title} aria-current={k === i ? "step" : undefined}
-                className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
+                className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold",
                   k < i ? "bg-ok text-paper" : k === i ? "bg-accent text-on-accent" : "bg-paper-2 text-muted")}>
                 {k < i ? <Check size={12} aria-hidden /> : k + 1}</li>))}
           </ol>
@@ -95,7 +95,7 @@ export function Choice({ selected, onClick, icon, title, hint, badge }: {
         selected ? "border-ink bg-surface" : "border-line bg-surface/50 hover:bg-surface")}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="flex-1"><span className="flex items-center gap-2 font-semibold">{title}
-        {badge && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11px] text-ok">{badge}</span>}</span>
+        {badge && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs text-ok">{badge}</span>}</span>
         <span className="text-sm text-muted">{hint}</span></span>
     </button>
   );

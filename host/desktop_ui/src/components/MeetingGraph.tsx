@@ -364,7 +364,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
           <p className="font-semibold text-ink">{tip.kind === "summary" ? tip.label.replace(/^Summary · /, "Summary of ") : tip.label}</p>
           <p className="text-muted">{describe(tip)}</p>
           {(tip.aliases?.length ?? 0) > 0 && <p className="text-muted">Also: {tip.aliases!.join(" · ")}</p>}
-          <p className="mt-0.5 text-[11px] text-muted">{tip.kind === "meeting" || tip.kind === "summary"
+          <p className="mt-0.5 text-xs text-muted">{tip.kind === "meeting" || tip.kind === "summary"
             ? "Click to read · double-click to open" : "Click to see its meetings"}</p>
         </div>
       )}
@@ -377,7 +377,7 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
         <button type="button" className="grid h-9 w-9 place-items-center text-ink-2 hover:bg-paper-2" onClick={fit}
           aria-label="Fit the whole graph" title="Fit everything (0)"><Maximize2 size={15} aria-hidden /></button>
       </div>
-      <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded-lg bg-paper/85 px-2 py-1 text-[11px] text-muted md:block">
+      <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded-lg bg-paper/85 px-2 py-1 text-xs text-muted md:block">
         Drag to move · scroll to zoom · click a dot to read it · double-click a meeting to open it</p>
     </div>
   );
@@ -414,7 +414,7 @@ const KIND_ICON: Record<GraphNodeKind, LucideIcon> = {
 
 function KindChip({ kind }: { kind: GraphNodeKind }) {
   const Icon = KIND_ICON[kind];
-  return <span className="inline-flex items-center gap-1.5 text-[11px] font-bold" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
+  return <span className="inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
     <Icon size={12} aria-hidden />{KINDS[kind].name}</span>;
 }
 
@@ -434,7 +434,7 @@ function PanelHeader({ node, title, sub, onClose, actions }: {
         <button type="button" onClick={onClose} aria-label="Close the preview" title="Close (Esc)"
           className="-mr-1 -mt-1 rounded-lg p-1 text-muted hover:bg-paper-2 hover:text-ink"><X size={15} aria-hidden /></button>
       </div>
-      <h2 className="mt-1 text-lg font-extrabold leading-snug tracking-tight">{title}</h2>
+      <h2 className="mt-1 text-lg font-extrabold leading-snug">{title}</h2>
       {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
       {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -477,14 +477,14 @@ function TranscriptPreview({ node, graph, onPick, onOpen, onClose }: PreviewProp
                   <div className="relative mb-2">
                     <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
                     <Input aria-label="Find in this transcript" placeholder="Find in transcript…" value={q} onChange={(e) => setQ(e.target.value)}
-                      className="h-8 pl-8 text-[13px]" />
+                      className="h-8 pl-8 text-xs" />
                   </div>
-                  <p className="mb-1 text-[11px] text-muted" aria-live="polite">{q.trim() ? `${shown.length} of ${turns.length} turns` : `${turns.length} turns`}</p>
+                  <p className="mb-1 text-xs text-muted" aria-live="polite">{q.trim() ? `${shown.length} of ${turns.length} turns` : `${turns.length} turns`}</p>
                   <ol className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1" aria-label="Transcript">
                     {shown.map((t, i) => (
-                      <li key={i} className="text-[13px] leading-relaxed">
+                      <li key={i} className="text-xs leading-relaxed">
                         <p className="flex items-baseline gap-2"><span className="font-bold" style={{ color: speakerColor(t.key) }}>{t.name}</span>
-                          <span className="tabular text-[11px] text-muted">{clock(t.start)}</span></p>
+                          <span className="tabular text-xs text-muted">{clock(t.start)}</span></p>
                         <p className="text-ink-2">{t.text}</p>
                       </li>))}
                   </ol>
@@ -509,7 +509,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
           <Button size="sm" variant="primary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
           <Button size="sm" onClick={() => onPick(`meeting:${mid}`)}><FileText size={14} aria-hidden /> Transcript</Button>
         </>} />
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1 text-[13px] leading-relaxed">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1 text-xs leading-relaxed">
         {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading summary…</p>
           : !s ? <p className="text-sm text-muted">This summary isn't available any more.</p> : (<>
             {s.outcome && <p className="rounded-lg bg-accent-soft/60 px-3 py-2"><b>Outcome: </b>{s.outcome}</p>}
@@ -524,10 +524,10 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
                 const closed = a.done || (a.status && a.status !== "new");
                 return <li key={i} className={cn("rounded-lg bg-paper-2 px-2.5 py-1.5", closed && "text-muted")}>
                   <p className={cn(a.done && "line-through")}>{a.task}</p>
-                  <p className="text-[11px] text-muted">{[a.owner, a.due_date ?? a.due, a.status && a.status !== "new" ? a.status : a.done ? "done" : null]
+                  <p className="text-xs text-muted">{[a.owner, a.due_date ?? a.due, a.status && a.status !== "new" ? a.status : a.done ? "done" : null]
                     .filter(Boolean).join(" · ") || "open"}</p></li>;
               })}</ul>
-              <p className="mt-1.5 text-[11px] text-muted">Turn these into tasks or reminders from the meeting page.</p></section>}
+              <p className="mt-1.5 text-xs text-muted">Turn these into tasks or reminders from the meeting page.</p></section>}
           </>)}
       </div>
     </>
@@ -601,9 +601,9 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
 
 function Guide({ counts }: { counts: MeetingGraph["counts"] }) {
   return (
-    <div className="space-y-4 text-[13px] leading-relaxed text-ink-2">
+    <div className="space-y-4 text-xs leading-relaxed text-ink-2">
       <div>
-        <h2 className="text-lg font-extrabold tracking-tight text-ink">Explore your meetings</h2>
+        <h2 className="text-lg font-extrabold text-ink">Explore your meetings</h2>
         <p className="mt-1">Pick any dot to read it here. Links show which meetings share people and topics — the same links your
           Obsidian notes make.</p>
       </div>
@@ -727,7 +727,7 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
                       onMouseDown={(e) => { e.preventDefault(); choose(n); }} onMouseEnter={() => setActive(i)}
                       className={cn("flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm", i === active && "bg-paper-2")}>
                       <Swatch kind={n.kind} /><span className="min-w-0 flex-1 truncate">{n.label}</span>
-                      <span className="shrink-0 text-[11px] text-muted">{n.kind === "meeting" ? (n.started_at ? shortDate(n.started_at) : "") : describe(n)}</span>
+                      <span className="shrink-0 text-xs text-muted">{n.kind === "meeting" ? (n.started_at ? shortDate(n.started_at) : "") : describe(n)}</span>
                     </li>))}
               </ul>
             )}

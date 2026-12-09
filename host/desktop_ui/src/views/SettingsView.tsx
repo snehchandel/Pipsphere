@@ -40,7 +40,7 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0">
-      <h1 className="text-[28px] font-bold leading-tight">{title}</h1>
+      <h1 className="page-title">{title}</h1>
       <p className="mb-5 mt-1 text-sm text-muted">{hint}</p>
       <div className="grid gap-5 xl:grid-cols-2">{children}</div>
     </section>

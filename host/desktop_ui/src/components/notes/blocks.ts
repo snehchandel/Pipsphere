@@ -119,3 +119,50 @@ export function forSave(blocks: Block[]): Omit<NoteBlock, "position">[] {
     ...(tone ? { tone } : {}), ...(inner ? { inner } : {}),
   }));
 }
+
+/** A page as Markdown text (what "Copy page" and Ctrl+A, Ctrl+C put on the clipboard). */
+export function toMarkdown(blocks: Block[]): string {
+  return blocks.map((b, i) => {
+    const pad = "  ".repeat(b.indent ?? 0);
+    switch (b.kind) {
+      case "h1": return `# ${b.body}`;
+      case "h2": return `## ${b.body}`;
+      case "h3": return `### ${b.body}`;
+      case "bullet": return `${pad}- ${b.body}`;
+      case "numbered": return `${pad}${numberOf(blocks, i)}. ${b.body}`;
+      case "todo": return `${pad}- [${b.checked ? "x" : " "}] ${b.body}`;
+      case "quote": case "callout": return `> ${b.body}`;
+      case "divider": return "---";
+      case "code": return `\`\`\`${b.lang ?? ""}\n${b.body}\n\`\`\``;
+      case "toggle": return b.inner ? `${b.body}\n${b.inner}` : b.body;
+      default: return b.body;
+    }
+  }).join("\n\n");
+}
+
+/** Pasted text with line breaks as blocks: "# ", "- ", "1. ", "- [ ] ", "> ", "---" and ``` fences keep their kind. */
+export function fromText(text: string): Block[] {
+  const out: Block[] = [];
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const fence = /^```(.*)$/.exec(line.trim());
+    if (fence) {
+      const code: string[] = [];
+      i += 1;
+      while (i < lines.length && !/^```\s*$/.test(lines[i].trim())) { code.push(lines[i]); i += 1; }
+      out.push(blank("code", code.join("\n"), { lang: fence[1].trim() }));
+      continue;
+    }
+    if (!line.trim()) continue;
+    const lead = /^ */.exec(line)![0].length;
+    const body = line.trim();
+    const sc = shortcut(body);
+    if (!sc) { out.push(blank("paragraph", body)); continue; }
+    const extra: Partial<Block> = {};
+    if (LIST_KINDS.includes(sc.kind) && lead >= 2) extra.indent = Math.min(MAX_INDENT, Math.floor(lead / 2));
+    if (sc.checked) extra.checked = true;
+    out.push(blank(sc.kind, sc.kind === "divider" ? "" : sc.rest, extra));
+  }
+  return out;
+}

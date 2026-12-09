@@ -20,7 +20,7 @@ export function ProgressBars({ stats }: { stats: FocusStats }) {
               <div className={cn("w-full rounded-t-[4px]", d.steps ? (today ? "bg-accent" : "bg-ok") : "bg-paper-2")}
                 style={{ height: `${d.steps ? Math.max(10, (d.steps / top) * 100) : 6}%` }} />
             </div>
-            <span className={cn("tabular text-[10px]", today ? "font-semibold text-ink" : "text-muted")}>
+            <span className={cn("tabular text-xs", today ? "font-semibold text-ink" : "text-muted")}>
               {new Date(`${d.date}T12:00:00`).toLocaleDateString([], { weekday: "narrow" })}</span>
           </div>);
       })}

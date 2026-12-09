@@ -1,3 +1,4 @@
+import ChatView from "./views/ChatView";
 import { useEffect, useState } from "react";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api/client";
@@ -79,6 +80,7 @@ export default function App() {
         <Route path="/meetings" element={<MeetingsView />} />
         <Route path="/meetings/ask" element={<MeetingChatView />} />
         <Route path="/meetings/ask/:id" element={<MeetingChatView />} />
+        <Route path="/chat/:id" element={<ChatView />} />
         <Route path="/alarms" element={<AlarmsView />} />
         <Route path="/device" element={<DeviceView />} />
         <Route path="/settings" element={<SettingsView />} />

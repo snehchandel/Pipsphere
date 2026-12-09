@@ -90,7 +90,7 @@ export function DateStrip({ selected, onSelect, busy }: {
                   : isSel ? "bg-ink text-paper"
                     : isToday ? "text-today ring-2 ring-inset ring-today hover:bg-today-soft"
                       : "text-muted hover:bg-paper-2 hover:text-ink")}>
-              <span className={cn("h-4 text-[11px] font-bold leading-4", !isSel && "text-today")}>{month}</span>
+              <span className={cn("h-4 text-xs font-bold leading-4", !isSel && "text-today")}>{month}</span>
               <span className="text-sm font-semibold">{wd}</span>
               <span className="tabular text-2xl font-bold leading-tight">{d.getDate()}</span>
               <span aria-hidden className={cn("mt-1 h-1.5 w-1.5 rounded-full",
@@ -147,7 +147,7 @@ function MonthPicker({ selected, onSelect }: { selected: string; onSelect: (iso:
               <ChevronRight size={17} aria-hidden /></button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center">
-            {WEEKDAYS.map((w) => <span key={w} className="pb-1 text-[11px] font-semibold text-muted">{w}</span>)}
+            {WEEKDAYS.map((w) => <span key={w} className="pb-1 text-xs font-semibold text-muted">{w}</span>)}
             {cells.map((iso) => {
               const inMonth = iso.startsWith(month);
               const isSel = iso === selected;

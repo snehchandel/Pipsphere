@@ -17,7 +17,7 @@ const buttonVariants = cva(
         ghost: "text-ink-2 hover:bg-paper-2",
         danger: "border border-line-strong bg-transparent text-danger hover:bg-danger-soft",
       },
-      size: { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
+      size: { sm: "h-8 px-3 text-xs", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
     },
     defaultVariants: { variant: "outline", size: "md" },
   },

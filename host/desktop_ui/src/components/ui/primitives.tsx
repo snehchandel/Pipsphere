@@ -46,7 +46,7 @@ export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
 }
 
 export function Label({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1 block text-[13px] font-semibold text-ink-2", className)} {...p} />;
+  return <label className={cn("mb-1 block text-xs font-semibold text-ink-2", className)} {...p} />;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -117,9 +117,9 @@ export function Dial({ remainingMs, totalMs, running, label, size = 104, ariaLab
   return (
     <PieTimer remainingMs={remainingMs} totalMs={totalMs} size={size} tone={tone} hubClass={hubClass}
       ariaLabel={`${ariaLabel}: ${label}`} hub={<>
-        <span className="tabular font-mono font-semibold leading-none tracking-tight" style={{ fontSize: size * 0.16 }}>
+        <span className="tabular font-mono font-semibold leading-none" style={{ fontSize: size * 0.16 }}>
           {label}</span>
-        <span className="meta mt-0.5 !text-[10px]">{caption ?? (running ? "left" : "paused")}</span>
+        <span className="meta mt-0.5 !text-xs">{caption ?? (running ? "left" : "paused")}</span>
       </>} />
   );
 }
@@ -151,8 +151,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[28px] font-bold leading-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="page-title">{title}</h1>
+        {subtitle && <p className="mt-1 text-base text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -199,15 +199,15 @@ export function FocusReadout({ label, hero, unit, title, caption, meter, meterLa
 }) {
   return (
     <div data-testid={testId} className={cn("rounded-[18px] bg-paper-2 px-5 py-4", className)}>
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-today"><LitDot /> {label}</p>
+      <p className="flex items-center gap-2 text-xs font-semibold text-today"><LitDot /> {label}</p>
       <div className="mt-2 flex flex-wrap items-end gap-x-5 gap-y-2">
-        <p className="tabular font-mono text-[40px] font-semibold leading-none tracking-tight text-ink">{hero}
-          {unit && <span className="ml-1.5 font-sans text-[15px] font-semibold tracking-normal text-muted">{unit}</span>}</p>
+        <p className="tabular font-mono text-hero font-semibold leading-none text-ink">{hero}
+          {unit && <span className="ml-1.5 font-sans text-sm font-semibold tracking-normal text-muted">{unit}</span>}</p>
         <div className="min-w-0 flex-1 pb-0.5">
           {title && (onOpen
-            ? <button type="button" onClick={onOpen} className="block max-w-full text-left text-[17px] font-bold leading-snug text-ink [overflow-wrap:anywhere] hover:underline">{title}</button>
-            : <p className="text-[17px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{title}</p>)}
-          {caption && <p className="tabular mt-0.5 text-[13px] text-muted">{caption}</p>}
+            ? <button type="button" onClick={onOpen} className="block max-w-full text-left text-lg font-bold leading-snug text-ink [overflow-wrap:anywhere] hover:underline">{title}</button>
+            : <p className="text-lg font-bold leading-snug text-ink [overflow-wrap:anywhere]">{title}</p>)}
+          {caption && <p className="tabular mt-0.5 text-xs text-muted">{caption}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

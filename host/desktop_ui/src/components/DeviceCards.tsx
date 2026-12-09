@@ -64,7 +64,7 @@ export function ConnectionCard() {
       </form>
       <p className="mt-3 text-xs text-muted">No PC app at hand? On PIP, hold <b>BOOT</b> for a second on the home screen and pick
         <b> Wi-Fi with my phone</b>: scan the QR code on its screen and choose your network on your phone.</p>
-      {!(n?.paired_on_pc && w.paired) && <PairOverWifi onDone={() => void api.network().then(setN)} />}
+      {!(n?.paired_on_pc && w.paired) && <PairOverWifi onDone={() => void api.network().then(setN).catch(() => undefined)} />}
     </Card>
   );
 }

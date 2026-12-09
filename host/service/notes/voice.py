@@ -8,7 +8,8 @@ never spoken, or many words that weren't, or half the words gone - and keeps the
 plan, and nothing switches to a paid service on its own.
 
 The words as heard are kept with the note (`raw_transcript`), and tags are suggested from the user's own tags,
-their other notes and the meeting topics (tagging.py) - offered, not applied."""
+their other notes and the meeting topics (tagging.py). The best three are applied to the new page as it is saved
+(the user can remove any); the next ones stay in `tag_hints` as one-click suggestions."""
 from __future__ import annotations
 
 import logging
@@ -35,7 +36,8 @@ SYSTEM = (
     "- Keep every fact, name, number and date exactly as said. Never add facts, names, dates, numbers, advice or a "
     "summary that was not said. If something is unclear, keep it as said.\n"
     "- title: 2 to 6 words naming what the note is about, using the speaker's words.\n"
-    "- tags: at most 3, chosen only from the list of known tags given. An empty list is fine.\n"
+    "- tags: 1 to 3 short tags (one or two words, lower case) for the main subjects. Prefer a tag from the list "
+    "of known tags given; make a new one only when none fits.\n"
     "Answer with JSON only.")
 SCHEMA = {"type": "object", "properties": {
     "title": {"type": "string"}, "markdown": {"type": "string"},
@@ -142,6 +144,7 @@ class VoiceNotes:
         else:
             known = [t["name"] for t in self.tags.list()][:60] + self._topics()[:30]
             allowed = {k.lower(): k for k in known}
+            seen_tags: set[str] = set()
             pieces = parts(cleaned)
             bodies, misses, ai_title = [], [], ""
             for i, piece in enumerate(pieces):
@@ -155,8 +158,11 @@ class VoiceNotes:
                 bodies.append(str(out.get("markdown")).strip())
                 ai_title = ai_title or str(out.get("title") or "").strip()[:80]
                 for t in out.get("tags") or []:
-                    if str(t).lower() in allowed and allowed[str(t).lower()] not in ai_tags:
-                        ai_tags.append(allowed[str(t).lower()])
+                    name = re.sub(r"\s+", " ", str(t)).strip().strip("#").lower()[:32]
+                    if len(name) < 3 or name in seen_tags:
+                        continue
+                    seen_tags.add(name)
+                    ai_tags.append(allowed.get(name, name))
             if len(misses) < len(pieces):
                 body = md.to_markdown(md.from_markdown("\n\n".join(bodies)))  # one canonical Markdown
                 title, ai_tags = ai_title or title, ai_tags[:3]
@@ -176,7 +182,12 @@ class VoiceNotes:
         for s in self.candidates(None, t["title"], md.plain_text(t["markdown"])):
             if s["name"].lower() not in {h.lower() for h in hints}:
                 hints.append(s["name"])
+        chosen, left = hints[:3], hints[3:6]  # the AI's tags first, then the best matches from the user's own notes
         note = self.store.create(t["title"], folder_id, icon="mic", body_md=t["markdown"], source=source,
-                                 raw_transcript=spoken.strip(), tag_hints=hints[:5])
+                                 raw_transcript=spoken.strip(), tag_hints=left)
+        try:
+            note["tags"] = self.tags.set_item("note", note["id"], chosen) if chosen else []
+        except Exception as e:  # tags are a convenience, never a reason to lose the note
+            log.warning("voice note: couldn't tag the new page: %s", e)
         note["engine"], note["engine_note"] = t["engine"], t["note"]
         return note

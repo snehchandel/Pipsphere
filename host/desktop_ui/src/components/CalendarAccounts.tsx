@@ -49,7 +49,7 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
         ? <p role="status" className="mt-3 rounded-[10px] bg-today-soft px-3 py-2 text-sm text-today">Not syncing: {a.last_error}</p>
         : <p className="mt-3 text-sm text-muted">{synced(a.last_sync_at)}</p>}
 
-      <p className="mb-1.5 mt-3 text-[13px] font-semibold text-ink">Shown in PIP</p>
+      <p className="mb-1.5 mt-3 text-xs font-semibold text-ink">Shown in PIP</p>
       <div className="flex flex-wrap gap-1.5">
         {a.calendars.map((c) => {
           const on = !!c.selected;

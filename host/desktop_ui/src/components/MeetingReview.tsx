@@ -95,7 +95,7 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
   return (
     <li className={cn("group grid grid-cols-[46px_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_60px]",
       playing ? "bg-accent-soft/70" : hit ? "bg-highlight" : "hover:bg-paper-2/60")} data-testid="segment">
-      <button className="tabular pt-1 text-left text-[11px] text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
+      <button className="tabular pt-1 text-left text-xs text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
         aria-label={`Play from ${clock(seg.start_s)}`}>[{clock(seg.start_s)}]</button>
       <div className="min-w-0">
         <select aria-label="Speaker of this line" value={seg.speaker_key}
@@ -110,7 +110,7 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
           <Textarea autoFocus value={text} className="min-h-16" onChange={(e) => setText(e.target.value)} onBlur={() => void save()}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void save(); } if (e.key === "Escape") { setText(seg.text); setEdit(false); } }} />
         ) : (
-          <p className="flex gap-1 text-[15px] leading-relaxed">
+          <p className="flex gap-1 text-sm leading-relaxed">
             <span className="flex-1">{seg.text}</span>
             <button className="h-6 shrink-0 rounded p-1 text-muted opacity-0 hover:text-ink group-hover:opacity-100 focus:opacity-100"
               aria-label="Edit this line" onClick={() => setEdit(true)}><Pencil size={13} /></button>
@@ -221,7 +221,7 @@ function TrimDialog({ m, at, seek, onOpenChange, onDone }: {
           <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: pct(start) }} aria-hidden />
           <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `calc(${pct(end)} - 2px)` }} aria-hidden />
         </div>
-        <div className="flex justify-between text-[11px] text-muted tabular"><span>0:00</span><span>{clock(total)}</span></div>
+        <div className="flex justify-between text-xs text-muted tabular"><span>0:00</span><span>{clock(total)}</span></div>
         <p className="text-sm tabular" role="status">{problem ? <span className="text-danger">{problem}</span> : <>
           Keeps <b>{clock(start)}–{clock(end)}</b> ({clock(end - start)} of {clock(total)})
           {start >= 1 && <>; takes off the first <b>{clock(start)}</b>{m.segments.length > 0 && ` (${lines(before)})`}</>}
@@ -296,7 +296,7 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
   if (!s) return null;
   const toSec = (at?: string | null) => { const x = at?.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); return x ? Number(x[1] ?? 0) * 3600 + Number(x[2]) * 60 + Number(x[3]) : null; };
   return (
-    <article className="text-[15px] leading-relaxed">
+    <article className="text-sm leading-relaxed">
       <p><b>Summary</b> {s.summary}</p>
       {s.outcome && <p className="mt-2 rounded-lg bg-paper-2 px-3 py-2 text-sm"><b>Outcome:</b> {s.outcome}</p>}
       {s.sections?.length ? s.sections.map((sec) => (
@@ -532,7 +532,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
     <div className="min-w-0">
       <div className="mb-3 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <Input aria-label="Meeting title" value={title} className="h-auto border-transparent bg-transparent px-1 py-0.5 text-xl font-extrabold tracking-tight hover:border-line"
+          <Input aria-label="Meeting title" value={title} className="h-auto border-transparent bg-transparent px-1 py-0.5 text-xl font-extrabold hover:border-line"
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => { if (title.trim() && title !== m.title) void act("title", () => api.patchMeeting(m.id, { title: title.trim() })); }} />
           <p className="px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span>{aside > 0 && <> (trimmed; {clock(aside)} set aside)</>} · {SOURCE[m.source] ?? m.source}

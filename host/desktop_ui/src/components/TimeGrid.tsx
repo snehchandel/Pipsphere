@@ -81,7 +81,7 @@ function AllDay({ day, selectedId, onSelect, onToggle, narrow, today = false }: 
           className={cn("flex cursor-pointer items-start gap-2 rounded-[10px] px-2 py-1.5 text-left", CARD[i.kind],
             selectedId === i.id && "ring-2 ring-ink")}>
           {!narrow && <span className="mt-px"><KindMark item={i} size={14} onToggle={onToggle && (() => onToggle(i, day.date))} /></span>}
-          <span className={cn("line-clamp-2 min-w-0 flex-1 break-words text-[12px] font-semibold leading-[15px]",
+          <span className={cn("line-clamp-2 min-w-0 flex-1 break-words text-xs font-semibold leading-[15px]",
             i.done && "text-done line-through")}>{i.title}</span>
         </div>
       ))}
@@ -215,10 +215,10 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
           onPointerDown={(e) => begin(e, item, date, "top")} />}
         {!narrow && <span className="mt-px"><KindMark item={item} size={14} onToggle={onToggle && (() => onToggle(item, date))} /></span>}
         <span className="min-w-0 flex-1">
-          <span className={cn("block break-words text-[12px] font-semibold leading-[15px]", item.done && "text-done line-through")}
+          <span className={cn("block break-words text-xs font-semibold leading-[15px]", item.done && "text-done line-through")}
             style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" }}>
             {item.title}</span>
-          <span className={cn("mt-0.5 flex items-center gap-1 text-[11px] leading-4",
+          <span className={cn("mt-0.5 flex items-center gap-1 text-xs leading-4",
             item.done ? "text-done" : item.kind === 4 ? "opacity-80" : "font-medium text-today")}>
             <span className="tabular truncate">{range}</span>
             {item.recurring && <Repeat size={11} aria-hidden className="shrink-0" />}
@@ -246,10 +246,10 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
                 <div aria-current={today ? "date" : undefined}
                   className={cn("flex items-center gap-2 rounded-[12px] px-2 py-1.5",
                     today ? "bg-today text-on-today shadow-card" : "text-ink")}>
-                  <span className="tabular text-[24px] font-bold leading-none tracking-tight">{dt.getDate()}</span>
+                  <span className="tabular text-2xl font-bold leading-none">{dt.getDate()}</span>
                   <span className="min-w-0 leading-tight">
-                    <span className={cn("block text-[13px] font-bold", !today && "text-ink-2")}>{today ? "Today" : wd}</span>
-                    {today && <span className="block text-[11px] font-semibold opacity-85">
+                    <span className={cn("block text-xs font-bold", !today && "text-ink-2")}>{today ? "Today" : wd}</span>
+                    {today && <span className="block text-xs font-semibold opacity-85">
                       {wd} · <span className="tabular">{fmtTime(nowMin)}</span></span>}
                   </span>
                   <span className="ml-auto"><DayRing items={d.items} lit={today} /></span>
@@ -260,7 +260,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
         </div>
         {/* no lines anywhere: the anytime band is a soft fill, hours are spacing and their labels */}
         <div className="mb-2 grid rounded-[12px] bg-paper-2/60" style={{ gridTemplateColumns: cols }}>
-          <div className="py-2.5 pr-2 text-right text-[11px] font-semibold leading-tight text-muted">Anytime</div>
+          <div className="py-2.5 pr-2 text-right text-xs font-semibold leading-tight text-muted">Anytime</div>
           {days.map((d) => <AllDay key={d.date} day={d} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle}
             narrow={days.length > 5} today={d.date === todayIso()} />)}
         </div>
@@ -268,7 +268,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
           <div className="grid" style={{ gridTemplateColumns: cols }}>
             <div>
               {hours.map((h) => (
-                <div key={h} className="pr-2 text-right text-[12px] font-medium text-muted" style={{ height: HOUR_PX }}>
+                <div key={h} className="pr-2 text-right text-xs font-medium text-muted" style={{ height: HOUR_PX }}>
                   <span className="tabular relative -top-2">{h === startH ? "" : fmtHour(h)}</span></div>
               ))}
             </div>
@@ -291,7 +291,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
                 {d.date === todayIso() && nowMin / 60 >= startH && nowMin / 60 <= endH && (
                   <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-today"
                     style={{ top: (nowMin / 60 - startH) * HOUR_PX }}>
-                    <span className="tabular absolute -top-[10px] right-1 rounded-full bg-today px-1.5 text-[10px] font-bold leading-[18px] text-on-today shadow-card">
+                    <span className="tabular absolute -top-[10px] right-1 rounded-full bg-today px-1.5 text-xs font-bold leading-[18px] text-on-today shadow-card">
                       {fmtTime(nowMin)}</span>
                     <span className="absolute -left-[5px] -top-[6px] h-2.5 w-2.5 rounded-full bg-today ring-2 ring-surface" /></div>
                 )}

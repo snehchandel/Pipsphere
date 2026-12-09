@@ -12,6 +12,7 @@ class WsHub:
     def __init__(self) -> None:
         self.clients: set[WebSocket] = set()
         self.loop: asyncio.AbstractEventLoop | None = None
+        self._tasks: set[asyncio.Task[None]] = set()
 
     def bind(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
@@ -26,7 +27,9 @@ class WsHub:
         except RuntimeError:
             running = None
         if running is self.loop:
-            self.loop.create_task(self._broadcast(msg))
+            task = self.loop.create_task(self._broadcast(msg))
+            self._tasks.add(task)  # the loop holds tasks weakly: keep it until it has been sent
+            task.add_done_callback(self._tasks.discard)
         else:
             asyncio.run_coroutine_threadsafe(self._broadcast(msg), self.loop)
 

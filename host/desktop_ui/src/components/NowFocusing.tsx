@@ -117,7 +117,7 @@ export function NowFocusing() {
         ) : (
           <div className="flex h-[104px] w-[104px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-ok-line text-ok">
             <span className="tabular font-mono text-2xl font-semibold">{doneCount}/{n}</span>
-            <span className="meta !text-[11px] !text-ok">steps done</span>
+            <span className="meta !text-xs !text-ok">steps done</span>
           </div>
         )}
       </div>

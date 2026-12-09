@@ -53,7 +53,7 @@ export default function DeviceView() {
   return (
     <>
       <PageHeader title="PIP device" subtitle="A live mirror of PIP's reflective screen, pixel for pixel." actions={
-        <span className="inline-flex items-center gap-2 rounded-[var(--radius-tag)] bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink-2">
+        <span className="inline-flex items-center gap-2 rounded-[var(--radius-tag)] bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
           <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${linked ? "bg-ok" : "border-2 border-line-strong"}`} />{linked ? (isSim ? "Linked · simulator" : "Linked · PIP") : "Not linked"}</span>} />
       {/* the mirror column is as wide as the mirror; long help text wraps instead of widening it */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,41rem)_minmax(20rem,1fr)]">

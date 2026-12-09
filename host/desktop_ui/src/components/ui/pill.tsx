@@ -29,7 +29,7 @@ export function Pill({ kind, children, title, className, icon = true }: {
   const s = STYLE[kind];
   const Icon = s.icon;
   return (
-    <span title={title} className={cn("inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-2 py-px text-[12px] font-semibold leading-5",
+    <span title={title} className={cn("inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-2 py-px text-xs font-semibold leading-5",
       s.cls, className)}>
       {icon && <Icon size={12} aria-hidden className="shrink-0" />}
       <span className="truncate">{children ?? s.label}</span>

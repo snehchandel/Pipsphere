@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, Folder as FolderIcon, FolderPlus, House, Keyboard, ListTodo, Mic, Moon, NotebookPen, NotebookTabs, Search, Settings, Sun, Sunrise, Users, X } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, Folder as FolderIcon, FolderPlus, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, NotebookTabs, Search, Settings, Sun, Sunrise, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -9,6 +9,7 @@ import { deleteChat, openChat, useChats } from "../lib/chats";
 import { useTheme } from "../lib/theme";
 import { usePlanJob } from "../lib/planning";
 import { cn } from "../lib/utils";
+import { AskPipDock } from "./AskPipDock";
 import { PipMark } from "./PipMark";
 import { PlanningNotice } from "./PlanningNotice";
 import { SearchPalette, useSearchHotkey } from "./SearchPalette";
@@ -64,41 +65,42 @@ function NoteRail() {
     <div className="mt-4 hidden min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t border-side-line pt-3 lg:flex">
       <div>
         <div className="flex items-center justify-between pr-1">
-          <p className="px-3 pb-1 text-[11px] font-semibold text-side-muted">Folders</p>
+          <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Folders</p>
           <button type="button" aria-label="New folder" title="New folder" onClick={() => void newFolder()}
             className="grid h-6 w-6 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink">
             <FolderPlus size={13} aria-hidden /></button>
         </div>
-        {folders.length === 0 && <p className="px-3 text-[12px] text-side-muted">Group notes, tasks and reminders.</p>}
+        {folders.length === 0 && <p className="px-3 text-xs text-side-muted">Group notes, tasks and reminders.</p>}
         {folders.map((f) => {
           const n = f.counts.notes + f.counts.tasks + f.counts.reminders;
           return (
             <NavLink key={f.id} to={`/folders/${f.id}`} title={`${f.name}: ${f.counts.tasks} open tasks, ${f.counts.notes} notes, ${f.counts.reminders} reminders`}
-              className={({ isActive }) => cn("flex items-center gap-2 rounded-[10px] px-3 py-1 text-[13px] hover:bg-side-hover hover:text-side-ink",
+              className={({ isActive }) => cn("flex items-center gap-2 rounded-[10px] px-3 py-1 text-xs hover:bg-side-hover hover:text-side-ink",
                 isActive ? "bg-side-active font-semibold text-side-ink" : "text-side-ink-2")}>
               <FolderIcon size={13} aria-hidden className="shrink-0 text-side-muted" />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
-              {n > 0 && <span className="tabular text-[11px] text-side-muted">{n}</span>}
+              {n > 0 && <span className="tabular text-xs text-side-muted">{n}</span>}
             </NavLink>);
         })}
       </div>
       {fav.length > 0 && <div>
-        <p className="px-3 pb-1 text-[11px] font-semibold text-side-muted">Favorites</p>
+        <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Favorites</p>
         {fav.map((n) => (
           <NavLink key={n.id} to={`/notes/${n.id}`} title={n.title}
-            className="block truncate rounded-[10px] px-3 py-1 text-[13px] text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
+            className="block truncate rounded-[10px] px-3 py-1 text-xs text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
             {n.title}</NavLink>))}
       </div>}
       {(threads.length > 0 || recent.length > 0) && <div>
-        <p className="px-3 pb-1 text-[11px] font-semibold text-side-muted">Recent</p>
+        <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Recent</p>
         {threads.slice(0, 8).map((t) => (
           <div key={t.id} className="flex items-center gap-0.5 pr-1">
-            {/* a question about meetings opens on its own page; Ask PIP chats and day readouts open on Today */}
+            {/* a question about meetings opens on its own page; Ask PIP chats open on their own page, day readouts on Today */}
             <button type="button" title={t.kind === "meeting" ? `Meetings · ${t.title}` : t.title}
-              onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : "/"); }}
-              className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-3 py-1 text-left text-[13px] hover:bg-side-hover hover:text-side-ink",
+              onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : t.kind === "ask" ? `/chat/${encodeURIComponent(t.id)}` : "/"); }}
+              className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-3 py-1 text-left text-xs hover:bg-side-hover hover:text-side-ink",
                 openId === t.id ? "font-semibold text-side-today" : "text-side-ink-2")}>
               {t.kind === "meeting" && <Users size={12} aria-hidden className="shrink-0 text-side-muted" />}
+              {t.kind === "ask" && <MessagesSquare size={12} aria-hidden className="shrink-0 text-side-muted" />}
               <span className="truncate">{t.title}</span></button>
             <button type="button" aria-label={`Delete ${t.title}`} title="Delete this chat"
               className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink"
@@ -107,7 +109,7 @@ function NoteRail() {
           </div>))}
         {recent.map((n) => (
           <NavLink key={n.id} to={`/notes/${n.id}`} title={n.folder ? `${n.folder} · ${n.title}` : n.title}
-            className="block truncate rounded-[10px] px-3 py-1 text-[13px] text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
+            className="block truncate rounded-[10px] px-3 py-1 text-xs text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
             {n.folder ? <span className="text-side-muted">{n.folder} · </span> : null}{n.title}</NavLink>))}
       </div>}
     </div>
@@ -259,7 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-side-ink">
             <PipMark size={26} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
           <div className="hidden leading-tight lg:block">
-            <p className="text-[17px] font-extrabold tracking-[-0.01em] text-side-ink">PIP</p>
+            <p className="text-lg font-extrabold text-side-ink">PIP</p>
             <p className="text-xs text-side-muted">Plan, focus, achieve</p>
           </div>
         </div>
@@ -268,7 +270,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="mb-3 flex items-center justify-center gap-3 rounded-[10px] bg-side-hover px-2 py-2 text-sm font-medium text-side-muted
             hover:text-side-ink lg:justify-start lg:px-3">
           <Search size={18} aria-hidden /> <span className="hidden flex-1 text-left lg:inline">Search</span>
-          <kbd className="hidden text-[11px] font-semibold lg:inline">Ctrl K</kbd></button>
+          <kbd className="hidden text-xs font-semibold lg:inline">Ctrl K</kbd></button>
         <SearchPalette open={search} onOpenChange={setSearch} />
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {nav.filter((n) => !("tool" in n)).map((n) => (
@@ -320,6 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         {children}
+        <AskPipDock />
       </main>
     </div>
   );

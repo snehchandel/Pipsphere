@@ -112,8 +112,8 @@ function Body({ close }: { close: () => void }) {
                 if (e.key === "ArrowUp") { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); }
                 if (e.key === "Enter") { e.preventDefault(); go(hits[sel]); }
               }}
-              className="min-w-0 flex-1 bg-transparent text-[17px] text-ink placeholder:text-muted focus:outline-none" />
-            <kbd className="rounded-[var(--radius-tag)] bg-paper-2 px-1.5 py-0.5 text-[11px] font-semibold text-muted">Esc</kbd>
+              className="min-w-0 flex-1 bg-transparent text-lg text-ink placeholder:text-muted focus:outline-none" />
+            <kbd className="rounded-[var(--radius-tag)] bg-paper-2 px-1.5 py-0.5 text-xs font-semibold text-muted">Esc</kbd>
           </div>
           {q.trim() && (
             <ul ref={list} role="listbox" aria-label="Results" className="max-h-[55vh] overflow-y-auto px-3 pb-3">
@@ -123,8 +123,8 @@ function Body({ close }: { close: () => void }) {
                   <button type="button" onClick={() => go(h)} onMouseMove={() => setSel(i)} data-testid="search-hit"
                     className={cn("flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left", i === sel && "bg-paper-2")}>
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate text-[15px] font-medium text-ink", h.done && "text-done line-through")}>{h.title}</span>
-                      <span className="tabular block truncate text-[13px] text-muted">{h.sub}</span>
+                      <span className={cn("block truncate text-sm font-medium text-ink", h.done && "text-done line-through")}>{h.title}</span>
+                      <span className="tabular block truncate text-xs text-muted">{h.sub}</span>
                     </span>
                     <Pill kind={PILL[h.kind]} className="shrink-0">{LABEL[h.kind]}</Pill>
                   </button>

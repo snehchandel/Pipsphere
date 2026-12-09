@@ -2,7 +2,6 @@ import { AlarmClock, CloudSun } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { useLive } from "../api/live";
 import type { Alarm } from "../api/types";
-import { AskDay } from "../components/AskDay";
 import { DateStrip, shiftIso } from "../components/DateStrip";
 import { NowFocusing } from "../components/NowFocusing";
 import { DayPanel, ParkedPanel } from "../components/SidePanels";
@@ -12,7 +11,7 @@ import { fmtTemp } from "../components/WeatherCard";
 import { cn, localTime, todayIso } from "../lib/utils";
 
 /* Today = the overview (docs/BRAND.md §6): the day strip, the step in focus, then today, the parked tangents and
-   tomorrow, with Ask PIP beside them (between today and later on a narrow window). The header line carries the small facts PIP's own screen shows: next alarm and the weather. */
+   tomorrow, with the Ask PIP button (bottom right) for questions and the spoken day. The header line carries the small facts PIP's own screen shows: next alarm and the weather. */
 
 const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
@@ -82,12 +81,12 @@ export default function TodayView() {
   const nextTitle = isToday ? "Tomorrow" : nextDate.toLocaleDateString([], { weekday: "long" });
   const sheet = "flex min-w-0 flex-col rounded-[var(--radius-card)] bg-surface p-6 text-ink sm:p-7";
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.72fr)] lg:items-start">
+    <div className="flex flex-col gap-3 ">
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
         <section className={cn(sheet, "order-1 lg:order-none")}>
           <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-[34px] font-bold leading-tight text-ink">{isToday ? "Today" : dayTitle}</h1>
+              <h1 className="page-title">{isToday ? "Today" : dayTitle}</h1>
               <p className="mt-1 text-base text-muted">
                 {selectedDate.toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" })}</p>
             </div>
@@ -105,7 +104,7 @@ export default function TodayView() {
             <span>{isToday ? greeting : dayTitle}{chips.length ? (isToday ? ", you have" : " has") : ". Nothing open."}</span>
             {chips.map((c, i) => <Fragment key={c.label}>
               {i > 0 && i === chips.length - 1 && <span>and</span>}
-              <Pill kind={c.kind} className="px-2.5 py-0.5 text-[13px]">{c.label}</Pill>
+              <Pill kind={c.kind} className="px-2.5 py-0.5 text-xs">{c.label}</Pill>
             </Fragment>)}
           </p>
           <div className="mb-6"><NowFocusing /></div>
@@ -116,9 +115,6 @@ export default function TodayView() {
           <DayPanel flush title={nextTitle} day={next} items={byDay[next] ?? []} moveTo={selected} moveLabel={dayTitle.toLowerCase()} />
         </section>
       </div>
-      <section aria-label="Ask and your day" className={cn(sheet, "order-2 min-h-[26rem] overflow-hidden lg:order-none lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-3rem)]")}>
-        <AskDay />
-      </section>
     </div>
   );
 }

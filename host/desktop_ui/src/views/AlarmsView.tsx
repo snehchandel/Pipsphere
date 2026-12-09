@@ -89,13 +89,13 @@ export default function AlarmsView() {
                     f.id === a.id && "bg-paper-2 ring-2 ring-ink")}>
                     <button type="button" onClick={() => setF(fromAlarm(a))} aria-label={`Edit ${a.title}`}
                       className="flex min-w-0 flex-1 items-center gap-4 text-left">
-                      <span className={cn("tabular w-[4.5rem] shrink-0 font-mono text-[22px] font-semibold leading-none",
+                      <span className={cn("tabular w-[4.5rem] shrink-0 font-mono text-2xl font-semibold leading-none",
                         a.enabled ? "text-ink" : "text-done")}>{a.local_hhmm}</span>
                       <span className="min-w-0 flex-1">
-                        <span className={cn("flex items-center gap-2 text-[15px] font-medium leading-snug text-ink", !a.enabled && "text-done")}>
+                        <span className={cn("flex items-center gap-2 text-sm font-medium leading-snug text-ink", !a.enabled && "text-done")}>
                           {next?.alarm.id === a.id && <LitDot label="Rings next" />}
                           <span className="truncate">{a.title}</span></span>
-                        <span className="mt-0.5 block text-[13px] text-muted">{a.schedule_kind === "ONCE" ? (a.fire_utc ? new Date(a.fire_utc).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "once")
+                        <span className="mt-0.5 block text-xs text-muted">{a.schedule_kind === "ONCE" ? (a.fire_utc ? new Date(a.fire_utc).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "once")
                           : (a.rrule_days ?? "").split(",").map((d) => d[0] + d.slice(1).toLowerCase()).join(" ")} · {soundLabel(a)}</span>
                       </span>
                     </button>

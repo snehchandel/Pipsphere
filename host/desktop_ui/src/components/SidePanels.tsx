@@ -191,10 +191,10 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
                 )}
                 <div className="min-w-0 flex-1">
                   <button type="button" onClick={() => edit(r)} title={`Open in ${homeOf(r.kind)}`}
-                    className={cn("block text-left text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline",
+                    className={cn("block text-left text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline",
                       r.done && "text-done line-through")}>{r.title}</button>
                   {/* what it is, at a glance: time, then one coloured pill per fact (kind, repeats, important, focus, meeting) */}
-                  <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] text-muted", r.done && "opacity-60")}>
+                  <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted", r.done && "opacity-60")}>
                     {r.when && <span className="tabular mr-0.5">{r.when}</span>}
                     <Pill kind={r.kind}>{r.kind === "meeting" ? "To decide" : undefined}</Pill>
                     {r.recurring && <Pill kind="repeat" />}
@@ -257,7 +257,7 @@ function ParkedSource({ id, text, open, onToggle }: { id: string; text: string |
   return (
     <>
       {m && <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink-2">
+        <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-2">
           <Users size={11} aria-hidden /> from meeting · {m[1]}</span>
         {m[2] && <span>{m[2].trim().replaceAll(") (", " · ").replace(/^\(|\)$/g, "")}</span>}</p>}
       {(!m || open) && <p id={`src-${id}`} className={cn("mt-1 text-xs leading-snug text-muted [overflow-wrap:anywhere]",

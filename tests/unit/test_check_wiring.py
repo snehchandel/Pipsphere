@@ -1,13 +1,14 @@
 """tools/check_wiring.py: the TypeScript reader finds paths, query names and body fields, and the checks pass."""
 from __future__ import annotations
 
+import importlib
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import check_wiring as w
+w = importlib.import_module("check_wiring")
 
 
 def test_url_paths_params_queries_and_ternaries() -> None:

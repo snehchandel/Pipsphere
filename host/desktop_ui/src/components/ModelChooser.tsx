@@ -80,7 +80,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">{c.name}</span>
                 <span className="text-xs text-muted">{c.family} {c.params} · {c.size_gb} GB</span>
-                <span className="text-xs tracking-tight text-accent" title={`Summary quality ${c.quality} of 5`} aria-label={`quality ${c.quality} of 5`}>
+                <span className="text-xs text-accent" title={`Summary quality ${c.quality} of 5`} aria-label={`quality ${c.quality} of 5`}>
                   {stars(c.quality)}</span>
                 {c.recommended && <Badge tone="ok">Recommended</Badge>}
                 {c.in_use && <Badge tone="ok"><Check size={11} aria-hidden /> In use</Badge>}

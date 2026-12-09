@@ -58,32 +58,32 @@ export function CalendarCreate({ date, time, onDate, onTime, onMade }: {
     <section aria-label="New item" className="mb-4 rounded-[var(--radius-card)] bg-surface px-5 py-4 shadow-card">
       <form className="flex flex-wrap items-end gap-3" aria-label="Add to the calendar" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <div>
-          <p className="mb-1 text-[13px] font-semibold text-ink-2">New</p>
+          <p className="mb-1 text-xs font-semibold text-ink-2">New</p>
           <div role="radiogroup" aria-label="Item type" className="flex rounded-[10px] bg-paper-2 p-1">
             {KINDS.map((k) => (
               <button key={k.key} type="button" role="radio" aria-checked={kind === k.key} onClick={() => setKind(k.key)}
-                className={cn("flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[13px] font-semibold",
+                className={cn("flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-xs font-semibold",
                   kind === k.key ? k.on : "text-muted hover:text-ink")}>
                 <k.icon size={14} aria-hidden /> {k.label}</button>))}
           </div>
         </div>
         <label className="min-w-44 flex-1">
-          <span className="mb-1 block text-[13px] font-semibold text-ink-2">Name</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-2">Name</span>
           <Input id="cal-title" aria-label="Title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)}
             placeholder={kind === "alarm" ? "Wake up, leave for the bus…" : time ? `What at ${time}?` : "What? (no time = anytime)"} />
         </label>
         <label>
-          <span className="mb-1 block text-[13px] font-semibold text-ink-2">Day</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-2">Day</span>
           <Input type="date" aria-label="Day" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} className="w-36" />
         </label>
         <label>
-          <span className="mb-1 block text-[13px] font-semibold text-ink-2">Time</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-2">Time</span>
           <Input type="time" aria-label="Time" value={time} onChange={(e) => onTime(e.target.value)} className="w-28" />
         </label>
         {kind === "task" && (
           <>
             <label>
-              <span className="mb-1 block text-[13px] font-semibold text-ink-2">Length</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-2">Length</span>
               <Select aria-label="Length" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="w-28">
                 <option value={0}>Its steps</option>
                 {LENGTHS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
@@ -99,13 +99,13 @@ export function CalendarCreate({ date, time, onDate, onTime, onMade }: {
         {extras && (
           <div className="flex w-full flex-wrap items-start gap-3">
             <label className="min-w-56 flex-[2]">
-              <span className="mb-1 block text-[13px] font-semibold text-ink-2">Note</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-2">Note</span>
               <Input aria-label="Note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)}
                 placeholder={kind === "reminder" ? "Details, what to bring… (optional)" : "Anything to remember about it (optional)"} />
             </label>
             <div className="min-w-56 flex-1">
-              <label htmlFor="cal-tags" className="mb-1 block text-[13px] font-semibold text-ink-2">Tags</label>
-              <TagEditor id="cal-tags" value={tags} onChange={setTags} all={allTags} typedOnly />
+              <label htmlFor="cal-tags" className="mb-1 block text-xs font-semibold text-ink-2">Tags</label>
+              <TagEditor id="cal-tags" value={tags} onChange={setTags} all={allTags} />
             </div>
           </div>)}
       </form>

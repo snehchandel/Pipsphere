@@ -439,10 +439,18 @@ class Services:
             return
         if kind == "alarm_triggered" and self.manager.ringing:
             aid = self.manager.ringing["id"]
-            self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self.alarm_audio.ring_sequence(aid)))
+            self.loop.call_soon_threadsafe(lambda: self._spawn(self.alarm_audio.ring_sequence(aid)))
         elif kind == "items_scheduled":
             ids, ack = list(payload.get("ids", [])), dict(payload.get("ack") or {})
-            self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self._after_scheduled(ids, ack)))
+            self.loop.call_soon_threadsafe(lambda: self._spawn(self._after_scheduled(ids, ack)))
+
+    def _spawn(self, coro: Any) -> None:
+        """Run a coroutine in the background and hold on to it: the loop keeps only a weak reference to a task, so
+        an unreferenced one (an alarm's spoken ring, a nudge) may be garbage-collected before it finishes."""
+        task = asyncio.ensure_future(coro)
+        bg: set[asyncio.Future[Any]] = self.__dict__.setdefault("_bg_tasks", set())
+        bg.add(task)
+        task.add_done_callback(bg.discard)
 
     async def _nudge(self, text: str) -> None:
         try:
@@ -515,7 +523,7 @@ class Services:
                 self.meetings.tick()
                 self.daily.tick()  # the day summary at the time chosen in Settings
                 for text in self.nudges.check():  # reminders due, tasks whose start time came: chime + say it
-                    asyncio.ensure_future(self._nudge(text))
+                    self._spawn(self._nudge(text))
             except Exception:
                 log.exception("alarm check failed")
             await asyncio.sleep(1.0)

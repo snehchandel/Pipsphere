@@ -209,7 +209,7 @@ export function AskDay() {
         <div className="flex flex-1 flex-col items-center justify-center px-2 py-6 text-center">
           <span className="mb-4 grid h-24 w-24 place-items-center rounded-full bg-paper-2">
             <PipMark size={68} /></span>
-          <p className="text-xl font-bold text-ink">Ask PIP</p>
+          <p className="text-lg font-bold text-ink">Ask PIP</p>
           {facts && <p className="mt-2 max-w-sm text-base leading-relaxed text-muted">{facts}</p>}
           <div className="mt-5 flex w-full max-w-sm flex-col gap-2">
             {PROMPTS.map((prompt) => (

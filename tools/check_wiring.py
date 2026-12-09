@@ -261,10 +261,10 @@ def keys_of_type(ty: str, decls: dict[str, str], seen: frozenset[str] = frozense
                 if m:
                     k.names.add(m.group(1))
         return k
-    m = re.match(r"(Partial|Required|Readonly)<(.+)>$", ty, re.S)
+    m = re.match(r"(Partial|Required|Readonly)<(.+)>$", ty, re.DOTALL)
     if m:
         return keys_of_type(m.group(2), decls, seen)
-    m = re.match(r"Pick<\s*([^,]+),(.+)>$", ty, re.S)
+    m = re.match(r"Pick<\s*([^,]+),(.+)>$", ty, re.DOTALL)
     if m:
         k.names = set(re.findall(r"\"(\w+)\"", m.group(2)))
         return k
@@ -320,7 +320,7 @@ def arrow_params(text: str, pos: int) -> dict[str, str]:
             continue
         params: dict[str, str] = {}
         for p in split_top(text[start + 1:end - 1]):
-            pm = re.match(r"([A-Za-z_]\w*)\s*\??\s*(?::\s*(.*?))?\s*(?:=\s*[^=].*)?$", p, re.S)
+            pm = re.match(r"([A-Za-z_]\w*)\s*\??\s*(?::\s*(.*?))?\s*(?:=\s*[^=].*)?$", p, re.DOTALL)
             if pm:
                 ty = pm.group(2) or ""
                 # a default value after the type: `extra: {...} = {}`
@@ -436,7 +436,7 @@ class Route:
 def load_routes() -> list[Route]:
     sys.path.insert(0, str(HOST))
     os.environ.setdefault("PIP_USE_KEYRING", "false")
-    from service.main import create_app  # noqa: PLC0415 - needs sys.path first
+    from service.main import create_app
 
     spec = create_app().openapi()
     comps = spec.get("components", {}).get("schemas", {})
@@ -476,12 +476,11 @@ def load_routes() -> list[Route]:
 
 def hidden_routes() -> list[Route]:
     """Routes left out of the schema (include_in_schema=False) are still routes the UI may call."""
-    import importlib  # noqa: PLC0415
-    import pkgutil  # noqa: PLC0415
+    import importlib
+    import pkgutil
 
-    from fastapi.routing import APIRoute, APIRouter  # noqa: PLC0415
-
-    import service.api as api_pkg  # noqa: PLC0415
+    from fastapi.routing import APIRoute, APIRouter
+    api_pkg = importlib.import_module("service.api")  # host/ is on sys.path only from load_routes on
 
     out: list[Route] = []
     for info in pkgutil.iter_modules(api_pkg.__path__):
@@ -556,10 +555,10 @@ def check_frames() -> list[str]:
     c = dict(re.findall(r"\bPIP_([A-Z0-9_]+)\s*=\s*(0x[0-9A-Fa-f]+)", HEADER.read_text(encoding="utf-8")))
     py_text = FRAMES.read_text(encoding="utf-8")
     body = py_text.split("class FrameType", 1)[1].split("\nclass ", 1)[0]
-    py = dict(re.findall(r"^\s+([A-Z0-9_]+)\s*=\s*(0x[0-9A-Fa-f]+)", body, re.M))
+    py = dict(re.findall(r"^\s+([A-Z0-9_]+)\s*=\s*(0x[0-9A-Fa-f]+)", body, re.MULTILINE))
     # the C enum of frame types sits between `typedef enum {` ... `} pip_frame_type_t`
     hdr = HEADER.read_text(encoding="utf-8")
-    m = re.search(r"typedef enum\s*\{(.*?)\}\s*pip_type_t", hdr, re.S)
+    m = re.search(r"typedef enum\s*\{(.*?)\}\s*pip_type_t", hdr, re.DOTALL)
     if m:
         c = dict(re.findall(r"\bPIP_([A-Z0-9_]+)\s*=\s*(0x[0-9A-Fa-f]+)", m.group(1)))
     fails = []

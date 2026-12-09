@@ -175,7 +175,9 @@ def test_voice_note_is_tidied_by_the_local_ai_and_keeps_the_raw_words(manager) -
         assert note["engine"] == "local/gemma4:e4b" and note["title"] == "So the garden needs"
         assert note["body_md"].startswith("## So the garden needs\n\n- So the garden needs compost.")
         assert "Um" not in note["body_md"]  # fillers were taken out before the AI saw it
-        assert note["tag_hints"][:2] == ["garden", "Q3 budget"]  # the AI's pick, then a meeting topic
+        # the AI's pick, then a meeting topic, are put on the page as it is saved
+        assert [t["name"] for t in note["tags"]] == ["garden", "Q3 budget"]
+        assert [t["name"] for t in TagRepo(manager.db).for_items("note", [note["id"]])[note["id"]]] == ["garden", "Q3 budget"]
         sent = ollama.chats[-1]["messages"][-1]["content"]
         assert "Known tags: garden" in sent and "Okafor" in sent
     finally:

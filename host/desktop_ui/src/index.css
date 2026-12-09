@@ -64,6 +64,13 @@
   --color-timer: #f24a00;
   --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  /* The one type scale (BRAND.md §4), the Today page's sizes: every view reads text-xs / text-sm / text-base the same. */
+  --text-xs: 13px;
+  --text-xs--line-height: 1.45;
+  --text-hero: 40px;
+  --text-hero--line-height: 1;
+  --text-sm: 15px;
+  --text-sm--line-height: 1.5;
   /* Corners (BRAND.md §4): paper panels 26 px, rows and inputs 10 px, tags a short radius (never a pill).
      rounded-xl/2xl are remapped so existing panels follow the brand. */
   --radius-card: 26px;
@@ -163,6 +170,14 @@ body {
   color: var(--color-ink);
 }
 
+/* Page title: the same on every tab (BRAND.md §4). */
+.page-title {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-ink);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -191,7 +206,7 @@ body {
 /* Small secondary labels ("Step 2 of 5", the date over the greeting): sentence case, never tracked-out capitals
    (BRAND.md §2). */
 .meta {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--color-muted);
 }

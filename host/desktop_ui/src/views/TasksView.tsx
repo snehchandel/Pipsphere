@@ -72,7 +72,7 @@ function FilterMenu({ view, set, tags, folders }: {
     return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
   }, [open]);
   const n = filterCount(view);
-  const row = "mb-1 mt-3 text-[12px] font-semibold text-muted first:mt-0";
+  const row = "mb-1 mt-3 text-xs font-semibold text-muted first:mt-0";
   return (
     <div ref={box} className="relative">
       <Button size="sm" variant={n ? "primary" : "outline"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -163,10 +163,10 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders }: {
         picked && "bg-paper-2 ring-2 ring-ink")}>
       <Tick t={t} today={today} run={run} />
       <span className="min-w-0 flex-1">
-        <span className={cn("flex items-center gap-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]", done && "text-done line-through")}>
+        <span className={cn("flex items-center gap-2 text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere]", done && "text-done line-through")}>
           {state?.active_task?.id === t.id && <LitDot label="In focus" />}{t.title}</span>
-        {t.note && <span className="mt-0.5 line-clamp-1 block text-[13px] text-muted">{t.note}</span>}
-        <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted", done && "opacity-60")}>
+        {t.note && <span className="mt-0.5 line-clamp-1 block text-xs text-muted">{t.note}</span>}
+        <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted", done && "opacity-60")}>
           <DueText t={t} today={today} />
           {t.rrule_days && <Pill kind="repeat" />}
           {t.priority > 0 && !done && <Pill kind="important">{PRIORITIES[Math.min(3, t.priority)]}</Pill>}
@@ -210,7 +210,7 @@ function Board({ tasks, today, picked, open, folders }: {
             {c.label} <span className="font-semibold text-muted">{c.tasks.length}</span></h2>
           <div className="space-y-2">
             {c.tasks.map((t) => <TaskRow key={t.id} t={t} today={today} picked={picked === t.id} onOpen={() => open(t.id)} card folders={folders} />)}
-            {c.tasks.length === 0 && <p className="rounded-[10px] bg-paper-2 px-2 py-6 text-center text-[13px] text-muted">Drag a task here</p>}
+            {c.tasks.length === 0 && <p className="rounded-[10px] bg-paper-2 px-2 py-6 text-center text-xs text-muted">Drag a task here</p>}
           </div>
         </section>))}
     </div>
@@ -221,7 +221,7 @@ function TableView({ tasks, today, picked, open, folders }: {
   tasks: Task[]; today: string; picked: string | null; open: (id: string) => void; folders: Folder[];
 }) {
   const { run } = useLive();
-  const th = "px-3 py-2 text-left text-[12px] font-semibold text-muted";
+  const th = "px-3 py-2 text-left text-xs font-semibold text-muted";
   const td = "px-3 py-2 align-top";
   return (
     <div className="overflow-x-auto rounded-[var(--radius-card)] bg-surface p-3">
@@ -236,7 +236,7 @@ function TableView({ tasks, today, picked, open, folders }: {
               <tr key={t.id} data-testid="task-row" onClick={() => open(t.id)}
                 className={cn("cursor-pointer hover:bg-paper-2 [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]", picked === t.id && "bg-paper-2")}>
                 <td className={td}><span className="flex items-start gap-2"><Tick t={t} today={today} run={run} />
-                  <span className={cn("text-[15px] font-medium [overflow-wrap:anywhere]", stage === "done" && "text-done line-through")}>{t.title}</span></span></td>
+                  <span className={cn("text-sm font-medium [overflow-wrap:anywhere]", stage === "done" && "text-done line-through")}>{t.title}</span></span></td>
                 <td className={td} onClick={(e) => e.stopPropagation()}>
                   <Select aria-label={`Status of ${t.title}`} value={stage} className="h-8 w-32 py-0 text-xs"
                     onChange={(e) => void run(() => setStage(t, e.target.value as Stage))}>
@@ -267,7 +267,7 @@ function TaskFocus({ tasks, today, onOpen }: { tasks: Task[]; today: string; onO
     return <FocusReadout label={running ? "In focus · running" : "In focus"} hero={fmtMs(state.timer.remaining_ms)} unit="left"
       title={active.title} onOpen={() => onOpen(active.id)} caption={`${doneN} of ${n} step${n === 1 ? "" : "s"} done`}
       meter={n ? doneN / n : 0} meterTone="ok" meterLabel={`${doneN} of ${n} steps done`}
-      actions={<Link to="/focus" className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:underline">
+      actions={<Link to="/focus" className="inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:underline">
         Open Focus <ArrowRight size={14} aria-hidden /></Link>} className="bg-surface" />;
   }
   const next = tasks.filter((t) => stageOf(t) !== "done" && !t.rrule_days && t.target_date <= today)

@@ -63,7 +63,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
         <Button size="sm" variant="ghost" onClick={onBack} title="Back to the meetings">
           <ArrowLeft size={14} aria-hidden /> Meetings</Button>
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 truncate text-lg font-extrabold tracking-tight" title={title}>
+          <h2 className="flex items-center gap-1.5 truncate text-lg font-extrabold" title={title}>
             <MessagesSquare size={17} aria-hidden className="shrink-0" /> <span className="truncate">{title}</span></h2>
           <p className="truncate text-xs text-muted">Across all your meetings · kept under Recent</p>
         </div>

@@ -60,7 +60,7 @@ export default function FolderView() {
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted">Folder</p>
-          <h1 className="text-[28px] font-bold leading-tight text-ink">
+          <h1 className="page-title">
             <EditableText value={page.folder.name} label="Folder name" maxLength={48}
               onSave={(v) => void run(() => api.renameFolder(id, v))} /></h1>
           <p className="mt-1 text-sm text-muted">{open.length} open task{open.length === 1 ? "" : "s"} · {page.notes.length} note{page.notes.length === 1 ? "" : "s"} · {openRem} reminder{openRem === 1 ? "" : "s"}</p>
@@ -94,9 +94,9 @@ export default function FolderView() {
                           isDone ? "border-ink bg-ink text-paper" : t.priority > 0 ? "border-today" : "border-tint-task-sub")} aria-hidden>
                           {isDone && <Check size={12} strokeWidth={3} />}</span>
                         <span className="min-w-0 flex-1">
-                          <span className={cn("flex items-center gap-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]",
+                          <span className={cn("flex items-center gap-2 text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere]",
                             isDone && "text-done line-through")}>{lit && <LitDot label="Next" />}{t.title}</span>
-                          <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted", isDone && "opacity-60")}>
+                          <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted", isDone && "opacity-60")}>
                             <span className="tabular">{shortDay(t.target_date)}{t.start_hhmm ? ` · ${t.start_hhmm}` : ""}</span>
                             {t.priority > 0 && !isDone && <Pill kind="important" />}
                             <SourcePill task={t} />
@@ -116,8 +116,8 @@ export default function FolderView() {
               {page.notes.map((n) => (
                 <li key={n.id}><Link to={hrefOf({ kind: "note", id: n.id })} className="flex items-center gap-3 rounded-[10px] px-2 py-2 hover:bg-paper-2">
                   <NotebookPen size={16} aria-hidden className="shrink-0 text-muted" />
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{n.title}</span>
-                  <span className="tabular text-[13px] text-muted">{shortDay(n.updated_at.slice(0, 10))}</span></Link></li>))}
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{n.title}</span>
+                  <span className="tabular text-xs text-muted">{shortDay(n.updated_at.slice(0, 10))}</span></Link></li>))}
             </ul>
           </Sheet>
           <Sheet aria-label="Reminders">
@@ -128,8 +128,8 @@ export default function FolderView() {
                 <li key={r.id}><Link to={hrefOf({ kind: "reminder", id: r.id })} data-testid="folder-reminder"
                   className="flex items-center gap-3 rounded-[10px] px-2 py-2 hover:bg-paper-2">
                   <Bell size={16} aria-hidden className="shrink-0 text-tint-reminder-sub" />
-                  <span className={cn("min-w-0 flex-1 truncate text-[15px] font-medium text-ink", r.done && "text-done line-through")}>{r.title}</span>
-                  <span className="tabular text-[13px] text-muted">{shortDay(localDate(r.due_utc))} · {localTime(r.due_utc)}</span></Link></li>))}
+                  <span className={cn("min-w-0 flex-1 truncate text-sm font-medium text-ink", r.done && "text-done line-through")}>{r.title}</span>
+                  <span className="tabular text-xs text-muted">{shortDay(localDate(r.due_utc))} · {localTime(r.due_utc)}</span></Link></li>))}
             </ul>
           </Sheet>
         </div>

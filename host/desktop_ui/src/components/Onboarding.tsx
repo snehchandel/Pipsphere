@@ -25,7 +25,7 @@ function Shell({ step, total, title, why, children, onBack, onNext, nextLabel = 
       <div className="mb-6 flex gap-1" aria-label={`Step ${step} of ${total}`}>
         {Array.from({ length: total }, (_, i) => <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < step ? "bg-accent" : "bg-paper-2")} />)}
       </div>
-      <h2 className="text-2xl font-bold tracking-[-0.02em]">{title}</h2>
+      <h2 className="text-2xl font-bold">{title}</h2>
       <p className="mt-1 text-sm text-muted">{why}</p>
       <div className="mt-5 flex-1">{children}</div>
       <div className="mt-6 flex items-center gap-2">

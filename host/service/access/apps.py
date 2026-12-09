@@ -21,7 +21,7 @@ SCOPES: dict[str, str] = {
     "meetings:read": "Read meetings: list, transcripts, summaries, action items, search and questions",
     "meetings:write": "Add and change meetings: upload recordings, rename, speakers, re-transcribe, summaries",
     "record": "Start, pause and stop recordings (stream audio from the app)",
-    "tasks": "Read and change tasks, the calendar, reminders and alarms",
+    "tasks": "Read and change tasks, the calendar, reminders, alarms, notes and tags",
     "events": "Live updates (the event WebSocket)",
 }
 PHONE_SCOPES = ["meetings:read", "meetings:write", "record"]

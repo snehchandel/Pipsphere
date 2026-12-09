@@ -160,7 +160,7 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
           <Textarea id="ed-note" rows={3} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)}
             placeholder={item.kind === 1 ? "Details, what to bring…" : "Anything to remember about it"} />
           <Label htmlFor="ed-tags" className="mt-3 block">Tags</Label>
-          <TagEditor id="ed-tags" value={tags} onChange={setTags} all={allTags} typedOnly />
+          <TagEditor id="ed-tags" value={tags} onChange={setTags} all={allTags} />
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" variant="primary" onClick={() => void save()}>Save</Button>
             {item.kind === 0 && t && <Button size="sm" onClick={() => setT("")}>Make anytime</Button>}
@@ -253,15 +253,15 @@ export default function CalendarView() {
       <span className="mt-0.5"><KindMark item={i} size={18}
         onToggle={i.kind === 0 || i.kind === 1 ? () => void setDone(i, selected, !i.done) : undefined} /></span>
       <button type="button" onClick={() => setPicked({ item: i, date: selected })} className="min-w-0 flex-1 text-left">
-        <span className={cn("block text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]",
+        <span className={cn("block text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere]",
           i.done && "text-done line-through")}>{i.title}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <span className="tabular">{i.hhmm || "Anytime"}</span>
           <Pill kind={PILL_OF_KIND[i.kind] ?? "neutral"}>{KIND[i.kind]}</Pill>
           {i.recurring && <Pill kind="repeat" />}
           <TagChips tags={i.tags} />
         </span>
-        {i.note && <span className="mt-1 line-clamp-2 block text-[13px] leading-snug text-muted">{i.note}</span>}
+        {i.note && <span className="mt-1 line-clamp-2 block text-xs leading-snug text-muted">{i.note}</span>}
       </button>
       {i.kind !== 4 && <button type="button" onClick={() => nav(hrefOf(i, selected))} aria-label={`Open ${i.title} in ${homeOf(i.kind)}`}
         title={`Open in ${homeOf(i.kind)}`} className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-muted opacity-0
@@ -272,7 +272,7 @@ export default function CalendarView() {
     <>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight text-ink">{rangeTitle(mode, anchor, start, count)}</h1>
+          <h1 className="page-title">{rangeTitle(mode, anchor, start, count)}</h1>
           <p className="mt-1 text-sm text-muted">
             {mode !== "month" && `${new Date(`${start}T12:00:00`).getFullYear()} · `}{state?.timezone ?? "Local time"} (UTC{offset >= 0 ? "+" : ""}{offset})</p>
         </div>
@@ -280,7 +280,7 @@ export default function CalendarView() {
           <div role="radiogroup" aria-label="View" className="flex rounded-[10px] bg-paper-2 p-1">
             {(["month", "week", "3day", "day"] as Mode[]).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-                className={cn("rounded-[8px] px-3 py-1 text-[13px] font-semibold",
+                className={cn("rounded-[8px] px-3 py-1 text-xs font-semibold",
                   mode === m ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink")}>
                 {m === "3day" ? "3 days" : m[0].toUpperCase() + m.slice(1)}</button>))}
           </div>
@@ -305,7 +305,7 @@ export default function CalendarView() {
             <div>
               <div className="mb-1 grid grid-cols-7 gap-1.5">
                 {days.slice(0, 7).map((d) => (
-                  <p key={d.date} className="px-2 text-[13px] font-semibold text-muted">
+                  <p key={d.date} className="px-2 text-xs font-semibold text-muted">
                     {new Date(`${d.date}T12:00:00`).toLocaleDateString([], { weekday: "short" })}</p>))}
               </div>
               <div className="grid grid-cols-7 gap-1.5">
@@ -318,11 +318,11 @@ export default function CalendarView() {
                       aria-pressed={selected === d.date} aria-label={`${dt.toDateString()}, ${d.items.length} items`}
                       className={cn("min-h-28 rounded-[12px] p-2 text-left align-top transition-colors",
                         selected === d.date ? "bg-paper-2 ring-2 ring-ink" : "hover:bg-paper-2", out && "opacity-40")}>
-                      <span className={cn("tabular inline-grid h-7 min-w-7 place-items-center rounded-full px-1 text-[14px] font-bold",
+                      <span className={cn("tabular inline-grid h-7 min-w-7 place-items-center rounded-full px-1 text-sm font-bold",
                         today ? "bg-today text-on-today" : "text-ink")}>{dt.getDate()}</span>
                       <span className="mt-1 block space-y-1">
                         {d.items.slice(0, 3).map((i) => (
-                          <span key={i.id} title={i.title} className="flex min-w-0 items-center gap-1.5 text-[12px] leading-5">
+                          <span key={i.id} title={i.title} className="flex min-w-0 items-center gap-1.5 text-xs leading-5">
                             <KindMark item={i} size={12} />
                             <span className={cn("min-w-0 flex-1 truncate font-medium", i.done && "text-done line-through")}>{i.title}</span>
                           </span>))}
@@ -348,7 +348,7 @@ export default function CalendarView() {
                 <ChevronLeft size={18} aria-hidden /></Button>
               <h2 className="min-w-0 flex-1 text-center text-lg font-bold leading-tight">
                 {selected === todayIso() ? "Today" : new Date(`${selected}T12:00:00`).toLocaleDateString([], { weekday: "long" })}
-                <span className="block text-[13px] font-semibold text-muted">
+                <span className="block text-xs font-semibold text-muted">
                   {new Date(`${selected}T12:00:00`).toLocaleDateString([], { month: "long", day: "numeric" })}</span></h2>
               <Button size="icon" variant="ghost" aria-label="Next day" onClick={() => pickDay(addDays(selected, 1))}>
                 <ChevronRight size={18} aria-hidden /></Button>
@@ -359,7 +359,7 @@ export default function CalendarView() {
                 const n = open.filter((i) => i.kind === k).length;
                 return n ? <Pill key={k} kind={PILL_OF_KIND[k] ?? "neutral"}>{n} {["task", "reminder", "alarm", "to decide", "event"][k]}{n === 1 || k === 3 ? "" : "s"}</Pill> : null;
               })}
-              {open.length === 0 && <span className="text-[13px] text-muted">{done.length ? "All done." : "Nothing planned."}</span>}
+              {open.length === 0 && <span className="text-xs text-muted">{done.length ? "All done." : "Nothing planned."}</span>}
             </div>
             {editing && (editing.item.kind === 3
               ? <MeetingItemEditor key={`${editing.item.id}|${editing.date}|${editing.item.hhmm}`} item={editing.item}
@@ -373,7 +373,7 @@ export default function CalendarView() {
             {done.length > 0 && (
               <div className="mt-2">
                 <button type="button" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}
-                  className="px-2 text-[13px] font-semibold text-muted hover:text-ink">
+                  className="px-2 text-xs font-semibold text-muted hover:text-ink">
                   {showDone ? "Hide" : "Show"} done ({done.length})</button>
                 {showDone && <ul className="-mx-1 mt-1 space-y-0.5 px-1" aria-label="Done on this day">{done.map((i) => row(i))}</ul>}
               </div>)}

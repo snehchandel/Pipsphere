@@ -28,7 +28,7 @@ export function SourcePill({ task, meetingTitle }: { task: Pick<Task, "source" |
   const Icon = icon;
   const body = <><Icon size={12} aria-hidden className="shrink-0" />
     <span className="truncate">{src === "meeting" && meetingTitle ? meetingTitle : sourceLabel(src)}</span></>;
-  const cls = "inline-flex min-w-0 max-w-[16rem] items-center gap-1 rounded-full bg-paper-2 px-2 py-px text-[12px] font-semibold leading-5 text-ink-2";
+  const cls = "inline-flex min-w-0 max-w-[16rem] items-center gap-1 rounded-full bg-paper-2 px-2 py-px text-xs font-semibold leading-5 text-ink-2";
   const to = src === "meeting" && task.source_ref ? `/meetings?id=${task.source_ref}`
     : src === "note" && task.source_ref ? `/notes/${task.source_ref}` : null;
   return to ? (
@@ -37,44 +37,9 @@ export function SourcePill({ task, meetingTitle }: { task: Pick<Task, "source" |
   ) : <span className={cls} title={`Came from: ${sourceLabel(src)}`}>{body}</span>;
 }
 
-/** Tags: existing ones are offered as you type; a new name makes a new tag. */
-/** typedOnly: offer existing tags only once the user types part of one (the calendar's quick add). */
-export function TagEditor({ value, onChange, all, id, typedOnly = false }: { value: string[]; onChange: (v: string[]) => void; all: Tag[]; id: string; typedOnly?: boolean }) {
-  const [text, setText] = useState("");
-  const add = (raw: string) => {
-    const name = raw.trim().replace(/^#/, "").slice(0, 32);
-    if (!name || value.some((v) => v.toLowerCase() === name.toLowerCase())) { setText(""); return; }
-    const known = all.find((t) => t.name.toLowerCase() === name.toLowerCase());
-    onChange([...value, known?.name ?? name]);
-    setText("");
-  };
-  const offer = typedOnly && !text.trim() ? [] : all.filter((t) => !value.some((v) => v.toLowerCase() === t.name.toLowerCase())
-    && (!text || t.name.toLowerCase().includes(text.toLowerCase()))).slice(0, 6);
-  return (
-    <div>
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1.5 focus-within:border-accent">
-        {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-0.5 rounded-[var(--radius-tag)] bg-paper-2 py-0.5 pl-2 pr-0.5 text-xs font-semibold text-ink-2">
-            {v}<button type="button" aria-label={`Remove tag ${v}`} onClick={() => onChange(value.filter((x) => x !== v))}
-              className="grid h-4 w-4 place-items-center rounded-full hover:bg-line"><X size={11} aria-hidden /></button></span>))}
-        <input id={id} value={text} onChange={(e) => setText(e.target.value)} placeholder={value.length ? "" : "Add a tag"}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(text); }
-            if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
-          }}
-          onBlur={() => text && add(text)}
-          className="min-w-20 flex-1 bg-transparent py-0.5 text-sm text-ink placeholder:text-muted focus:outline-none" />
-      </div>
-      {offer.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-1" aria-label="Existing tags">
-          {offer.map((t) => (
-            <button key={t.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(t.name)}
-              className="rounded-[var(--radius-tag)] border border-dashed border-line-strong px-1.5 py-0.5 text-xs text-muted hover:bg-paper-2 hover:text-ink">
-              + {t.name}</button>))}
-        </div>)}
-    </div>
-  );
-}
+/** Tags: the same box as on the Notes page (components/TagInput.tsx). */
+import { TagInput as TagEditor } from "./TagInput";
+export { TagEditor };
 
 export function FolderSelect({ value, folders, onChange, id }: { value: string; folders: Folder[]; onChange: (v: string) => void; id: string }) {
   return (

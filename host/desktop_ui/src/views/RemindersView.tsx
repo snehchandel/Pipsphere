@@ -76,15 +76,15 @@ function ReminderRow({ r, picked, folder, onOpen, showDay }: {
           done ? "border-ink bg-ink text-paper" : "border-tint-reminder-sub text-transparent hover:text-muted")}>
         <Check size={12} strokeWidth={3} aria-hidden /></button>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={onOpen} className={cn("block text-left text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline",
+        <button type="button" onClick={onOpen} className={cn("block text-left text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline",
           done && "text-done line-through")}>{r.title}</button>
-        <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] text-muted", done && "opacity-60")}>
+        <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted", done && "opacity-60")}>
           <span className="tabular mr-0.5">{showDay ? `${shortDay(localDate(r.due_utc))} · ` : ""}{clock(r.due_utc)}</span>
           {meeting && <Pill kind="meeting" title={`From the meeting ${meeting}`} className="max-w-[16rem]">{meeting}</Pill>}
           {folder && <Pill kind="neutral" icon={false} className="max-w-[12rem]"><FolderIcon size={12} aria-hidden className="mr-1 inline" />{folder}</Pill>}
           <TagChips tags={r.tags} />
         </div>
-        {r.note && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted">{r.note}</p>}
+        {r.note && <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted">{r.note}</p>}
       </div>
       {!done && <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         <Button size="sm" variant="ghost" className="h-7 px-2 text-muted hover:bg-surface hover:text-ink"
@@ -182,7 +182,7 @@ function ReminderEditor({ r, folders, allTags, onClose }: { r: Reminder; folders
       <div><Label htmlFor="re-folder">Folder</Label>
         <FolderSelect id="re-folder" value={r.folder_id ?? ""} folders={folders}
           onChange={(v) => void run(() => api.patchReminder(r.id, { folder_id: v }))} /></div>
-      {r.if_then_cue && !meeting && <p className="px-1 text-[13px] text-muted">Cue: {r.if_then_cue}</p>}
+      {r.if_then_cue && !meeting && <p className="px-1 text-xs text-muted">Cue: {r.if_then_cue}</p>}
       <div className="flex items-center justify-between border-t border-line pt-3">
         <Button size="sm" variant="ghost" onClick={() => nav(`/calendar?date=${date}&item=${r.id}`)}>Show on the calendar</Button>
         <Button size="sm" variant="ghost" className="text-muted hover:text-danger" onClick={() => {
@@ -245,7 +245,7 @@ export default function RemindersView() {
           {done.length > 0 && (
             <section aria-label="Done">
               <button type="button" aria-expanded={doneShown} onClick={() => { if (doneShown) { setShowDone(false); setHiddenFor(openId); } else setShowDone(true); }}
-                className="px-2 text-[13px] font-semibold text-muted hover:text-ink">{doneShown ? "Hide" : "Show"} done ({done.length})</button>
+                className="px-2 text-xs font-semibold text-muted hover:text-ink">{doneShown ? "Hide" : "Show"} done ({done.length})</button>
               {doneShown && <ul className="mt-1 space-y-0.5">
                 {done.slice(0, 50).map((r) => <ReminderRow key={r.id} r={r} picked={openId === r.id} folder={folderName(r.folder_id)}
                   showDay onOpen={() => open(r.id)} />)}</ul>}

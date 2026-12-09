@@ -112,9 +112,12 @@ Dark: everything ≥ 5.3:1.
 
 - **Font:** Figtree (variable, SIL OFL, bundled through `@fontsource-variable/figtree` so it works offline), fallback
   Segoe UI. **Mono:** Cascadia Mono (fallback Consolas) with tabular figures for timers, times, dates and counts.
-- **Scale:** greeting and page titles 28 px / 700 (no tight negative tracking); card and section titles 16 px / 700;
-  focus step 18 px / 700; body and list items 14 px / 400–600 / line-height 1.5; secondary 12–13 px / 500
-  (`.meta`: 12.5 px / 500 / `muted`, sentence case). Section titles carry a count chip ("Today  3").
+- **Scale (one for every tab, the Today page's sizes; tokens in `index.css`):** page title 34 px / 700 (`.page-title`,
+  used by `PageHeader` and every view's `h1`; no tight tracking); page subtitle 16 px (`text-base`, `muted`); section
+  and card titles 18 px / 700 (`SectionTitle`); focus step 18 px / 700; body and list items 15 px (`text-sm`) / 400-600 /
+  line-height 1.5; secondary, pills and metadata 13 px (`text-xs`) / 500 (`.meta`, same 13 px: sentence case, `muted`). Never
+  write a size in px in a view: use `page-title`, `text-base`, `text-sm`, `text-xs`. Hero readouts (timer, alarm time)
+  are the only exceptions. Dense grids (`TimeGrid`) may go one step smaller. Section titles carry a count chip.
 - **Corners:** paper panels 26 px (`--radius-card`); rows, inputs and buttons 10 px; kind pills and user tags round
   (`Pill`); small facts in a header (next alarm, weather) and `Badge` 7 px (`--radius-tag`).
 - **Space:** card padding 20–24 px; 20 px between sections; rows 8 px apart.

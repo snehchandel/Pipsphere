@@ -99,7 +99,7 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
                       onChange={(e) => setDates((x) => ({ ...x, [i]: { ...w, d: e.target.value } }))} onBlur={() => void saveDate(i)} />
                     <Input type="time" aria-label={`Time for ${a.task}`} value={w.t} className="h-7 w-36 py-0 text-xs"
                       onChange={(e) => setDates((x) => ({ ...x, [i]: { ...w, t: e.target.value } }))} onBlur={() => void saveDate(i)} />
-                    {a.due_date && a.due_exact === false && !a.due_user && <span className="text-[11px] text-muted">approximate</span>}
+                    {a.due_date && a.due_exact === false && !a.due_user && <span className="text-xs text-muted">approximate</span>}
                   </div>
                 )}
               </div>

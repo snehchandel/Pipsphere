@@ -127,7 +127,7 @@ export function ShutdownPanel() {
           <Label htmlFor="left-off">Where you left off</Label>
           <Textarea id="left-off" value={leftOff} maxLength={500} onChange={(e) => setLeftOff(e.target.value)}
             placeholder="The next sentence of the intro; the totals still need checking" className="min-h-20" />
-          <h3 className="mt-4 mb-1 text-[13px] font-semibold text-ink-2">First thing tomorrow</h3>
+          <h3 className="mt-4 mb-1 text-xs font-semibold text-ink-2">First thing tomorrow</h3>
           {tasks.length > 0 && (
             <select aria-label="Pick an open task" value={pick} onChange={(e) => setPick(e.target.value)}
               className="mb-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink">

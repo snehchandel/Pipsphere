@@ -1,12 +1,12 @@
 import { Bell, CalendarPlus, Check, ChevronRight, Copy, FilePlus2, FileText, GripVertical, Lightbulb, Plus, SquareCheck, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
+import type { ChangeEvent, ClipboardEvent, KeyboardEvent, ReactNode } from "react";
 import { notesApi } from "../../api/notes";
 import type { NoteBrief, NoteMention } from "../../api/types";
 import { cn } from "../../lib/utils";
 import { Inline } from "./Inline";
-import { type Block, COMMANDS, type Kind, LIST_KINDS, MAX_INDENT, blank, filterCommands, move, numberOf, shortcut,
-  trigger, turnInto, wrap } from "./blocks";
+import { type Block, COMMANDS, type Kind, LIST_KINDS, MAX_INDENT, blank, filterCommands, fromText, move, numberOf, shortcut,
+  toMarkdown, trigger, turnInto, wrap } from "./blocks";
 
 /* The notes editor (ADR-054): one block per paragraph, heading, list item, to-do, quote, callout, divider, code or
    toggle. The block being edited is a plain text area holding Markdown; the others show it formatted. `/` opens the
@@ -19,18 +19,18 @@ type Focus = { id: string; caret: number | "end" };
 type Promote = "task" | "reminder" | "event";
 
 const TEXT_CLASS: Record<Kind, string> = {
-  paragraph: "text-[15px] leading-relaxed text-ink-2",
-  h1: "text-[26px] font-bold leading-tight text-ink",
+  paragraph: "text-lg leading-[1.75] text-ink-2",
+  h1: "text-2xl font-bold leading-tight text-ink",
   h2: "text-xl font-bold leading-snug text-ink",
-  h3: "text-[17px] font-semibold leading-snug text-ink",
-  bullet: "text-[15px] leading-relaxed text-ink-2",
-  numbered: "text-[15px] leading-relaxed text-ink-2",
-  todo: "text-[15px] leading-relaxed text-ink-2",
-  quote: "text-[15px] leading-relaxed text-ink-2",
-  callout: "text-[15px] leading-relaxed text-ink",
+  h3: "text-lg font-semibold leading-snug text-ink",
+  bullet: "text-lg leading-[1.75] text-ink-2",
+  numbered: "text-lg leading-[1.75] text-ink-2",
+  todo: "text-lg leading-[1.75] text-ink-2",
+  quote: "text-lg leading-[1.75] text-ink-2",
+  callout: "text-lg leading-[1.7] text-ink",
   divider: "",
-  code: "font-mono text-[13px] leading-relaxed text-ink",
-  toggle: "text-[15px] font-semibold leading-relaxed text-ink",
+  code: "font-mono text-xs leading-relaxed text-ink",
+  toggle: "text-sm font-semibold leading-relaxed text-ink",
 };
 const PLACEHOLDER: Partial<Record<Kind, string>> = {
   h1: "Heading 1", h2: "Heading 2", h3: "Heading 3", todo: "To-do", bullet: "List", numbered: "List",
@@ -63,6 +63,39 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
   const [blockMenu, setBlockMenu] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const root = useRef<HTMLDivElement>(null);
+  const [ctx, setCtx] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [allSel, setAllSel] = useState(false); // Ctrl+A twice: every block is selected, Ctrl+C copies the whole page
+  const [copied, setCopied] = useState("");
+
+  // while every block is selected: Ctrl+C / Ctrl+X copy the page as Markdown, any other key lets go
+  useEffect(() => {
+    if (!allSel) return;
+    const key = (e: globalThis.KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === "c" || e.key === "x")) {
+        e.preventDefault();
+        void navigator.clipboard.writeText(toMarkdown(blocks)).then(() => setCopied("Copied the whole page"));
+        if (e.key === "x") onChange([blank()]);
+      }
+      if (e.key !== "Shift" && e.key !== "Control" && e.key !== "Meta") setAllSel(false);
+    };
+    const click = () => setAllSel(false);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("mousedown", click, true);
+    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("mousedown", click, true); };
+  }, [allSel, blocks, onChange]);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(""), 2200);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  useEffect(() => {
+    if (!ctx) return;
+    const close = () => setCtx(null);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("blur", close);
+    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("blur", close); };
+  }, [ctx]);
 
   // put the caret where the last action wants it (after a split, a merge, a move, a new block)
   useLayoutEffect(() => {
@@ -103,6 +136,50 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
     const to = d < 0 ? Math.max(0, i - 1) : Math.min(blocks.length, i + 2);
     set(move(blocks, i, to));
     focusAt(blocks[i].id);
+  };
+
+  // text from the clipboard: one line goes in at the caret, several lines become blocks (headings, lists and to-dos kept)
+  const insertText = (b: Block, ta: HTMLTextAreaElement, text: string) => {
+    const s = ta.selectionStart, t = ta.selectionEnd;
+    const clean = text.replace(/\r\n?/g, "\n");
+    if (b.kind === "code" || !clean.includes("\n")) {
+      patch(b.id, { body: b.body.slice(0, s) + clean + b.body.slice(t) });
+      focusAt(b.id, s + clean.length);
+      return;
+    }
+    const parsed = fromText(clean);
+    if (!parsed.length) return;
+    const before = b.body.slice(0, s), after = b.body.slice(t);
+    let head: Block;
+    if (before === "" && b.kind === "paragraph") head = { ...parsed.shift()!, id: b.id };
+    else if (parsed[0].kind === "paragraph") head = { ...b, body: before + parsed.shift()!.body };
+    else head = { ...b, body: before };
+    const seq = [head, ...parsed];
+    const last = seq[seq.length - 1];
+    if (after) {
+      if (last.kind === "divider" || last.kind === "code") seq.push(blank("paragraph", after));
+      else seq[seq.length - 1] = { ...last, body: last.body + after };
+    }
+    const next = blocks.slice();
+    next.splice(idx(b.id), 1, ...seq);
+    set(next);
+    focusAt(seq[seq.length - 1].id, "end");
+  };
+  const ctxAction = async (what: "cut" | "copy" | "paste" | "all") => {
+    const id = ctx?.id;
+    setCtx(null);
+    const ta = id ? root.current?.querySelector<HTMLTextAreaElement>(`textarea[data-edit="${id}"]`) : null;
+    const b = blocks.find((x) => x.id === id);
+    if (!ta || !b) return;
+    ta.focus();
+    try {
+      if (what === "all") { ta.select(); return; }
+      if (what === "paste") { insertText(b, ta, await navigator.clipboard.readText()); return; }
+      const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+      if (!sel) return;
+      await navigator.clipboard.writeText(sel);
+      if (what === "cut") { patch(b.id, { body: ta.value.slice(0, ta.selectionStart) + ta.value.slice(ta.selectionEnd) }); focusAt(b.id, ta.selectionStart); }
+    } catch { setCopied("The clipboard is blocked here. Use Ctrl+C / Ctrl+V."); }
   };
 
   // ---- the three menus: / (block kinds), [[ (pages), @ (tasks and reminders) ------------------------------------
@@ -210,6 +287,12 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
     }
     if (e.key === "Escape") { setMenu(null); setBlockMenu(null); return; }
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "a" && !e.shiftKey && blocks.length > 1 && s === 0 && t === value.length && value.length > 0) {
+      e.preventDefault();  // the block was already all selected: the next Ctrl+A selects the whole page
+      ta.blur();
+      setAllSel(true);
+      return;
+    }
     const marks: Record<string, [string, string]> = { b: ["**", "**"], i: ["_", "_"], e: ["`", "`"], k: ["[", "](https://)"] };
     const typedMark: Record<string, [string, string]> = { "*": ["**", "**"], _: ["_", "_"], "`": ["`", "`"] };
     const mark = mod && !e.shiftKey && !e.altKey ? marks[e.key.toLowerCase()] : (!mod && s !== t ? typedMark[e.key] : undefined);
@@ -297,6 +380,11 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       placeholder={b.kind === "paragraph" ? "Type / for commands, [[ to link a page, @ for a task" : PLACEHOLDER[b.kind]}
       className={cn(TEXT_CLASS[b.kind], extra)}
       onChange={(e) => onInput(b, e)} onKeyDown={(e) => onKey(b, e)}
+      onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {
+        const text = e.clipboardData.getData("text/plain");
+        if (text.includes("\n") && b.kind !== "code") { e.preventDefault(); insertText(b, e.currentTarget, text); }
+      }}
+      onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, id: b.id }); }}
       onBlur={() => { setFocused((f) => (f === b.id ? null : f)); setMenu((m) => (m?.id === b.id ? null : m)); }} />
   );
   const shown = (b: Block, extra?: string) => (
@@ -314,7 +402,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       case "bullet":
         return <div className="flex gap-2"><span aria-hidden className="mt-[0.7em] h-1.5 w-1.5 shrink-0 rounded-full bg-ink-2" />{body(b)}</div>;
       case "numbered":
-        return <div className="flex gap-2"><span aria-hidden className="tabular min-w-5 text-[15px] leading-relaxed text-muted">{numberOf(blocks, i)}.</span>{body(b)}</div>;
+        return <div className="flex gap-2"><span aria-hidden className="tabular min-w-5 text-sm leading-relaxed text-muted">{numberOf(blocks, i)}.</span>{body(b)}</div>;
       case "todo":
         return (
           <div className="flex gap-2">
@@ -361,7 +449,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
             {isOpen && (
               <AutoText aria-label="Inside the toggle" value={b.inner ?? ""} placeholder="Details, folded away"
                 onChange={(e) => patch(b.id, { inner: e.target.value })}
-                className="ml-6 mt-1 text-[15px] leading-relaxed text-ink-2" />)}
+                className="ml-6 mt-1 text-sm leading-relaxed text-ink-2" />)}
           </div>);
       }
       default:
@@ -376,26 +464,26 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       <div className="grid grid-cols-2 gap-0.5">
         {COMMANDS.filter((c) => c.kind !== "divider").map((c) => (
           <button key={c.kind} type="button" role="menuitem" onClick={() => { set(blocks.map((x) => (x.id === b.id ? turnInto(x, c.kind) : x))); setBlockMenu(null); }}
-            className={cn("rounded-[8px] px-2 py-1 text-left text-[13px] hover:bg-paper-2", b.kind === c.kind && "bg-paper-2 font-semibold")}>{c.label}</button>))}
+            className={cn("rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2", b.kind === c.kind && "bg-paper-2 font-semibold")}>{c.label}</button>))}
       </div>
       <div className="my-1 h-px bg-line" />
       {([["Move up", () => moveBy(i, -1), i === 0], ["Move down", () => moveBy(i, 1), i === blocks.length - 1]] as const).map(([label, run, off]) => (
         <button key={label} type="button" role="menuitem" disabled={off} onClick={() => { run(); setBlockMenu(null); }}
-          className="block w-full rounded-[8px] px-2 py-1 text-left text-[13px] hover:bg-paper-2 disabled:opacity-40">{label}</button>))}
+          className="block w-full rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2 disabled:opacity-40">{label}</button>))}
       <button type="button" role="menuitem" onClick={() => { insertAfter(i, { ...b, id: blank().id }); setBlockMenu(null); }}
-        className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-[13px] hover:bg-paper-2"><Copy size={13} aria-hidden />Duplicate</button>
+        className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2"><Copy size={13} aria-hidden />Duplicate</button>
       {b.body.trim() && b.kind !== "code" && (["task", "reminder", "event"] as const).map((as) => (
         <button key={as} type="button" role="menuitem" onClick={() => { onPromote(b.body.trim(), as); setBlockMenu(null); }}
-          className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-[13px] hover:bg-paper-2">
+          className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2">
           {as === "task" ? <SquareCheck size={13} aria-hidden /> : as === "reminder" ? <Bell size={13} aria-hidden /> : <CalendarPlus size={13} aria-hidden />}
           Make {as === "event" ? "a calendar item" : `a ${as}`}</button>))}
       <button type="button" role="menuitem" onClick={() => { remove(i); setBlockMenu(null); }}
-        className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-[13px] text-danger hover:bg-danger-soft"><Trash2 size={13} aria-hidden />Delete</button>
+        className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs text-danger hover:bg-danger-soft"><Trash2 size={13} aria-hidden />Delete</button>
     </div>
   );
 
   return (
-    <div ref={root} className="relative" onDragEnd={() => { setDragId(null); setDropAt(null); }}>
+    <div ref={root} className={cn("relative", allSel && "rounded-[8px] bg-accent-soft")} onDragEnd={() => { setDragId(null); setDropAt(null); }}>
       {blocks.map((b, i) => (
         <div key={b.id} data-block={b.kind} data-block-id={b.id}
           className={cn("group relative -ml-14 flex items-start gap-1 rounded-[8px] py-0.5 pl-14", dragId === b.id && "opacity-40",
@@ -443,6 +531,15 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
                 </button>))}
             </div>)}
         </div>))}
+      {ctx && (
+        <div role="menu" aria-label="Edit" style={{ left: ctx.x, top: ctx.y }} onMouseDown={(e) => e.stopPropagation()}
+          className="fixed z-50 w-44 rounded-[10px] bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
+          {([["cut", "Cut", "Ctrl+X"], ["copy", "Copy", "Ctrl+C"], ["paste", "Paste", "Ctrl+V"], ["all", "Select all", "Ctrl+A"]] as const).map(([k, label, hint]) => (
+            <button key={k} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => void ctxAction(k)}
+              className="flex w-full items-center justify-between rounded-[7px] px-2.5 py-1.5 text-left text-xs text-ink hover:bg-paper-2">
+              {label}<span className="text-xs text-muted">{hint}</span></button>))}
+        </div>)}
+      {copied && <p role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">{copied}</p>}
       <button type="button" aria-label="Add a block at the end" onClick={() => {
         const last = blocks[blocks.length - 1];
         if (last && last.kind === "paragraph" && !last.body) focusAt(last.id, 0);

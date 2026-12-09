@@ -37,7 +37,7 @@ export default function ReviewView() {
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} id={`review-tab-${id}`} type="button" role="tab" aria-selected={tab === id}
             aria-controls="review-panel" onClick={() => setParams(id === "day" ? {} : { tab: id })}
-            className={cn("inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold",
+            className={cn("inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-xs font-semibold",
               tab === id ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>
             <Icon size={14} aria-hidden /> {label}</button>))}
       </div>

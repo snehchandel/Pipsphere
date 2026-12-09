@@ -273,14 +273,14 @@ export default function UpcomingView() {
         {opts.title && (
           <div className="group/day flex items-center gap-2 px-2 pb-1 pt-2">
             {opts.title}
-            {!list.length && adding !== day && <span className="text-[13px] text-muted">{overDay === day ? "Drop it here." : "Free"}</span>}
+            {!list.length && adding !== day && <span className="text-xs text-muted">{overDay === day ? "Drop it here." : "Free"}</span>}
             <Button size="sm" variant="ghost" aria-label={`Add something on ${dayLong(day)}`} title="Add something on this day"
               className="ml-auto h-7 px-2 text-muted opacity-0 hover:text-ink focus-visible:opacity-100 group-hover/day:opacity-100"
               onClick={() => setAdding(day)}><Plus size={14} aria-hidden /></Button>
           </div>)}
         {list.length > 0 ? <ul className="space-y-0.5">{list.map((r) => <UpRow key={r.key} r={r} {...rowProps} />)}</ul>
           : opts.showEmpty && !opts.title && adding !== day && (
-            <p className={cn("px-2 text-[13px] text-muted", opts.compact ? "pb-1" : "py-3")}>
+            <p className={cn("px-2 text-xs text-muted", opts.compact ? "pb-1" : "py-3")}>
               {overDay === day ? "Drop it here." : opts.compact ? "Free" : "Nothing left today. That's okay."}</p>)}
         {adding === day && <QuickAdd day={day} today={today} onClose={() => setAdding(null)}
           onAdded={(t) => say(`Added “${t}” to ${day === today ? "today" : day === tomorrow ? "tomorrow" : dayShort(day)}`)} />}
@@ -302,8 +302,8 @@ export default function UpcomingView() {
   const weekDays = daysOf("week");
   const laterDays = daysOf("later").filter((d) => filtered.some((r) => r.day === d) || adding === d);
   const subTitle = (day: string) => (
-    <h3 className="text-[14px] font-semibold text-ink-2">{dayLong(day)}
-      <span className="tabular ml-2 text-[13px] font-medium text-muted">{monthDay(day)}</span></h3>);
+    <h3 className="text-sm font-semibold text-ink-2">{dayLong(day)}
+      <span className="tabular ml-2 text-xs font-medium text-muted">{monthDay(day)}</span></h3>);
 
   return (
     <>
@@ -316,7 +316,7 @@ export default function UpcomingView() {
         <Sheet data-testid="upcoming-empty" className="items-center gap-3 py-14 text-center">
           <PipMark size={56} />
           <h2 className="text-xl font-bold text-ink">A clear road ahead</h2>
-          <p className="max-w-md text-[15px] text-ink-2">Nothing is planned for the next {DAYS} days. That's a fine place to
+          <p className="max-w-md text-sm text-ink-2">Nothing is planned for the next {DAYS} days. That's a fine place to
             start from: add one small thing, or empty your head into a brain dump and PIP sorts it.</p>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
             <Button variant="primary" onClick={() => setAdding(today)}><Plus size={15} aria-hidden /> Add something for today</Button>
@@ -360,7 +360,7 @@ export default function UpcomingView() {
 
           {filtering && filtered.length === 0 && (
             <Sheet className="items-center gap-3 py-10 text-center">
-              <p className="text-[15px] text-ink-2">Nothing matches{q ? <> “{query.trim()}”</> : " these filters"}.</p>
+              <p className="text-sm text-ink-2">Nothing matches{q ? <> “{query.trim()}”</> : " these filters"}.</p>
               <Button size="sm" onClick={() => { setKind(null); setTag(null); setQuery(""); }}>Show everything</Button>
             </Sheet>)}
 
@@ -369,20 +369,20 @@ export default function UpcomingView() {
               {overdue.length > 0 && panel("overdue", "Overdue", (
                 <ul className="space-y-0.5">{overdue.map((r) => <UpRow key={r.key} r={r} {...rowProps} />)}</ul>),
                 <>
-                  <span className="hidden text-[13px] text-muted sm:inline">No rush. Pick one, or move them on.</span>
+                  <span className="hidden text-xs text-muted sm:inline">No rush. Pick one, or move them on.</span>
                   {overdue.some((r) => movable(r.item)) && <Button size="sm" variant="ghost" className="h-7 px-2"
                     onClick={allToToday}>All to today</Button>}
                 </>)}
               {today && (!filtering || inBucket("today").length > 0) && panel("today", "Today", daySection(today, { showEmpty: true }),
                 <>
-                  <span className="tabular text-[13px] font-semibold text-today">{dayShort(today)} · {clock(hhmmOf(Math.min(nowMin, 1439)))}</span>
+                  <span className="tabular text-xs font-semibold text-today">{dayShort(today)} · {clock(hhmmOf(Math.min(nowMin, 1439)))}</span>
                   <Button size="sm" variant="ghost" aria-label="Add something today" className="h-7 px-2 text-muted hover:text-ink"
                     onClick={() => setAdding(today)}><Plus size={14} aria-hidden /> Add</Button>
                 </>)}
               {today && (!filtering || inBucket("tomorrow").length > 0) && panel("tomorrow", "Tomorrow",
                 daySection(tomorrow, { showEmpty: true, compact: true }),
                 <>
-                  <span className="tabular text-[13px] text-muted">{dayShort(tomorrow)}</span>
+                  <span className="tabular text-xs text-muted">{dayShort(tomorrow)}</span>
                   <Button size="sm" variant="ghost" aria-label="Add something tomorrow" className="h-7 px-2 text-muted hover:text-ink"
                     onClick={() => setAdding(tomorrow)}><Plus size={14} aria-hidden /> Add</Button>
                 </>)}
@@ -407,7 +407,7 @@ export default function UpcomingView() {
 }
 
 function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="tabular rounded-[5px] bg-surface px-1.5 py-px font-mono text-[11px] font-semibold text-ink-2">{children}</kbd>;
+  return <kbd className="tabular rounded-[5px] bg-surface px-1.5 py-px font-mono text-xs font-semibold text-ink-2">{children}</kbd>;
 }
 
 /* ---- the filter bar: kinds as a segmented control, tags, search ---- */
@@ -416,7 +416,7 @@ function Toolbar({ kind, setKind, counts, tags, tag, setTag, query, setQuery, se
   tag: string | null; setTag: (t: string | null) => void; query: string; setQuery: (q: string) => void;
   search: RefObject<HTMLInputElement | null>; total: number;
 }) {
-  const seg = (active: boolean) => cn("tabular inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold transition-colors",
+  const seg = (active: boolean) => cn("tabular inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-semibold transition-colors",
     active ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-muted hover:text-ink");
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -431,7 +431,7 @@ function Toolbar({ kind, setKind, counts, tags, tag, setTag, query, setQuery, se
         <div role="group" aria-label="Show tag" className="flex flex-wrap items-center gap-1">
           {tags.slice(0, 8).map(([name, n]) => (
             <button key={name} type="button" aria-pressed={tag === name} onClick={() => setTag(tag === name ? null : name)}
-              className={cn("tabular inline-flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-[13px] font-semibold transition-colors",
+              className={cn("tabular inline-flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold transition-colors",
                 tag === name ? "bg-accent-soft text-accent-ink ring-1 ring-accent-line" : "text-ink-2 hover:bg-paper-2")}>
               #{name} <span className="text-muted">{n}</span></button>))}
         </div>)}
@@ -458,7 +458,7 @@ function UpRow({ r, focusKey, setFocusKey, onKey, finish, snooze, open, canLater
   const note = snippet(item.note);
   const important = item.kind === 0 && (item.priority ?? 0) > 0;
   const when = [r.bucket === "overdue" && r.day ? dayShort(r.day) : "", clock(item.hhmm)].filter(Boolean).join(" · ");
-  const act = "h-7 px-2 text-[12px] text-muted hover:bg-surface hover:text-ink";
+  const act = "h-7 px-2 text-xs text-muted hover:bg-surface hover:text-ink";
   return (
     <li data-row={r.key} data-testid="upcoming-row" tabIndex={focusKey === r.key ? 0 : -1}
       aria-label={`${item.title}${when ? `, ${when}` : ""}`}
@@ -474,9 +474,9 @@ function UpRow({ r, focusKey, setFocusKey, onKey, finish, snooze, open, canLater
         <KindMark item={item} size={18} onToggle={tickable(item) ? () => void finish(r) : undefined} /></span>
       <div className="min-w-0 flex-1">
         <button type="button" tabIndex={-1} onClick={() => open(r)} title={`Open in ${homeOf(item.kind)}`}
-          className="block text-left text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline">
+          className="block text-left text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline">
           {item.title}</button>
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] text-muted">
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
           {when && <span className={cn("tabular mr-0.5", r.bucket === "today" && item.hhmm && "font-semibold text-ink-2")}>{when}</span>}
           <Pill kind={PILL_OF_KIND[item.kind] ?? "neutral"}>{item.kind === 3 ? "To decide" : undefined}</Pill>
           {item.recurring && <Pill kind="repeat" />}
@@ -486,7 +486,7 @@ function UpRow({ r, focusKey, setFocusKey, onKey, finish, snooze, open, canLater
           {item.tags?.map((t) => <Pill key={t.id} kind="neutral">{t.name}</Pill>)}
           {item.kind === 4 && item.source && <span className="capitalize">{item.source}</span>}
         </div>
-        {note && <p className="mt-1 truncate text-[13px] text-muted" title={item.note}>{note}</p>}
+        {note && <p className="mt-1 truncate text-xs text-muted" title={item.note}>{note}</p>}
       </div>
       <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-focus-visible:opacity-100">
         {canLater(item) && (
@@ -529,7 +529,7 @@ function QuickAdd({ day, today, onClose, onAdded }: { day: string; today: string
       <div role="group" aria-label="Kind" className="flex gap-0.5 rounded-[10px] bg-surface p-0.5">
         {(["task", "reminder"] as const).map((k) => (
           <button key={k} type="button" aria-pressed={as === k} onClick={() => setAs(k)}
-            className={cn("h-8 rounded-[8px] px-2.5 text-[13px] font-semibold",
+            className={cn("h-8 rounded-[8px] px-2.5 text-xs font-semibold",
               as === k ? (k === "task" ? "bg-tint-task text-tint-task-ink" : "bg-tint-reminder text-tint-reminder-ink") : "text-muted hover:text-ink")}>
             {k === "task" ? "Task" : "Reminder"}</button>))}
       </div>

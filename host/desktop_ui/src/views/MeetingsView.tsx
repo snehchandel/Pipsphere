@@ -175,7 +175,7 @@ export default function MeetingsView() {
 
       <aside aria-label="Meetings" className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-5 lg:h-[calc(100vh-40px)]">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight">Meetings</h1>
+          <h1 className="page-title">Meetings</h1>
           <div role="tablist" aria-label="Meetings view" className="inline-flex rounded-[10px] border border-line bg-surface/70 p-0.5">
             {([["list", "List", LayoutList], ["graph", "Graph", Waypoints]] as const).map(([t, name, Icon]) => (
               <button key={t} id={`meetings-tab-${t}`} type="button" role="tab" aria-selected={tab === t} aria-controls={`meetings-panel-${t}`}
@@ -196,12 +196,12 @@ export default function MeetingsView() {
         <nav aria-label="All meetings" className="min-h-[9rem] flex-1 overflow-y-auto pr-1">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
-              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold text-muted">{g}</p>
+              <p className="px-2.5 pb-1 pt-2 text-xs font-semibold text-muted">{g}</p>
               <ul className="space-y-0.5">{ms.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
             </div>))}
           {archived.length > 0 && (
             <details className="mt-2 border-t border-line pt-2">
-              <summary className="cursor-pointer px-2.5 text-[11px] font-semibold text-muted">Archived ({archived.length})</summary>
+              <summary className="cursor-pointer px-2.5 text-xs font-semibold text-muted">Archived ({archived.length})</summary>
               <ul className="mt-1 space-y-0.5">{archived.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
             </details>)}
         </nav>

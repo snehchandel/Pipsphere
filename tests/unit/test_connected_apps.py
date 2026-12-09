@@ -185,6 +185,28 @@ def test_mcp_today_and_action_items_match_the_api(tmp_path) -> None:  # type: ig
         assert c.get("/api/v1/meetings/actions").json()["items"][0]["status"] == "dismissed"
 
 
+def test_a_key_can_ask_about_the_day_but_never_read_or_add_to_saved_chats(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Audit: /agenda/ask (scope "tasks") read the history of any chat_id into its prompt and appended to it, though
+    chats are closed to connected apps' keys (as /meetings/ask already enforced)."""
+    from tests.support.fake_ollama import FakeOllama
+
+    ollama = FakeOllama(models=["gemma4:e4b"])
+    s = _settings(tmp_path).model_copy(update={"pip_local_ai_url": ollama.url})
+    try:
+        with TestClient(create_app(s)) as c:
+            cid = c.app.state.services.chats.append(None, [  # type: ignore[attr-defined]
+                {"who": "you", "text": "Where is the spare key?"}, {"who": "pip", "text": "Under the blue pot."}],
+                title="Spare key")
+            key = c.post("/api/v1/apps", json={"name": "Planner", "scopes": ["tasks"]}).json()["key"]
+            r = c.post("/api/v1/agenda/ask", json={"question": "What's on today?", "chat_id": cid, "save": True},
+                       headers=_bearer(key))
+            assert r.status_code == 200 and "chat_id" not in r.json()
+            assert "blue pot" not in json.dumps(ollama.chats[-1])  # nothing of the saved chat reached the model
+            assert len(c.get(f"/api/v1/chats/{cid}").json()["lines"]) == 2  # and nothing was added to it
+    finally:
+        ollama.close()
+
+
 def test_local_ca_is_name_constrained_and_covers_the_addresses(tmp_path) -> None:  # type: ignore[no-untyped-def]
     from cryptography import x509
 

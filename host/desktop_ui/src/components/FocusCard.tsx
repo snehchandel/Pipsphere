@@ -64,7 +64,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
   if (!state || !task) {
     return (
       <Card aria-labelledby="focus-title">
-        <h2 id="focus-title" className="mb-3 text-[15px] font-bold">Focus</h2>
+        <h2 id="focus-title" className="mb-3 text-sm font-bold">Focus</h2>
         <Empty>No active task yet. Press Focus on a task in Today, or make one in Brain Dump{pip.known ? " (or hold KEY on PIP)" : ""}.</Empty>
       </Card>
     );
@@ -87,7 +87,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
   return (
     <Card aria-labelledby="focus-title" className="relative overflow-hidden">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h2 id="focus-title" className="min-w-0 text-[15px] font-bold">
+        <h2 id="focus-title" className="min-w-0 text-sm font-bold">
           <EditableText value={task.title} label="Task name" maxLength={200} inputClassName="w-[28rem] max-w-full"
             onSave={(v) => void run(() => api.patchTask(task.id, { title: v }))} /></h2>
         {when && <Badge tone="neutral" title="When this task is scheduled"><CalendarClock size={12} aria-hidden />
@@ -101,7 +101,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
         <PieTimer remainingMs={remaining} totalMs={total} size={224} tone={onBreak ? "ok" : step ? "timer" : "idle"}
           ariaLabel={`${fmtMs(remaining)} left${total ? ` of ${fmtMs(total)}` : ""}`} />
         <div className="min-w-0">
-          <p className="tabular font-mono text-7xl font-semibold leading-none tracking-tight" aria-label="Time remaining"
+          <p className="tabular font-mono text-7xl font-semibold leading-none" aria-label="Time remaining"
             aria-live="off">{fmtMs(remaining)}</p>
           <p className="meta tabular mt-2">
             {onBreak ? "break" : total ? `of ${fmtMs(total)} · ${running ? "running" : t?.started ? "paused" : "not started"}` : "no timer"}</p>
