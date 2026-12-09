@@ -40,7 +40,7 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <h1 className="text-[28px] font-bold leading-tight">{title}</h1>
       <p className="mb-5 mt-1 text-sm text-muted">{hint}</p>
       <div className="grid gap-5 xl:grid-cols-2">{children}</div>
     </section>
@@ -122,7 +122,7 @@ export default function SettingsView() {
                 {pip.known && <><dt className="text-muted">PIP</dt><dd>{health?.device_transport === "USB_HARDWARE" ? "Connected by USB"
                   : health?.device_transport === "SIMULATOR" ? "Simulator" : health?.link_state === "TETHERED" ? "Connected over Wi-Fi" : "Not connected right now"}</dd></>}
               </dl>
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-paper-2 p-3 text-sm">
+              <div className="mt-4 flex items-start gap-2 rounded-xl bg-paper-2 p-3 text-sm">
                 <ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden />
                 <p><span className="font-semibold">Privacy: </span>{s.privacy} Transcripts are never written to logs.</p>
               </div>

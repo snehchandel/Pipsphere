@@ -48,6 +48,9 @@ Name: "{userstartup}\PIP Companion"; Filename: "{app}\PIP.exe"; Parameters: "--b
 [Run]
 Filename: "{app}\PIP.exe"; Parameters: "--install-gpu"; Description: "Open PIP and download GPU speech"; Tasks: gpu; Flags: nowait postinstall skipifsilent
 Filename: "{app}\PIP.exe"; Description: "Open PIP"; Tasks: not gpu; Flags: nowait postinstall skipifsilent
+; Auto-update (ADR-056): PIP runs this installer with /VERYSILENT /update=1 /relaunch=show|background and quits;
+; setup waits for it to be gone (InitializeSetup), keeps the user's data and tasks, and starts PIP again.
+Filename: "{app}\PIP.exe"; Parameters: "{code:RelaunchArgs}"; Flags: nowait; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/im PIP.exe /f"; Flags: runhidden; RunOnceId: "StopPIP"
@@ -60,4 +63,34 @@ function HasNvidiaGpu(): Boolean;
 begin
   { nvidia-smi ships with every NVIDIA driver }
   Result := FileExists(ExpandConstant('{sys}\nvidia-smi.exe'));
+end;
+
+{ ---- auto-update (ADR-056) ---- }
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
+
+function RelaunchArgs(Param: String): String;
+begin
+  if ExpandConstant('{param:relaunch|background}') = 'show' then
+    Result := '--updated'
+  else
+    Result := '--updated --background';
+end;
+
+function InitializeSetup(): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  { PIP quits right after starting this installer; its single-instance mutex (service/desktop.py) is gone once it has
+    closed the board's port and its window - wait up to 60 s, then CloseApplications closes what is left }
+  if IsUpdate() then
+    for I := 1 to 120 do
+    begin
+      if not CheckForMutexes('Local\PIPCompanion.18421.Instance') then
+        Break;
+      Sleep(500);
+    end;
 end;

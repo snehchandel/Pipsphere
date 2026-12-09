@@ -128,7 +128,7 @@ class MacInstaller:
 
     def script(self, file: Path, show_window: bool) -> str:
         q = shlex.quote
-        app, dmg, logf = q(str(self.app_bundle)), q(str(file)), q(str(self.log_file))
+        app, dmg, logf = q(self.app_bundle.as_posix()), q(file.as_posix()), q(self.log_file.as_posix())
         return "\n".join([
             "#!/bin/sh", "set -eu", f"exec >>{logf} 2>&1",
             f"while kill -0 {os.getpid()} 2>/dev/null; do sleep 0.5; done",

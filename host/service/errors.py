@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import logging.handlers
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,8 @@ from . import paths
 
 log = logging.getLogger("pip.errors")
 _configured = False
+# crash reporting (ADR-056, opt-in): Services points this at reports.Problems.note; it only keeps a list on this PC
+on_report: Callable[[str, str], None] | None = None
 
 
 def setup_error_log(log_dir: Path | None = None) -> Path:
@@ -37,5 +40,7 @@ def report(db: Any, category: str, title: str, detail: str, exc: BaseException |
         log.error("[%s] %s: %s %s%s", category, title, detail, ctx, f"\n{tb}" if tb else "")
         if db is not None:
             db.log("ERROR", category, f"{title}: {detail}", {**context, "exception": type(exc).__name__ if exc else None})
+        if on_report is not None:
+            on_report(category, title)
     except Exception:  # pragma: no cover - last-resort guard
         pass

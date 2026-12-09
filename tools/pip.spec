@@ -25,6 +25,10 @@ datas = [
 fw = ROOT / "firmware" / "build" / "pip_firmware.bin"
 if fw.exists():
     datas.append((str(fw), "firmware"))
+version_txt = Path(workpath) / "version.txt"  # service/version.py: the app's version for the updater (ADR-056)
+version_txt.parent.mkdir(parents=True, exist_ok=True)
+version_txt.write_text(VERSION, encoding="utf-8")
+datas.append((str(version_txt), "."))
 for pkg in ("faster_whisper", "piper", "tzdata", "webview", "onnx_asr", "soundcard"):  # soundcard: its cffi headers  # onnx_asr: its mel front-ends (.onnx)
     datas += collect_data_files(pkg)
 
