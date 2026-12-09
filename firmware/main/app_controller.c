@@ -57,6 +57,7 @@ void app_send(app_t *a, uint8_t type, bool ack, const uint8_t *payload, uint16_t
 void app_toast_for(app_t *a, const char *msg, uint32_t ms)
 {
     snprintf(a->m.toast, sizeof a->m.toast, "%s", msg);
+    a->m.toast_detail[0] = 0; /* a host toast with a detail sets it right after */
     a->toast_until_ms = a->now_ms + ms;
     a->dirty = true;
 }
@@ -296,7 +297,11 @@ void app_tick(app_t *a, uint32_t now_ms)
     }
     if (a->m.state == UI_STATE_MEETING && a->meeting_link_lost_ms &&
         now_ms - a->meeting_link_lost_ms >= APP_MEETING_LINK_GRACE_MS) {
-        app_meeting_end(a, "Meeting stopped: PC link lost");
+        app_meeting_end(a, a->m.rec_note ? "Note stopped: PC link lost" : "Meeting stopped: PC link lost");
+    }
+    if (a->m.state == UI_STATE_MEETING && a->m.rec_note && a->note_max_s &&
+        now_ms - a->listen_start_ms >= (uint32_t)a->note_max_s * 1000u) {
+        app_meeting_end(a, "Note saved - transcribing"); /* the cap the PC asked for */
     }
     if (a->m.state != UI_STATE_LISTENING) {
         a->voice_auto = false; /* any way out of listening (error, link loss, END) ends the "which activity" wait */
@@ -329,7 +334,7 @@ void app_tick(app_t *a, uint32_t now_ms)
         }
     }
     if (a->m.toast[0] && now_ms >= a->toast_until_ms) {
-        a->m.toast[0] = 0;
+        a->m.toast[0] = a->m.toast_detail[0] = 0;
         a->dirty = true;
     }
     bool busy = a->timer.state == LT_RUNNING || a->brk.state == LT_RUNNING || a->m.state == UI_STATE_ALARM_RINGING ||

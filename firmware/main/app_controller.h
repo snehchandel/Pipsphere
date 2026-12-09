@@ -18,11 +18,12 @@
 #define APP_BREAK_MS (5u * 60u * 1000u)
 #define APP_TOAST_MS 2000u
 #define APP_ACK_TOAST_MS 6000u      /* host confirmations, e.g. "Alarm set: Wed 05:00" */
+#define APP_DETAIL_TOAST_MS 10000u  /* a toast with a second line (a reminder's note) stays longer to be read */
 #define APP_RING_CHIME_MS 2500u     /* offline ringing: repeat the alarm chime... */
 #define APP_RING_CHIME_FOR_MS 60000u /* ...for one minute */
 #define APP_ALARMS_MAX 8
 #define APP_INDOOR_HOLD_MS (5u * 60u * 1000u) /* keep showing the last good indoor reading this long */
-#define APP_FW_VERSION "1.11.1" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
+#define APP_FW_VERSION "1.13.0" /* keep in sync with PROJECT_VER in firmware/CMakeLists.txt */
 
 typedef enum {
     CHIME_START = 1, CHIME_DONE, CHIME_PAUSE, CHIME_ALARM, CHIME_OFFLINE, CHIME_CONFIRM,
@@ -141,6 +142,7 @@ typedef struct {
     /* an answer the PC asked for (LISTEN): its own end-of-speech timing, read by the audio task; 0 = the defaults */
     uint16_t listen_quiet_ms, listen_no_speech_ms, listen_max_s;
     ui_state_t state_before_meeting;
+    uint16_t note_max_s; /* a voice note's cap from LISTEN (0 = none) */
     ui_state_t state_before_setup;
     uint32_t indoor_ok_ms; /* last good SHTC3 reading */
     bool indoor_seen;
@@ -179,6 +181,12 @@ bool app_voice_wake(app_t *a);
 /* LISTEN from the PC: open the mic hands-free for a short answer (activity APP_VOICE_ANSWER). False when PIP is
  * busy (recording, alarm, error, setup...) or not linked. */
 bool app_voice_listen(app_t *a, uint16_t max_s, uint16_t quiet_ms, uint16_t no_speech_ms);
+/* LISTEN activity 7: record a voice note on the meeting screen until KEY hold or RECORD_STOP (max_s: optional
+ * cap, 0 = none). False when PIP is busy or not linked. */
+bool app_note_record(app_t *a, uint16_t max_s);
+/* RECORD_STOP from the PC: end the recording in progress (stream 0 = whichever) as a KEY hold would. False when
+ * nothing records or the stream id doesn't match. */
+bool app_record_stop(app_t *a, uint32_t stream);
 /* End a hands-free recording (silence detected / time limit). */
 void app_voice_end(app_t *a);
 /* Wake word, then no speech: stop listening (nothing is transcribed) and open the activity picker. */

@@ -22,7 +22,14 @@ typedef struct {
     int script_n;
     bool level[BTN_COUNT];
     app_t app;
+    /* --mic <file>: a WAV (16 kHz mono PCM16, header skipped) or raw PCM16 streamed as the microphone */
+    const char *mic_path;
+    FILE *mic;
+    uint32_t mic_stream, mic_next_ms, mic_samples;
+    uint16_t mic_chunk;
 } sim_t;
+
+#define MIC_CHUNK_SAMPLES 320u /* 20 ms at 16 kHz, as on the device */
 
 static sim_t S;
 
@@ -47,15 +54,54 @@ static void sim_chime(void *ctx, uint8_t id)
     printf("[sim] chime %u\n", (unsigned)id);
 }
 
+static void mic_close(sim_t *s)
+{
+    if (s->mic) {
+        fclose(s->mic);
+        s->mic = NULL;
+    }
+}
+
 static void sim_capture(void *ctx, bool start, uint32_t stream_id)
 {
     sim_t *s = (sim_t *)ctx;
-    printf("[sim] mic capture %s (stream %lu) - simulator has no microphone\n", start ? "on" : "off",
-           (unsigned long)stream_id);
+    mic_close(s);
+    if (start && s->mic_path) {
+        s->mic = fopen(s->mic_path, "rb");
+        if (s->mic) {
+            char riff[4] = {0};
+            if (fread(riff, 1, 4, s->mic) != 4 || memcmp(riff, "RIFF", 4) != 0 || fseek(s->mic, 44, SEEK_SET) != 0) {
+                (void)fseek(s->mic, 0, SEEK_SET); /* raw PCM16 */
+            }
+        }
+        s->mic_stream = stream_id;
+        s->mic_next_ms = sim_now_ms();
+        s->mic_samples = 0;
+        s->mic_chunk = 0;
+    }
+    printf("[sim] mic capture %s (stream %lu)%s\n", start ? "on" : "off", (unsigned long)stream_id,
+           s->mic ? " - streaming the --mic file" : (start ? " - simulator has no microphone" : ""));
     if (!start) {
-        pip_audio_end_t e = {stream_id, 0, 0, 0, 0};
+        pip_audio_end_t e = {stream_id, 0, 0, 0, s->mic_stream == stream_id ? s->mic_samples : 0};
         uint8_t b[12];
         app_send(&s->app, PIP_AUDIO_END, true, b, (uint16_t)pip_pack_audio_end(&e, b));
+    }
+}
+
+/* real-time pacing: one 20 ms AUDIO_DATA frame (u32 stream, u16 chunk, 640 B PCM) per 20 ms; silence after the
+ * file ends, so recording still stops the way it does on PIP (KEY release, a click, the PC) */
+static void mic_pump(sim_t *s, uint32_t now)
+{
+    static uint8_t pkt[6 + MIC_CHUNK_SAMPLES * 2u];
+    while (s->mic && (int32_t)(now - s->mic_next_ms) >= 0) {
+        size_t got = fread(pkt + 6, 1, MIC_CHUNK_SAMPLES * 2u, s->mic);
+        memset(pkt + 6 + got, 0, MIC_CHUNK_SAMPLES * 2u - got);
+        memcpy(pkt, &s->mic_stream, 4); /* little-endian host */
+        memcpy(pkt + 4, &s->mic_chunk, 2);
+        s->mic_chunk++;
+        s->mic_samples += MIC_CHUNK_SAMPLES;
+        s->mic_next_ms += 20u;
+        app_send(&s->app, PIP_AUDIO_DATA, false, pkt, (uint16_t)sizeof pkt);
     }
 }
 
@@ -171,8 +217,9 @@ static void on_frame(const pip_frame_t *f, uint32_t now)
     app_on_frame(&S.app, f);
 }
 
-int sim_tcp_run(const char *host, int port, const char *offline_events)
+int sim_tcp_run(const char *host, int port, const char *offline_events, const char *mic_path)
 {
+    S.mic_path = mic_path;
     uint32_t last_rx = 0;
     if (sim_net_init() != 0) {
         return 1;
@@ -231,6 +278,9 @@ int sim_tcp_run(const char *host, int port, const char *offline_events)
         }
         now = sim_now_ms();
         run_script(now);
+        if (S.client != SIM_SOCK_INVALID) {
+            mic_pump(&S, now);
+        }
         app_button_sample(&S.app, BTN_KEY, S.level[BTN_KEY], now);
         app_button_sample(&S.app, BTN_BOOT, S.level[BTN_BOOT], now);
         app_tick(&S.app, now);

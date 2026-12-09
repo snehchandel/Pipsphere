@@ -94,6 +94,8 @@ int main(void)
     CHECK_EQ(ui_screen_for(&m), SCREEN_VOICE_PICK);
     CHECK_EQ(ui_voice_choice_activity(0), 1); /* Calendar */
     CHECK_EQ(ui_voice_choice_activity(1), 0); /* Brain dump */
+    CHECK_EQ(ui_voice_choice_activity(UI_VOICE_NOTE), 7); /* Note: AUDIO_START activity 7 (ADR-054) */
+    CHECK(strcmp(ui_voice_choice_label(UI_VOICE_NOTE), "Note") == 0);
 
     /* ---- PIP rig: turning around changes what is visible ---- */
     mascot_pose_t pose;

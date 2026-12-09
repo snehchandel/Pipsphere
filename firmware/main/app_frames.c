@@ -55,6 +55,7 @@ void app_apply_ui_update(app_t *a, const char *j, size_t n)
     if (jm_get_long(j, n, "parked_count", &v)) m->parked_count = (uint16_t)v;
     if (jm_get_long(j, n, "tz_offset_min", &v)) a->tz_offset_min = (int16_t)v;
     (void)jm_get_bool(j, n, "is_starter", &m->is_starter);
+    (void)jm_get_bool(j, n, "important", &m->important);
     m->has_active_step = m->step_id[0] != 0;
 
     long rem = 0, total = 0;
@@ -95,7 +96,10 @@ void app_apply_ui_update(app_t *a, const char *j, size_t n)
     if (jm_get_long(j, n, "toast_id", &tid) && tid > 0 && (uint32_t)tid != a->toast_id &&
         jm_get_str(j, n, "toast", tt, sizeof tt) && tt[0]) {
         a->toast_id = (uint32_t)tid;
-        app_toast_for(a, tt, APP_ACK_TOAST_MS);
+        char td[sizeof m->toast_detail] = "";
+        (void)jm_get_str(j, n, "toast_detail", td, sizeof td); /* a reminder's note: longer to read */
+        app_toast_for(a, tt, td[0] ? APP_DETAIL_TOAST_MS : APP_ACK_TOAST_MS);
+        snprintf(m->toast_detail, sizeof m->toast_detail, "%s", td);
     }
     long vs = 0; /* the PC heard which activity was said after the wake word */
     char va[16];
@@ -148,10 +152,17 @@ void app_apply_calendar(app_t *a, const char *j, size_t n)
     a->day_win = end_min >= 0 && start_min >= 0 && end_min != start_min;
     a->day_end_min = (uint16_t)(end_min > 0 ? end_min : 0);
     a->day_start_min = (uint16_t)(start_min > 0 ? start_min : 0);
+    m->day_win = a->day_win;
+    m->day_start_min = a->day_start_min;
+    m->day_end_min = a->day_end_min;
     if (!a->day_win && m->day_over) {
         m->day_over = false;
     }
     if (jm_get_long(j, n, "tomorrow_count", &v)) m->tomorrow_count = (uint8_t)v;
+    /* the whole day's done meter (older hosts don't send it: PIP counts its own rows below) */
+    long done = -1, total = -1;
+    (void)jm_get_long(j, n, "today_done", &done);
+    (void)jm_get_long(j, n, "today_total", &total);
     if (jm_get_long(j, n, "parked_count", &v)) m->parked_count = (uint16_t)v;
     jm_span_t arr, el;
     size_t cur = 0;
@@ -164,9 +175,21 @@ void app_apply_calendar(app_t *a, const char *j, size_t n)
             (void)jm_get_str(el.p, el.n, "title", it->title, sizeof it->title);
             (void)jm_get_str(el.p, el.n, "hhmm", it->hhmm, sizeof it->hhmm);
             (void)jm_get_bool(el.p, el.n, "done", &it->done);
+            (void)jm_get_bool(el.p, el.n, "imp", &it->imp);
             if (jm_get_long(el.p, el.n, "kind", &v)) it->kind = (uint8_t)v;
         }
     }
+    if (done < 0 || total < 0) {
+        done = total = 0;
+        for (int i = 0; i < m->today_count; i++) {
+            if (m->today[i].kind <= 1) {
+                total++;
+                done += m->today[i].done;
+            }
+        }
+    }
+    m->today_total = (uint8_t)(total > 99 ? 99 : total);
+    m->today_done = (uint8_t)(done > m->today_total ? m->today_total : done);
     cur = 0;
     m->upcoming_count = 0;
     if (jm_find(j, n, "upcoming", &arr)) {
@@ -275,8 +298,23 @@ void app_on_frame(app_t *a, const pip_frame_t *f)
         pip_listen_t l;
         if (!pip_unpack_listen(f->payload, f->len, &l)) {
             status = PIP_ACK_BAD_LEN;
+        } else if (l.activity == PIP_ACTIVITY_NOTE) {
+            if (!app_note_record(a, l.max_s)) {
+                status = PIP_ACK_DENIED; /* busy: already recording, alarm, picker, setup... */
+            }
+        } else if (l.activity != 0 && l.activity != PIP_ACTIVITY_ANSWER) {
+            status = PIP_ACK_DENIED; /* not something LISTEN records */
         } else if (!app_voice_listen(a, l.max_s, l.quiet_ms, l.no_speech_ms)) {
             status = PIP_ACK_DENIED; /* busy: the PC asks for the answer another way */
+        }
+        break;
+    }
+    case PIP_RECORD_STOP: {
+        uint32_t sid = 0;
+        if (!pip_unpack_record_stop(f->payload, f->len, &sid)) {
+            status = PIP_ACK_BAD_LEN;
+        } else if (!app_record_stop(a, sid)) {
+            status = PIP_ACK_DENIED; /* nothing records (or another stream) */
         }
         break;
     }

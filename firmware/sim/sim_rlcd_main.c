@@ -13,12 +13,12 @@ int sim_render_all(const char *dir);
 int sim_render_acts(const char *dir);
 int sim_render_slides(const char *dir);
 int sim_bench(int seconds);
-int sim_tcp_run(const char *host, int port, const char *offline_events_json);
+int sim_tcp_run(const char *host, int port, const char *offline_events_json, const char *mic_path);
 
 static void usage(void)
 {
     fprintf(stderr, "usage: sim_rlcd --render-all|--render-acts|--render-slides <dir> | --tcp <host:port> "
-                    "[--offline-events <json>]\n");
+                    "[--offline-events <json>] [--mic <wav|pcm16>]\n");
 }
 
 int main(int argc, char **argv)
@@ -44,11 +44,18 @@ int main(int argc, char **argv)
         }
         memcpy(host, argv[2], (size_t)(colon - argv[2]));
         host[colon - argv[2]] = 0;
-        const char *offline = NULL;
-        if (argc >= 5 && strcmp(argv[3], "--offline-events") == 0) {
-            offline = argv[4];
+        const char *offline = NULL, *mic = NULL; /* --mic: a WAV / raw PCM16 file streamed as the microphone */
+        for (int i = 3; i + 1 < argc; i += 2) {
+            if (strcmp(argv[i], "--offline-events") == 0) {
+                offline = argv[i + 1];
+            } else if (strcmp(argv[i], "--mic") == 0) {
+                mic = argv[i + 1];
+            } else {
+                usage();
+                return 2;
+            }
         }
-        return sim_tcp_run(host, atoi(colon + 1), offline);
+        return sim_tcp_run(host, atoi(colon + 1), offline, mic);
     }
     usage();
     return 2;

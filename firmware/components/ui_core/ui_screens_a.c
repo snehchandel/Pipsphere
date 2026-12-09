@@ -350,7 +350,11 @@ static void board_draw(rlcd_fb_t *fb, const ui_model_t *m, const board_t *b, ui_
     if (b->today_rows > 0) {
         y += 6;
         int y0 = y;
-        section_head(fb, y, "TODAY", agenda_open(m) - b->today_rows, INK_BLACK);
+        char today[24] = "TODAY";
+        if (m->today_total > 0) { /* the day's done count, like the app's ring */
+            snprintf(today, sizeof today, "TODAY %u/%u", (unsigned)m->today_done, (unsigned)m->today_total);
+        }
+        section_head(fb, y, today, agenda_open(m) - b->today_rows, INK_BLACK);
         y += BOARD_SEC_H;
         int shown = 0;
         for (int i = 0; i < m->today_count && shown < b->today_rows; i++) {
@@ -359,7 +363,9 @@ static void board_draw(rlcd_fb_t *fb, const ui_model_t *m, const board_t *b, ui_
                 continue;
             }
             text_draw(fb, &FONT_12B, BOARD_TX, y, it->hhmm[0] ? it->hhmm : "any", INK_BLACK);
-            text_draw_fit(fb, &FONT_12, BOARD_TX + 44, y, BOARD_TW - 44, it->title, INK_BLACK);
+            char ttl[72];
+            snprintf(ttl, sizeof ttl, "%s%s", it->imp ? "! " : "", it->title); /* important: bold, "!" first */
+            text_draw_fit(fb, it->imp ? &FONT_12B : &FONT_12, BOARD_TX + 44, y, BOARD_TW - 44, ttl, INK_BLACK);
             y += BOARD_ROW_H;
             shown++;
         }
@@ -528,10 +534,12 @@ void ui_screen_focus(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
     focus_pie(fb, m, meta);
     big_timer(fb, m->remaining_ms, 34, meta);
     char badge[96];
+    const char *imp = m->important ? "! " : ""; /* the task is marked important in the app */
     if (m->is_starter) {
-        snprintf(badge, sizeof badge, "Step %u/%u \xC2\xB7 Starter", (unsigned)m->step_index, (unsigned)m->step_total);
+        snprintf(badge, sizeof badge, "%sStep %u/%u \xC2\xB7 Starter", imp, (unsigned)m->step_index,
+                 (unsigned)m->step_total);
     } else {
-        snprintf(badge, sizeof badge, "Step %u/%u \xC2\xB7 %s", (unsigned)m->step_index, (unsigned)m->step_total,
+        snprintf(badge, sizeof badge, "%sStep %u/%u \xC2\xB7 %s", imp, (unsigned)m->step_index, (unsigned)m->step_total,
                  m->task_title[0] ? m->task_title : "Focus Time");
     }
     ui_inverted_pill(fb, &FONT_12B, CONTENT_X, 112, badge, meta, "step_badge");
@@ -560,8 +568,9 @@ void ui_screen_paused(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
     const char *calm = "No rush \xE2\x80\x94 resume anytime";
     text_draw(fb, &FONT_12, CONTENT_X, 222, calm, INK_BLACK);
     ui_meta_add(meta, "calm_text", CONTENT_X, 222, text_width(&FONT_12, calm), FONT_12.line_h, -1);
-    ui_hint_t h[] = {{ICON_PLAY, "Resume"}, {-1, "BOOT hold: Split \xC2\xB7 2x: Park"}};
-    ui_chrome_bar(fb, m, h, 2, meta);
+    /* KEY 2x = Restart (the app's Restart, ADR-057); BOOT = done (hold = split, 2x = park: in the manual) */
+    ui_hint_t h[] = {{ICON_PLAY, "Resume"}, {ICON_CYCLE, "2x: Restart"}, {-1, "BOOT: Done"}};
+    ui_chrome_bar(fb, m, h, 3, meta);
 }
 
 void ui_screen_break(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)

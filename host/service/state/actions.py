@@ -365,6 +365,9 @@ class ActionsMixin:
                     self.timer_toggle()
                     return "timer_toggle"
                 if gesture == DOUBLE:
+                    if self.page == "FOCUS" and self.ui_state() == "PAUSED":  # Restart (ADR-057): full time again
+                        self.timer_reset()
+                        return "restart"
                     self.page = "AGENDA" if self.page == "FOCUS" else "FOCUS"
                     self.changed()
                     return "page_toggle"
@@ -372,6 +375,8 @@ class ActionsMixin:
                 # AUDIO_START / AUDIO_END frames (VoicePipeline), not by the hold gesture itself.
                 return "ignored"
             if gesture == RESCUE:
+                if self.page == "AGENDA":  # BOOT hold on the calendar page: read my day (Services starts it)
+                    return "read_day"
                 return "split" if self.rescue_split() else "ignored"
             if gesture == DOUBLE:  # BOOT double-click: park the task in progress for later
                 return "park" if self.park_active_task() else "ignored"

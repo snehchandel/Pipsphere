@@ -7,7 +7,7 @@
     {"name": "mascot_stage", "x": 4, "y": 38, "w": 144, "h": 224, "parent": -1},
     {"name": "focus_pie", "x": 6, "y": 38, "w": 59, "h": 78, "parent": 2},
     {"name": "timer_digits", "x": 175, "y": 42, "w": 195, "h": 54, "parent": -1},
-    {"name": "step_badge", "x": 154, "y": 112, "w": 148, "h": 17, "parent": -1},
+    {"name": "step_badge", "x": 154, "y": 112, "w": 157, "h": 17, "parent": -1},
     {"name": "step_title", "x": 154, "y": 136, "w": 238, "h": 38, "parent": -1},
     {"name": "progress_bar", "x": 154, "y": 228, "w": 238, "h": 14, "parent": -1},
     {"name": "bottom_bar", "x": 0, "y": 264, "w": 400, "h": 36, "parent": -1},

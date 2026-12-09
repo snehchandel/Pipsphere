@@ -46,6 +46,9 @@ void sim_scenario(ui_screen_t s, ui_model_t *m)
         snprintf(m->today[0].hhmm, sizeof m->today[0].hhmm, "15:43");
         snprintf(m->today[1].title, sizeof m->today[1].title, "Plan bedtime routine");
         snprintf(m->today[1].hhmm, sizeof m->today[1].hhmm, "17:00");
+        m->today[1].imp = true; /* important in the app: "!" on the board */
+        m->today_done = 1;
+        m->today_total = 3;
         static const char *const up[][3] = {{"Wed", "05:00", "Gym wake-up"}, {"Wed", "", "Draft Q3 summary"},
                                             {"Thu", "10:30", "Dentist"}};
         m->upcoming_count = 3;
@@ -69,6 +72,7 @@ void sim_scenario(ui_screen_t s, ui_model_t *m)
         m->state = UI_STATE_RUNNING;
         m->timer_state = TIMER_RUNNING;
         m->is_starter = false;
+        m->important = true; /* the task is marked important in the app */
         m->step_index = 2;
         m->remaining_ms = 25u * 60u * 1000u;
         m->step_total_ms = 25u * 60u * 1000u;
@@ -94,17 +98,32 @@ void sim_scenario(ui_screen_t s, ui_model_t *m)
         snprintf(m->next_step_title, sizeof m->next_step_title, "Export Q3 metrics");
         m->next_step_min = 10;
         break;
-    case SCREEN_DAILY_TASKS:
+    case SCREEN_DAILY_TASKS: { /* in the host's order: open timed, open any-time, done */
         m->page = PAGE_AGENDA;
         snprintf(m->date_label, sizeof m->date_label, "Mon, Nov 23");
-        m->today_count = 3;
-        snprintf(m->today[0].title, sizeof m->today[0].title, "Team Sync");
-        m->today[0].done = true;
-        snprintf(m->today[1].title, sizeof m->today[1].title, "Draft Q3");
-        snprintf(m->today[2].title, sizeof m->today[2].title, "Call dentist");
-        snprintf(m->today[2].hhmm, sizeof m->today[2].hhmm, "15:00");
+        static const struct {
+            const char *hhmm, *title;
+            uint8_t kind;
+            bool imp, done;
+        } items[] = {{"15:00", "Call dentist", 1, false, false},     {"16:00", "Design review", 4, false, false},
+                     {"", "Draft Q3", 0, true, false},               {"", "Send the deck to Sam", 3, false, false},
+                     {"09:00", "Team Sync", 0, false, true},         {"", "Water the plants", 0, false, true}};
+        m->today_count = 6;
+        for (int i = 0; i < 6; i++) {
+            snprintf(m->today[i].hhmm, sizeof m->today[i].hhmm, "%s", items[i].hhmm);
+            snprintf(m->today[i].title, sizeof m->today[i].title, "%s", items[i].title);
+            m->today[i].kind = items[i].kind;
+            m->today[i].imp = items[i].imp;
+            m->today[i].done = items[i].done;
+        }
+        m->today_done = 2;
+        m->today_total = 4;
+        m->day_win = true; /* the user's day: 07:00 - 22:00 */
+        m->day_start_min = 7 * 60;
+        m->day_end_min = 22 * 60;
         m->tomorrow_count = 2;
         break;
+    }
     case SCREEN_ALARM_RINGING:
         m->state = UI_STATE_ALARM_RINGING;
         snprintf(m->alarm_hhmm, sizeof m->alarm_hhmm, "15:00");

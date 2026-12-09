@@ -273,7 +273,16 @@ bool pip_unpack_listen(const uint8_t *p, size_t n, pip_listen_t *l)
     l->max_s = r16(p);
     l->quiet_ms = r16(p + 2);
     l->no_speech_ms = r16(p + 4);
-    l->rsv = r16(p + 6);
+    l->activity = r16(p + 6);
+    return true;
+}
+
+bool pip_unpack_record_stop(const uint8_t *p, size_t n, uint32_t *stream_id)
+{
+    if (n != 4) {
+        return false;
+    }
+    *stream_id = r32(p);
     return true;
 }
 

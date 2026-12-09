@@ -71,7 +71,8 @@ const char *ui_screen_name(ui_screen_t s)
 
 const char *ui_voice_choice_label(uint8_t choice)
 {
-    static const char *const labels[UI_VOICE_CHOICES] = {"Calendar", "Brain dump", "Focus", "Alarms", "Meeting"};
+    static const char *const labels[UI_VOICE_CHOICES] = {"Calendar", "Brain dump", "Focus", "Alarms", "Meeting",
+                                                          "Note"};
     return labels[choice % UI_VOICE_CHOICES];
 }
 
@@ -83,7 +84,8 @@ const char *ui_setup_choice_label(uint8_t choice)
 
 uint8_t ui_voice_choice_activity(uint8_t choice)
 {
-    static const uint8_t act[UI_VOICE_CHOICES] = {1, 0, 2, 3, 4}; /* -> protocol activity id */
+    /* -> protocol activity id (pip_audio_activity_t; ui_core does not depend on the protocol component) */
+    static const uint8_t act[UI_VOICE_CHOICES] = {1, 0, 2, 3, 4, 7};
     return act[choice % UI_VOICE_CHOICES];
 }
 
@@ -103,16 +105,25 @@ void ui_render(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
     fb_clear(fb, INK_WHITE);
     fns[s](fb, m, meta);
     if (m->toast[0] && s != SCREEN_STANDALONE_SLEEP && s != SCREEN_ERROR) {
-        /* transient 2 s toast: inverted pill floating above the status bar */
+        /* transient toast: inverted pill floating above the status bar; a detail (a reminder's note) adds a
+         * second, smaller line and makes it a taller card */
         const font_t *f = &FONT_14B;
+        bool two = m->toast_detail[0] != 0;
         int w = text_width(f, m->toast) + 24;
+        if (two && text_width(&FONT_12, m->toast_detail) + 24 > w) {
+            w = text_width(&FONT_12, m->toast_detail) + 24;
+        }
         if (w > RLCD_W - 2 * UI_MARGIN) {
             w = RLCD_W - 2 * UI_MARGIN;
         }
-        int x = (RLCD_W - w) / 2, y = BAR_Y - 34;
-        fb_fill_rrect(fb, x - 2, y - 2, w + 4, 32, 14, INK_WHITE);
-        fb_fill_rrect(fb, x, y, w, 28, 12, INK_BLACK);
+        int h = two ? 28 + FONT_12.line_h + 1 : 28;
+        int x = (RLCD_W - w) / 2, y = BAR_Y - 6 - h;
+        fb_fill_rrect(fb, x - 2, y - 2, w + 4, h + 4, 14, INK_WHITE);
+        fb_fill_rrect(fb, x, y, w, h, 12, INK_BLACK);
         text_draw_fit(fb, f, x + 12, y + 4, w - 24, m->toast, INK_WHITE);
+        if (two) {
+            text_draw_fit(fb, &FONT_12, x + 12, y + 4 + f->line_h + 1, w - 24, m->toast_detail, INK_WHITE);
+        }
     }
     if (m->error_flash && s == SCREEN_ERROR) {
         fb_invert(fb); /* attention flash: the reflective LCD can invert instantly */

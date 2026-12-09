@@ -36,12 +36,17 @@ class NudgeScheduler:
         """Returns the spoken texts of the nudges fired now (the toast is set on the manager)."""
         now = now or datetime.now(UTC)
         due: list[tuple[str, str, str]] = []  # (key, toast, spoken)
+        notes: dict[str, str] = {}  # key -> a reminder's note: under the toast on PIP and read after the title
         for r in self.m.tasks.reminders():
             if r.get("done"):
                 continue
             at = datetime.strptime(r["due_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
             if 0 <= (now - at).total_seconds() <= NUDGE_WINDOW_S:
-                due.append((f"{r['id']}@{r['due_utc']}", f"Reminder: {r['title']}", f"Reminder: {r['title']}."))
+                key, note = f"{r['id']}@{r['due_utc']}", " ".join(str(r.get("note") or "").split())
+                if note:
+                    notes[key] = note
+                due.append((key, f"Reminder: {r['title']}",
+                            f"Reminder: {r['title']}." + (f" {note.rstrip('.')}." if note else "")))
         local = now.astimezone(self.m.tz)
         today = local.date().isoformat()
         active_id = self.m.device.state().get("active_task_id")
@@ -79,7 +84,7 @@ class NudgeScheduler:
                 continue
             self.done.add(key)
             with self.m.lock:
-                self.m.set_ack(toast)
+                self.m.set_ack(toast, notes.get(key, ""))
                 self.m.changed("nudge", text=toast)
             fired.append(spoken)
         return fired

@@ -12,6 +12,7 @@ typedef struct {
     uint16_t last_seq[256];
     uint8_t last_payload[PIP_MAX_PAYLOAD];
     uint16_t last_len;
+    uint8_t start_payload[12]; /* the last AUDIO_START (an ACK may follow it) */
     int chimes;
     uint8_t last_chime;
     int captures_off;
@@ -28,6 +29,9 @@ static void cap_send(void *ctx, uint8_t type, uint8_t flags, uint16_t seq, const
     if (type != PIP_HEARTBEAT) {
         memcpy(C.last_payload, p, len);
         C.last_len = len;
+    }
+    if (type == PIP_AUDIO_START && len <= sizeof C.start_payload) {
+        memcpy(C.start_payload, p, len);
     }
 }
 
@@ -71,6 +75,19 @@ static void frame(app_t *a, uint8_t type, uint8_t flags, uint16_t seq, const cha
 
 static int g_setup = -1;
 static void cap_setup(void *ctx, int mode) { g_setup = mode; }
+
+/* a binary host frame; returns the ACK status PIP answered with */
+static int bin_frame(app_t *a, uint8_t type, uint16_t seq, const uint8_t *p, uint16_t len)
+{
+    pip_frame_t f = {type, PIP_FLAG_ACK_REQUIRED, seq, len, p};
+    int acks = C.count[PIP_ACK];
+    app_on_frame(a, &f);
+    pip_ack_t k;
+    if (C.count[PIP_ACK] != acks + 1 || !pip_unpack_ack(C.last_payload, C.last_len, &k) || k.ref_seq != seq) {
+        return -1;
+    }
+    return k.status;
+}
 
 static void gesture(app_t *a, btn_id_t b, gesture_t g)
 {
@@ -248,7 +265,9 @@ int main(void)
     gesture(&A, BTN_KEY, GEST_SHORT);
     gesture(&A, BTN_KEY, GEST_SHORT);
     gesture(&A, BTN_KEY, GEST_SHORT);
-    CHECK_EQ(A.m.voice_choice, 0); /* -> Focus -> Alarms -> Meeting -> Calendar */
+    CHECK_EQ(A.m.voice_choice, UI_VOICE_NOTE); /* -> Focus -> Alarms -> Meeting -> Note */
+    gesture(&A, BTN_KEY, GEST_SHORT);
+    CHECK_EQ(A.m.voice_choice, 0); /* -> Calendar (wraps) */
     gesture(&A, BTN_KEY, GEST_HOLD_START);
     CHECK_EQ(A.m.state, UI_STATE_LISTENING);
     CHECK_EQ(C.count[PIP_AUDIO_START], starts + 1);
@@ -626,6 +645,191 @@ int main(void)
     }
     CHECK_EQ(nudges, 0);
     CHECK_EQ(wraps, 1);
+
+    /* ---- ADR-057: what the app shows, in 1-bit ---- */
+    /* the calendar carries important rows, meeting items (3), synced events (4) and the whole day's done count */
+    frame(&A, PIP_CALENDAR_SYNC, 0, 14000,
+          "{\"rev\":6,\"today\":[{\"id\":\"t1\",\"title\":\"Draft Q3\",\"hhmm\":\"\",\"kind\":0,\"done\":false,"
+          "\"imp\":true},{\"id\":\"e1\",\"title\":\"Design review\",\"hhmm\":\"16:00\",\"kind\":4,\"done\":false},"
+          "{\"id\":\"m1\",\"title\":\"Send the deck\",\"hhmm\":\"\",\"kind\":3,\"done\":false}],"
+          "\"today_done\":2,\"today_total\":5,\"upcoming\":[]}");
+    CHECK_EQ(A.m.today_count, 3);
+    CHECK(A.m.today[0].imp && !A.m.today[1].imp && !A.m.today[2].imp);
+    CHECK(A.m.today[1].kind == 4 && A.m.today[2].kind == 3);
+    CHECK(A.m.today_done == 2 && A.m.today_total == 5);
+    /* an older host sends no counts: PIP counts its own tasks and reminders (not events or meeting items) */
+    frame(&A, PIP_CALENDAR_SYNC, 0, 14001,
+          "{\"rev\":7,\"today\":[{\"id\":\"t1\",\"title\":\"A\",\"hhmm\":\"\",\"kind\":0,\"done\":true},"
+          "{\"id\":\"r1\",\"title\":\"B\",\"hhmm\":\"09:00\",\"kind\":1,\"done\":false},"
+          "{\"id\":\"e1\",\"title\":\"C\",\"hhmm\":\"10:00\",\"kind\":4,\"done\":false}],\"upcoming\":[]}");
+    CHECK(A.m.today_done == 1 && A.m.today_total == 2);
+    CHECK(!A.m.today[0].imp);
+
+    /* an important task and a reminder's note: the note stays longer so it can be read */
+    frame(&A, PIP_UI_UPDATE, 0, 14002,
+          "{\"rev\":100,\"important\":true,\"toast\":\"Reminder: Call Sam\",\"toast_id\":31,"
+          "\"toast_detail\":\"Bring the contract\"}");
+    CHECK(A.m.important);
+    CHECK(strcmp(A.m.toast, "Reminder: Call Sam") == 0 && strcmp(A.m.toast_detail, "Bring the contract") == 0);
+    uint32_t t_note = A.now_ms;
+    for (uint32_t dt = 500u; dt <= APP_DETAIL_TOAST_MS + 1000u; dt += 500u) {
+        frame(&A, PIP_HEARTBEAT, 0, (uint16_t)(14100u + dt / 500u), NULL);
+        app_tick(&A, t_note + dt);
+        if (dt == APP_ACK_TOAST_MS + 500u) {
+            CHECK(A.m.toast[0] != 0); /* a plain toast would be gone by now */
+        }
+    }
+    CHECK(A.m.toast[0] == 0 && A.m.toast_detail[0] == 0);
+    frame(&A, PIP_UI_UPDATE, 0, 14200, "{\"rev\":101,\"important\":false,\"toast\":\"Saved\",\"toast_id\":32}");
+    CHECK(!A.m.important && strcmp(A.m.toast, "Saved") == 0 && A.m.toast_detail[0] == 0);
+
+    /* Restart (the app's focus-timer Restart): KEY 2x on the paused screen puts the step back to its full time */
+    lt_load(&A.timer, 200000u, 600000u, LT_PAUSED, A.now_ms);
+    A.m.has_active_step = true;
+    snprintf(A.m.step_id, sizeof A.m.step_id, "s9");
+    A.m.page = PAGE_FOCUS;
+    A.m.state = UI_STATE_PAUSED;
+    uint8_t oev_before = A.oev.count;
+    int btn_before = C.count[PIP_BTN_EVENT];
+    gesture(&A, BTN_KEY, GEST_DOUBLE);
+    CHECK_EQ(A.timer.remaining_ms, 600000u);
+    CHECK_EQ(A.timer.state, LT_PAUSED);
+    CHECK_EQ(A.m.state, UI_STATE_IDLE_READY);
+    CHECK_EQ(A.m.page, PAGE_FOCUS); /* not the calendar */
+    CHECK(strcmp(A.m.toast, "Fresh start: 10 min") == 0);
+    CHECK_EQ(C.count[PIP_BTN_EVENT], btn_before + 1); /* the PC restarts its timer from the button */
+    CHECK_EQ(A.oev.count, oev_before);                /* tethered: nothing to reconcile */
+    /* offline: logged as a timer delta at full time, which the PC reconciles into the same restart */
+    lt_load(&A.timer, 120000u, 600000u, LT_PAUSED, A.now_ms);
+    A.m.state = UI_STATE_PAUSED;
+    A.m.link = LINK_STANDALONE;
+    gesture(&A, BTN_KEY, GEST_DOUBLE);
+    CHECK_EQ(A.timer.remaining_ms, 600000u);
+    CHECK_EQ(A.oev.count, oev_before + 1);
+    const oev_t *ev = oev_at(&A.oev, (uint8_t)(A.oev.count - 1u));
+    CHECK(ev && ev->kind == OEV_TIMER_DELTA && strcmp(ev->ref_id, "s9") == 0 && ev->remaining_ms == 600000u);
+    /* running (not paused), KEY 2x still opens the calendar */
+    A.m.state = UI_STATE_RUNNING;
+    gesture(&A, BTN_KEY, GEST_DOUBLE);
+    CHECK_EQ(A.m.page, PAGE_AGENDA);
+
+    /* BOOT hold on the calendar page reads the day (on the PC); it never cuts the step in half there */
+    lt_load(&A.timer, 300000u, 600000u, LT_PAUSED, A.now_ms);
+    gesture(&A, BTN_BOOT, GEST_RESCUE);
+    CHECK(strcmp(A.m.toast, "Connect PC to hear your day") == 0);
+    CHECK_EQ(A.timer.total_ms, 600000u);
+    A.m.link = LINK_TETHERED;
+    btn_before = C.count[PIP_BTN_EVENT];
+    gesture(&A, BTN_BOOT, GEST_RESCUE);
+    CHECK(strcmp(A.m.toast, "Reading your day...") == 0);
+    CHECK_EQ(C.count[PIP_BTN_EVENT], btn_before + 1);
+    CHECK_EQ(A.timer.total_ms, 600000u);
+    CHECK_EQ(A.m.page, PAGE_AGENDA);
+    gesture(&A, BTN_BOOT, GEST_SHORT); /* back to focus */
+    CHECK_EQ(A.m.page, PAGE_FOCUS);
+
+    /* the Note row (ADR-054): the picker's sixth row records a voice note (activity 7) */
+    A.m.state = UI_STATE_VOICE_PICK;
+    A.m.voice_choice = UI_VOICE_NOTE;
+    int starts_note = C.count[PIP_AUDIO_START];
+    gesture(&A, BTN_KEY, GEST_HOLD_START);
+    CHECK_EQ(C.count[PIP_AUDIO_START], starts_note + 1);
+    CHECK_EQ(C.last_payload[10], PIP_ACTIVITY_NOTE);
+    gesture(&A, BTN_KEY, GEST_HOLD_END);
+    CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+    /* ...and "Hi ESP, note: ..." - the PC names the activity NOTE and PIP follows */
+    A.m.state = UI_STATE_IDLE_READY;
+    CHECK(app_voice_wake(&A));
+    char jn[160];
+    snprintf(jn, sizeof jn, "{\"rev\":102,\"ui_state\":\"LISTENING\",\"voice_stream\":%u,\"voice_activity\":\"NOTE\"}",
+             (unsigned)A.stream_id);
+    frame(&A, PIP_UI_UPDATE, 0, 14300, jn);
+    CHECK(!A.voice_auto);
+    CHECK_EQ(A.m.voice_choice, UI_VOICE_NOTE);
+    CHECK(strcmp(A.m.toast, "Got it: Note - go ahead") == 0);
+    app_voice_end(&A);
+    CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+    A.m.state = UI_STATE_IDLE_READY;
+    lt_stop(&A.timer);
+
+    /* ---- 1.13: the app records a voice note on PIP's mic (LISTEN activity 7) and stops it (RECORD_STOP) ---- */
+    {
+        A.m.state = UI_STATE_RUNNING;
+        A.m.page = PAGE_FOCUS;
+        lt_load(&A.timer, 300000u, 600000u, LT_RUNNING, A.now_ms);
+        const uint8_t note[8] = {0, 0, 0, 0, 0, 0, PIP_ACTIVITY_NOTE, 0};
+        int starts_n = C.count[PIP_AUDIO_START], offs_n = C.captures_off;
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15000, note, 8), PIP_ACK_OK);
+        CHECK_EQ(A.m.state, UI_STATE_MEETING); /* the meeting screen, labelled Note */
+        CHECK(A.m.rec_note);
+        CHECK_EQ(A.m.voice_choice, UI_VOICE_NOTE); /* PIP takes notes */
+        CHECK_EQ(A.timer.state, LT_PAUSED);        /* a running focus timer waits, as for a meeting */
+        CHECK_EQ(C.count[PIP_AUDIO_START], starts_n + 1);
+        CHECK_EQ(C.start_payload[10] | (C.start_payload[11] << 8), PIP_ACTIVITY_NOTE);
+        CHECK_EQ(C.start_payload[8] | (C.start_payload[9] << 8), 0); /* no time limit */
+        uint32_t nsid = A.stream_id;
+        /* no pause cut-off: a minute of silence later it still records */
+        for (int k = 1; k <= 60; k++) {
+            frame(&A, PIP_HEARTBEAT, 0, (uint16_t)(15100 + k), NULL);
+            app_tick(&A, A.now_ms + 1000u);
+        }
+        CHECK_EQ(A.m.state, UI_STATE_MEETING);
+        CHECK(A.m.listen_elapsed_s >= 59);
+        gesture(&A, BTN_KEY, GEST_SHORT); /* a bump never ends it */
+        gesture(&A, BTN_BOOT, GEST_SHORT);
+        CHECK_EQ(A.m.state, UI_STATE_MEETING);
+        CHECK(strcmp(A.m.toast, "Hold KEY to end the note") == 0);
+        CHECK(!app_voice_wake(&A)); /* the wake word is ignored while it records */
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15001, note, 8), PIP_ACK_DENIED); /* already recording */
+        const uint8_t other[4] = {(uint8_t)(nsid + 1u), (uint8_t)((nsid + 1u) >> 8), (uint8_t)((nsid + 1u) >> 16),
+                                  (uint8_t)((nsid + 1u) >> 24)};
+        CHECK_EQ(bin_frame(&A, PIP_RECORD_STOP, 15002, other, 4), PIP_ACK_DENIED); /* another stream */
+        CHECK_EQ(A.m.state, UI_STATE_MEETING);
+        const uint8_t any[4] = {0, 0, 0, 0};
+        CHECK_EQ(bin_frame(&A, PIP_RECORD_STOP, 15003, any, 3), PIP_ACK_BAD_LEN);
+        CHECK_EQ(bin_frame(&A, PIP_RECORD_STOP, 15004, any, 4), PIP_ACK_OK);
+        CHECK_EQ(C.captures_off, offs_n + 1); /* the adapter sends AUDIO_END with the sample count */
+        CHECK_EQ(A.m.state, UI_STATE_PAUSED); /* back where it was, the timer waiting */
+        CHECK(!A.m.rec_note);
+        CHECK(strcmp(A.m.toast, "Note saved - transcribing") == 0);
+        CHECK_EQ(bin_frame(&A, PIP_RECORD_STOP, 15005, any, 4), PIP_ACK_DENIED); /* nothing records */
+
+        /* an optional cap: max_s 2 ends it after 2 s; a KEY hold ends it too */
+        const uint8_t capped[8] = {2, 0, 0, 0, 0, 0, PIP_ACTIVITY_NOTE, 0};
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15006, capped, 8), PIP_ACK_OK);
+        CHECK_EQ(C.start_payload[8] | (C.start_payload[9] << 8), 2);
+        app_tick(&A, A.now_ms + 1000u);
+        CHECK_EQ(A.m.state, UI_STATE_MEETING);
+        app_tick(&A, A.now_ms + 1100u);
+        CHECK(A.m.state != UI_STATE_MEETING && !A.m.rec_note);
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15007, note, 8), PIP_ACK_OK);
+        gesture(&A, BTN_KEY, GEST_HOLD_START);
+        CHECK(A.m.state != UI_STATE_MEETING);
+        CHECK(strcmp(A.m.toast, "Note saved - transcribing") == 0);
+        /* RECORD_STOP by stream id ends a meeting started on PIP too */
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15008, note, 8), PIP_ACK_OK);
+        A.m.rec_note = false; /* as if picked "Meeting" on PIP */
+        nsid = A.stream_id;
+        const uint8_t mine[4] = {(uint8_t)nsid, (uint8_t)(nsid >> 8), (uint8_t)(nsid >> 16), (uint8_t)(nsid >> 24)};
+        CHECK_EQ(bin_frame(&A, PIP_RECORD_STOP, 15009, mine, 4), PIP_ACK_OK);
+        CHECK(strcmp(A.m.toast, "Meeting saved - transcribing") == 0);
+        /* ...and a voice message: it ends as a pause would, then is transcribed */
+        A.m.state = UI_STATE_IDLE_READY;
+        CHECK(app_voice_listen(&A, 20, 1500, 7000));
+        CHECK_EQ(bin_frame(&A, PIP_RECORD_STOP, 15010, any, 4), PIP_ACK_OK);
+        CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+        /* LISTEN with an activity it doesn't record, and an old-style answer (activity 0) still works */
+        A.m.state = UI_STATE_IDLE_READY;
+        const uint8_t alarms[8] = {0, 0, 0, 0, 0, 0, PIP_ACTIVITY_ALARMS, 0};
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15011, alarms, 8), PIP_ACK_DENIED);
+        const uint8_t answer[8] = {20, 0, 0xDC, 0x05, 0x58, 0x1B, 0, 0};
+        CHECK_EQ(bin_frame(&A, PIP_LISTEN, 15012, answer, 8), PIP_ACK_OK);
+        CHECK_EQ(A.m.state, UI_STATE_LISTENING);
+        CHECK_EQ(C.start_payload[10], PIP_ACTIVITY_ANSWER);
+        app_voice_end(&A);
+        A.m.state = UI_STATE_IDLE_READY;
+        lt_stop(&A.timer);
+    }
 
     /* setup without the PC app (ADR-045): hold BOOT on the home screen, KEY moves, KEY hold starts, BOOT back */
     lt_stop(&A.timer);

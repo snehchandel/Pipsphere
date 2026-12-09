@@ -32,8 +32,9 @@ typedef enum { LINK_STANDALONE = 0, LINK_TETHERED = 1 } link_state_t;
 typedef enum { TIMER_STOPPED = 0, TIMER_RUNNING = 1, TIMER_PAUSED = 2 } timer_state_t;
 
 #define UI_AGENDA_MAX 8
-#define UI_VOICE_CHOICES 5 /* picker order: Calendar, Brain dump, Focus, Alarms, Meeting */
+#define UI_VOICE_CHOICES 6 /* picker order: Calendar, Brain dump, Focus, Alarms, Meeting, Note */
 #define UI_VOICE_MEETING 4 /* picker index (and protocol activity id) of "Meeting" */
+#define UI_VOICE_NOTE 5    /* picker index of "Note" (protocol activity 7, PIP_ACTIVITY_NOTE) */
 
 /* Setup (hold BOOT on the home screen): a menu, then one of three ways to get PIP online without the PC app */
 #define UI_SETUP_CHOICES 3
@@ -52,8 +53,9 @@ typedef struct {
     char id[24];
     char title[40];
     char hhmm[6];
-    uint8_t kind; /* 0 task, 1 reminder, 2 alarm */
+    uint8_t kind; /* 0 task, 1 reminder, 2 alarm, 3 meeting item to decide, 4 synced calendar event */
     bool done;
+    bool imp; /* an important task (priority > 0 in the app) */
 } agenda_item_t;
 
 /* the board's "Coming up" list: open items of the next days */
@@ -62,7 +64,7 @@ typedef struct {
     char day[4]; /* "Wed" */
     char hhmm[6];
     char title[40];
-    uint8_t kind; /* 0 task, 1 reminder, 2 alarm */
+    uint8_t kind; /* as agenda_item_t */
 } upcoming_item_t;
 
 typedef struct {
@@ -80,6 +82,7 @@ typedef struct {
     char step_title[96];
     uint8_t step_index, step_total; /* 1-based index */
     bool is_starter;
+    bool important; /* the task in focus is marked important in the app */
     timer_state_t timer_state;
     uint32_t remaining_ms;
     uint32_t step_total_ms;
@@ -97,6 +100,7 @@ typedef struct {
     uint8_t voice_choice; /* picker index 0..4 */
     bool voice_auto;      /* listening after the wake word: the activity is still being heard */
     bool voice_hands_free; /* recording ends on a pause (wake word), not on releasing KEY */
+    bool rec_note;         /* the meeting screen records a voice note the app asked for (LISTEN activity 7) */
     char wake_label[16];  /* e.g. "Hi ESP" when the on-device wake word is on, "" otherwise */
 
     uint8_t setup_mode;   /* ui_setup_mode_t */
@@ -117,10 +121,13 @@ typedef struct {
 
     agenda_item_t today[UI_AGENDA_MAX];
     uint8_t today_count;
+    uint8_t today_done, today_total; /* tasks + reminders of the whole day (the app's done ring), not just the rows */
     uint8_t tomorrow_count;
     upcoming_item_t upcoming[UI_UPCOMING_MAX];
     uint8_t upcoming_count;
     bool day_over; /* past the user's end of day (until their next day starts): show only what's coming up */
+    bool day_win;  /* the user set their day: the calendar's time meter runs from day_start_min to day_end_min */
+    uint16_t day_start_min, day_end_min;
 
     bool batt_valid;
     uint8_t batt_pct;
@@ -141,6 +148,7 @@ typedef struct {
     mascot_pose_t pose; /* live animation pose */
     uint32_t anim_ms;   /* animation clock for header icons */
     char toast[40];
+    char toast_detail[64]; /* second, smaller toast line: a reminder's note */
 } ui_model_t;
 
 typedef enum {
@@ -169,7 +177,8 @@ const char *ui_screen_name(ui_screen_t s);
 pip_expr_t ui_expr_for(const ui_model_t *m);
 /* Which PIP act library the current screen uses. */
 pip_mode_t ui_mode_for(const ui_model_t *m);
-/* Picker labels and their protocol activity ids (0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting). */
+/* Picker labels and their protocol activity ids (pip_audio_activity_t: 0 brain dump, 1 calendar, 2 focus, 3 alarms,
+ * 4 meeting, 7 note). */
 const char *ui_voice_choice_label(uint8_t choice);
 const char *ui_setup_choice_label(uint8_t choice);
 uint8_t ui_voice_choice_activity(uint8_t choice);

@@ -81,7 +81,7 @@ class DeviceLink:
         self.on_link_up: Callable[[str], None] | None = None
         self.on_diag: Callable[[dict[str, Any]], None] | None = None
         # what the app's day lists add (ADR-057): (start date, days) -> (synced events, meeting items by ISO date)
-        self.agenda_sources: Callable[[date, int], tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]]             | None = None
+        self.agenda_sources: Callable[[date, int], tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]] | None = None
         # BOOT hold on PIP's calendar page: read the day out loud (or stop reading it)
         self.on_read_day: Callable[[], None] | None = None
         self._task: asyncio.Task[None] | None = None

@@ -15,7 +15,7 @@ from service.protocol import (
     crc16_ccitt_false,
     encode,
 )
-from service.protocol.frames import FB_CHUNK_BYTES, MAX_PAYLOAD
+from service.protocol.frames import FB_CHUNK_BYTES, MAX_PAYLOAD, Activity
 
 
 def test_crc_vectors_match_c() -> None:
@@ -39,7 +39,32 @@ def test_frame_types_match_the_c_header() -> None:
                if not m.group(1).startswith("ACK_")}
     assert {t.name: int(t) for t in FrameType} == c_types
     assert FrameType.LISTEN == 0x24
-    assert len(struct.pack("<HHHH", 20, 1500, 7000, 0)) == 8  # pip_listen_t
+    assert len(struct.pack("<HHHH", 20, 1500, 7000, 0)) == 8  # pip_listen_t (the last u16 is `activity`, 1.13+)
+    assert FrameType.RECORD_STOP == 0x25
+    assert len(struct.pack("<I", 0)) == 4  # RECORD_STOP: u32 stream id, 0 = whatever records
+
+
+def test_listen_activity_field_in_the_c_header() -> None:
+    """LISTEN's last u16 is `activity` (0 answer, 7 NOTE until stopped) - the field notes/recording.py sends."""
+    from pathlib import Path
+
+    header = (Path(__file__).resolve().parents[2] / "firmware/components/usb_protocol/include/pip_protocol.h").read_text()
+    listen = header[header.index("uint16_t max_s;"):header.index("} pip_listen_t;")]
+    assert "uint16_t activity;" in listen and "rsv" not in listen
+    assert Activity.NOTE == 7
+
+
+def test_activities_match_the_c_header() -> None:
+    """AUDIO_START activity ids are the same on both sides (incl. NOTE 7, the voice note, ADR-054)."""
+    import re
+    from pathlib import Path
+
+    from service.protocol.frames import Activity
+
+    header = (Path(__file__).resolve().parents[2] / "firmware/components/usb_protocol/include/pip_protocol.h").read_text()
+    c_acts = {m.group(1): int(m.group(2)) for m in re.finditer(r"PIP_ACTIVITY_([A-Z_]+) = (\d+)", header)}
+    assert {a.name: int(a) for a in Activity} == c_acts
+    assert Activity.NOTE == 7 and Activity.MEETING == 4
 
 
 def test_struct_sizes_match_c() -> None:

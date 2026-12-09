@@ -46,7 +46,8 @@ class FrameType(IntEnum):
     OTA_DATA = 0x21
     OTA_END = 0x22
     WAKE_TEST = 0x23
-    LISTEN = 0x24            # open PIP's mic for a short spoken answer (daily/session.py, ADR-050)
+    LISTEN = 0x24            # open PIP's mic: a short spoken answer (ADR-050), or activity NOTE until stopped (1.13+)
+    RECORD_STOP = 0x25       # u32 stream id (0 = any): end the recording in progress (1.13+)
     SIM_INPUT = 0xE0
     ACK = 0xF0
     DIAG_REPORT = 0xFD
@@ -62,6 +63,18 @@ class AckStatus(IntEnum):
     UNKNOWN_TYPE = 5
     FAILED = 6
     DENIED = 7
+
+
+class Activity(IntEnum):
+    """AUDIO_START `activity` (pip_audio_activity_t in pip_protocol.h)."""
+    BRAIN_DUMP = 0
+    CALENDAR = 1
+    FOCUS = 2
+    ALARMS = 3
+    MEETING = 4
+    AUTO = 5  # after the wake word: named by the first words
+    ANSWER = 6  # asked for by LISTEN (day summary)
+    NOTE = 7  # a voice note (ADR-054)
 
 
 def crc16_ccitt_false(data: bytes) -> int:

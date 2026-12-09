@@ -11,7 +11,7 @@
     {"name": "step_title", "x": 154, "y": 136, "w": 238, "h": 19, "parent": -1},
     {"name": "calm_text", "x": 154, "y": 222, "w": 165, "h": 15, "parent": -1},
     {"name": "bottom_bar", "x": 0, "y": 264, "w": 400, "h": 36, "parent": -1},
-    {"name": "bar_hints", "x": 8, "y": 274, "w": 272, "h": 15, "parent": 8},
+    {"name": "bar_hints", "x": 8, "y": 274, "w": 282, "h": 15, "parent": 8},
     {"name": "bar_status", "x": 306, "y": 273, "w": 86, "h": 18, "parent": 8}
   ]
 }

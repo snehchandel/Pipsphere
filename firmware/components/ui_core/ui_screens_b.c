@@ -39,13 +39,28 @@ void ui_screen_done(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
 
 static void kind_mark(rlcd_fb_t *fb, int x, int y, const agenda_item_t *it)
 {
-    /* task: box (ticked when done) - reminder: ring - alarm: bell-ish filled dot */
+    /* task: box (ticked when done; filled with a "!" when important) - reminder: ring - alarm: bell-ish filled dot -
+     * meeting item to decide: diamond - synced calendar event: a calendar sheet */
     if (it->kind == 2) {
         fb_fill_circle(fb, x + 5, y + 7, 5, INK_BLACK);
         fb_fill_rect(fb, x + 4, y + 11, 3, 3, INK_BLACK);
     } else if (it->kind == 1) {
         fb_fill_circle(fb, x + 5, y + 7, 5, INK_BLACK);
         fb_fill_circle(fb, x + 5, y + 7, 3, INK_WHITE);
+    } else if (it->kind == 3) {
+        fb_fill_triangle(fb, x + 5, y + 1, x + 11, y + 7, x - 1, y + 7, INK_BLACK);
+        fb_fill_triangle(fb, x + 5, y + 13, x + 11, y + 7, x - 1, y + 7, INK_BLACK);
+        fb_fill_triangle(fb, x + 5, y + 4, x + 8, y + 7, x + 2, y + 7, INK_WHITE);
+        fb_fill_triangle(fb, x + 5, y + 10, x + 8, y + 7, x + 2, y + 7, INK_WHITE);
+    } else if (it->kind == 4) {
+        fb_rect(fb, x, y + 3, 11, 10, 1, INK_BLACK);
+        fb_fill_rect(fb, x, y + 3, 11, 4, INK_BLACK);
+        fb_fill_rect(fb, x + 2, y + 1, 2, 3, INK_BLACK);
+        fb_fill_rect(fb, x + 7, y + 1, 2, 3, INK_BLACK);
+    } else if (it->imp && !it->done) {
+        fb_fill_rect(fb, x, y + 2, 11, 11, INK_BLACK);
+        fb_fill_rect(fb, x + 4, y + 4, 3, 5, INK_WHITE);
+        fb_fill_rect(fb, x + 4, y + 10, 3, 2, INK_WHITE);
     } else {
         fb_rect(fb, x, y + 2, 11, 11, 2, INK_BLACK);
         if (it->done) {
@@ -85,8 +100,120 @@ static void daily_coming_up(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
     snprintf(sum, sizeof sum, "Today is done \xC2\xB7 Parked: %u", (unsigned)m->parked_count);
     text_draw_fit(fb, &FONT_11, CONTENT_X, 240, CONTENT_W, sum, INK_BLACK);
     ui_meta_add(meta, "summary_text", CONTENT_X, 240, CONTENT_W, FONT_11.line_h, -1);
-    ui_hint_t h[] = {{ICON_ARROW, "Focus"}, {ICON_CYCLE, "2x: Back"}};
-    ui_chrome_bar(fb, m, h, 2, meta);
+    ui_hint_t h[] = {{ICON_ARROW, "Focus"}, {ICON_CYCLE, "2x: Back"}, {-1, "BOOT hold: Day"}};
+    ui_chrome_bar(fb, m, h, 3, meta);
+}
+
+static int hhmm_min(const char *s)
+{
+    if (!(s[0] >= '0' && s[0] <= '2' && s[1] >= '0' && s[1] <= '9' && s[2] == ':' && s[3] >= '0' && s[3] <= '5' &&
+          s[4] >= '0' && s[4] <= '9')) {
+        return -1;
+    }
+    return (s[0] - '0') * 600 + (s[1] - '0') * 60 + (s[3] - '0') * 10 + (s[4] - '0');
+}
+
+/* Today as a lit key (the app's TimeGrid): the date white on black, how much of the day is done on the right */
+static void daily_lit_band(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
+{
+    const int y = 40, h = 23;
+    fb_fill_rrect(fb, CONTENT_X, y, CONTENT_W, h, 5, INK_BLACK);
+    const char *date = m->date_label[0] ? m->date_label : "Today";
+    int rw = 0;
+    if (m->today_total > 0) {
+        char done[16];
+        snprintf(done, sizeof done, "%u/%u done", (unsigned)m->today_done, (unsigned)m->today_total);
+        rw = text_width(&FONT_12B, done) + 8;
+        text_draw(fb, &FONT_12B, CONTENT_R - rw + 1, y + (h - FONT_12B.line_h) / 2, done, INK_WHITE);
+    }
+    text_draw_fit(fb, &FONT_16B, CONTENT_X + 7, y + (h - FONT_16B.line_h) / 2, CONTENT_W - 14 - rw, date, INK_WHITE);
+    ui_meta_add(meta, "primary_text", CONTENT_X, y, CONTENT_W, h, -1);
+}
+
+/* time readout + a segmented meter of the user's day gone (their day start -> end, else the whole day) */
+static void day_meter(rlcd_fb_t *fb, const ui_model_t *m, int now, int y, ui_meta_t *meta)
+{
+    int from = 0, to = 24 * 60, t = now;
+    if (m->day_win) {
+        from = m->day_start_min;
+        to = m->day_end_min > m->day_start_min ? m->day_end_min : m->day_end_min + 24 * 60;
+        if (t < from) {
+            t += 24 * 60; /* after midnight inside a day that ends after midnight */
+        }
+    }
+    int gone = t <= from ? 0 : (t >= to ? to - from : t - from), span = to - from;
+    char clock[8], left[16];
+    snprintf(clock, sizeof clock, "%02d:%02d", now / 60, now % 60);
+    int rest = span - gone;
+    if (rest >= 60) {
+        snprintf(left, sizeof left, "%dh left", (rest + 30) / 60);
+    } else {
+        snprintf(left, sizeof left, "%dm left", rest);
+    }
+    text_draw(fb, &FONT_14B, CONTENT_X, y, clock, INK_BLACK);
+    int lw = text_width(&FONT_11, left);
+    text_draw(fb, &FONT_11, CONTENT_R - lw, y + 2, left, INK_BLACK);
+    const int segs = 12, gap = 2, x0 = CONTENT_X + text_width(&FONT_14B, "00:00") + 7;
+    int w = CONTENT_R - lw - 7 - x0, sw = (w - (segs - 1) * gap) / segs;
+    int lit = span > 0 ? (gone * segs + span / 2) / span : 0;
+    for (int i = 0; i < segs; i++) {
+        int sx = x0 + i * (sw + gap);
+        if (i < lit) {
+            fb_fill_rect(fb, sx, y + 4, sw, 9, INK_BLACK);
+        } else {
+            fb_rect(fb, sx, y + 4, sw, 9, 1, INK_BLACK);
+        }
+    }
+    ui_meta_add(meta, "day_meter", CONTENT_X, y, CONTENT_W, 16, -1);
+}
+
+/* The next thing as the hero readout: the first open item still ahead, else an open item without a time, else
+ * one that was due earlier today. Returns the y below it. */
+static int daily_hero(rlcd_fb_t *fb, const ui_model_t *m, int now, int y, ui_meta_t *meta)
+{
+    const agenda_item_t *ahead = NULL, *untimed = NULL, *earlier = NULL;
+    for (int i = 0; i < m->today_count; i++) {
+        const agenda_item_t *it = &m->today[i];
+        int mins = hhmm_min(it->hhmm);
+        if (it->done) {
+            continue;
+        }
+        if (mins < 0) {
+            untimed = untimed ? untimed : it;
+        } else if (now < 0 || mins >= now) {
+            ahead = ahead ? ahead : it;
+        } else {
+            earlier = earlier ? earlier : it;
+        }
+    }
+    const agenda_item_t *hero = ahead ? ahead : (untimed ? untimed : earlier);
+    char label[32], title[64];
+    if (!hero) {
+        const char *s = m->today_count ? "All done today. Nice work." : "Nothing scheduled today. Breathe.";
+        int n = text_draw_wrap(fb, &FONT_14B, CONTENT_X, y + 4, CONTENT_W, 2, 2, s, INK_BLACK);
+        ui_meta_add(meta, "next_item", CONTENT_X, y + 4, CONTENT_W, n * (FONT_14B.line_h + 2), -1);
+        return y + 4 + n * (FONT_14B.line_h + 2) + 3;
+    }
+    if (hero == ahead && now >= 0) {
+        int d = hhmm_min(hero->hhmm) - now;
+        if (d < 1) {
+            snprintf(label, sizeof label, "NEXT \xC2\xB7 now");
+        } else if (d < 60) {
+            snprintf(label, sizeof label, "NEXT \xC2\xB7 in %d min", d);
+        } else if (d % 60 == 0) {
+            snprintf(label, sizeof label, "NEXT \xC2\xB7 in %dh", d / 60);
+        } else {
+            snprintf(label, sizeof label, "NEXT \xC2\xB7 in %dh %02dm", d / 60, d % 60);
+        }
+    } else {
+        snprintf(label, sizeof label, "%s", hero == untimed ? "NEXT \xC2\xB7 any time" : "STILL OPEN \xC2\xB7 earlier today");
+    }
+    text_draw(fb, &FONT_11, CONTENT_X, y, label, INK_BLACK);
+    snprintf(title, sizeof title, "%s%s%s%s", hero->imp ? "! " : "", hero->hhmm, hero->hhmm[0] ? " " : "", hero->title);
+    text_draw_fit(fb, &FONT_16B, CONTENT_X, y + FONT_11.line_h + 1, CONTENT_W, title, INK_BLACK);
+    int h = FONT_11.line_h + 1 + FONT_16B.line_h;
+    ui_meta_add(meta, "next_item", CONTENT_X, y, CONTENT_W, h, -1);
+    return y + h + 3;
 }
 
 void ui_screen_daily(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
@@ -97,33 +224,34 @@ void ui_screen_daily(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
         return;
     }
     ui_chrome_mascot(fb, m, PIP_EXPR_READY, "Today", meta);
-    const char *date = m->date_label[0] ? m->date_label : "Today";
-    headline(fb, &FONT_20B, 40, date, meta);
-    fb_hline(fb, CONTENT_X, 66, CONTENT_W, 2, INK_BLACK);
-    int y = 72;
-    if (m->today_count == 0) {
-        int n = text_draw_wrap(fb, &FONT_14B, CONTENT_X, y + 4, CONTENT_W, 2, 2, "Nothing scheduled today. Breathe.", INK_BLACK);
-        ui_meta_add(meta, "checklist_rows", CONTENT_X, y + 4, CONTENT_W, n * (FONT_14B.line_h + 2), -1);
-    } else {
+    int now = m->clock_valid ? (int)m->hh * 60 + (int)m->mm : -1;
+    daily_lit_band(fb, m, meta);
+    if (now >= 0) {
+        day_meter(fb, m, now, 67, meta);
+    }
+    int y = daily_hero(fb, m, now, now >= 0 ? 86 : 70, meta);
+    fb_hline(fb, CONTENT_X, y, CONTENT_W, 1, INK_BLACK);
+    y += 4;
+    int shown = 0;
+    if (m->today_count > 0) {
         /* timeline: time column, rail with a mark per item, title (struck through when done) */
-        int rows = m->today_count > UI_AGENDA_MAX ? UI_AGENDA_MAX : m->today_count;
-        const int row_h = 20, tx = CONTENT_X, mx = CONTENT_X + 42, title_x = CONTENT_X + 60;
-        int now = m->clock_valid ? (int)m->hh * 60 + (int)m->mm : -1;
+        const int row_h = 19, tx = CONTENT_X, mx = CONTENT_X + 42, title_x = CONTENT_X + 60;
+        int fit = (236 - y) / row_h;
+        int rows = m->today_count > fit ? fit : m->today_count;
+        shown = rows;
         bool now_drawn = false;
         fb_vline(fb, mx + 5, y + 4, rows * row_h - 6, 1, INK_BLACK);
         for (int i = 0; i < rows; i++) {
             const agenda_item_t *it = &m->today[i];
             int ry = y + i * row_h;
-            int mins = it->hhmm[0] ? (it->hhmm[0] - '0') * 600 + (it->hhmm[1] - '0') * 60 + (it->hhmm[3] - '0') * 10 +
-                                         (it->hhmm[4] - '0')
-                                   : -1;
-            if (!now_drawn && now >= 0 && mins > now) { /* "now" marker above the first future item */
+            int mins = hhmm_min(it->hhmm);
+            if (!now_drawn && now >= 0 && mins > now && i > 0) { /* "now" above the first future item (row 0: the rule) */
                 fb_fill_triangle(fb, mx - 2, ry - 3, mx - 2, ry + 3, mx + 3, ry, INK_BLACK);
                 for (int dx = title_x; dx < CONTENT_R; dx += 3) {
                     fb_set(fb, dx, ry, INK_BLACK);
                 }
-                now_drawn = true;
             }
+            now_drawn = now_drawn || (now >= 0 && mins > now);
             text_draw(fb, &FONT_12B, tx, ry + 1, it->hhmm[0] ? it->hhmm : "any", INK_BLACK);
             fb_fill_rect(fb, mx - 1, ry + 1, 13, 14, INK_WHITE);
             kind_mark(fb, mx, ry, it);
@@ -136,13 +264,16 @@ void ui_screen_daily(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)
         }
         ui_meta_add(meta, "checklist_rows", CONTENT_X, y, CONTENT_W, rows * row_h, -1);
     }
-    char sum[48];
-    snprintf(sum, sizeof sum, "Tomorrow: %u items \xC2\xB7 Parked: %u", (unsigned)m->tomorrow_count,
+    char sum[80], more[24] = "";
+    if (m->today_count > shown) {
+        snprintf(more, sizeof more, "+%d more \xC2\xB7 ", m->today_count - shown);
+    }
+    snprintf(sum, sizeof sum, "%sTomorrow: %u \xC2\xB7 Parked: %u", more, (unsigned)m->tomorrow_count,
              (unsigned)m->parked_count);
     text_draw_fit(fb, &FONT_11, CONTENT_X, 240, CONTENT_W, sum, INK_BLACK);
     ui_meta_add(meta, "summary_text", CONTENT_X, 240, CONTENT_W, FONT_11.line_h, -1);
-    ui_hint_t h[] = {{ICON_ARROW, "Focus"}, {ICON_CYCLE, "2x: Back"}};
-    ui_chrome_bar(fb, m, h, 2, meta);
+    ui_hint_t h[] = {{ICON_ARROW, "Focus"}, {ICON_CYCLE, "2x: Back"}, {-1, "BOOT hold: Day"}};
+    ui_chrome_bar(fb, m, h, 3, meta);
 }
 
 void ui_screen_alarm(rlcd_fb_t *fb, const ui_model_t *m, ui_meta_t *meta)

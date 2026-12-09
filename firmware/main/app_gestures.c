@@ -105,6 +105,30 @@ static void complete_step(app_t *a)
     app_sync_timer_to_model(a);
 }
 
+/* KEY 2x on the Paused screen (ADR-057, the app's Restart): the step gets its full time back and waits on the start
+ * screen. Offline it is logged as a timer delta with the full time, which the PC applies the same way. */
+static void restart_step(app_t *a)
+{
+    uint32_t total = a->timer.total_ms ? a->timer.total_ms : a->m.step_total_ms;
+    if (total == 0) {
+        return;
+    }
+    lt_load(&a->timer, total, total, LT_PAUSED, a->now_ms);
+    a->m.state = UI_STATE_IDLE_READY;
+    log_offline(a, OEV_TIMER_DELTA, a->m.step_id, total);
+    char msg[40];
+    snprintf(msg, sizeof msg, "Fresh start: %u min", (unsigned)((total + 59999u) / 60000u));
+    app_toast_for(a, msg, 3000);
+    chime(a, CHIME_CONFIRM);
+    app_sync_timer_to_model(a);
+}
+
+/* BOOT hold on the calendar page: the PC reads the day out loud on PIP (holding again stops it) */
+static void read_day(app_t *a)
+{
+    app_toast_for(a, a->m.link == LINK_TETHERED ? "Reading your day..." : "Connect PC to hear your day", 3000);
+}
+
 static void rescue_split(app_t *a)
 {
     if (!a->m.has_active_step) {
@@ -267,6 +291,62 @@ bool app_voice_listen(app_t *a, uint16_t max_s, uint16_t quiet_ms, uint16_t no_s
     return a->hands_free;
 }
 
+bool app_note_record(app_t *a, uint16_t max_s)
+{
+    ui_state_t st = a->m.state;
+    bool ok = st == UI_STATE_IDLE_READY || st == UI_STATE_RUNNING || st == UI_STATE_PAUSED || st == UI_STATE_BREAK ||
+              st == UI_STATE_STEP_DONE || st == UI_STATE_SLEEP;
+    if (!ok || a->m.link != LINK_TETHERED) {
+        return false;
+    }
+    /* like a meeting: the meeting screen, a running focus timer waits (the PC pauses it too), only a KEY hold or
+     * RECORD_STOP ends it; AUDIO_START says NOTE with max_sec = the cap (0 = none) */
+    a->idle_since_ms = a->now_ms;
+    a->state_before_pick = st == UI_STATE_SLEEP ? UI_STATE_IDLE_READY : st;
+    a->m.voice_choice = UI_VOICE_NOTE; /* PIP plays its note-taking act */
+    mascot_react(&a->anim, PIP_REACT_HOLD, a->now_ms);
+    if (a->io.chime) {
+        a->io.chime(a->io.ctx, CHIME_START);
+    }
+    a->voice_cancel = false;
+    a->vad_reset = true;
+    a->listen_quiet_ms = a->listen_no_speech_ms = a->listen_max_s = 0;
+    a->stream_id++;
+    a->listen_start_ms = a->now_ms;
+    a->m.listen_elapsed_s = 0;
+    a->m.listen_max_s = max_s;
+    a->m.audio_level = 0;
+    begin_meeting(a);
+    a->m.rec_note = true;
+    a->note_max_s = max_s;
+    pip_audio_start_t s = {a->stream_id, 16000, 1, 16, max_s, (uint16_t)PIP_ACTIVITY_NOTE};
+    uint8_t b[12];
+    app_send(a, PIP_AUDIO_START, true, b, (uint16_t)pip_pack_audio_start(&s, b));
+    if (a->io.capture) {
+        a->io.capture(a->io.ctx, true, a->stream_id);
+    }
+    app_toast_for(a, "Recording a note", 3000);
+    a->dirty = true;
+    return true;
+}
+
+bool app_record_stop(app_t *a, uint32_t stream)
+{
+    ui_state_t st = a->m.state;
+    if ((st != UI_STATE_MEETING && st != UI_STATE_LISTENING) || (stream && stream != a->stream_id)) {
+        return false;
+    }
+    if (st == UI_STATE_MEETING) {
+        app_meeting_end(a, a->m.rec_note ? "Note saved - transcribing" : "Meeting saved - transcribing");
+        return true;
+    }
+    /* a voice message: end it as the pause or KEY release would (AUDIO_END reason 0, then transcribed) */
+    a->hands_free = false;
+    stop_listening(a, false);
+    a->dirty = true;
+    return true;
+}
+
 void app_voice_auto_timeout(app_t *a)
 {
     if (a->m.state != UI_STATE_LISTENING || !a->voice_auto) {
@@ -286,7 +366,8 @@ void app_voice_auto_timeout(app_t *a)
 
 static int choice_for(const char *activity)
 {
-    static const char *const names[UI_VOICE_CHOICES] = {"CALENDAR", "BRAIN_DUMP", "FOCUS", "ALARMS", "MEETING"};
+    static const char *const names[UI_VOICE_CHOICES] = {"CALENDAR", "BRAIN_DUMP", "FOCUS", "ALARMS", "MEETING",
+                                                         "NOTE"};
     for (int i = 0; i < UI_VOICE_CHOICES; i++) {
         if (strcmp(activity, names[i]) == 0) {
             return i;
@@ -326,6 +407,8 @@ void app_meeting_end(app_t *a, const char *toast)
     if (a->m.state != UI_STATE_MEETING) {
         return;
     }
+    a->m.rec_note = false;
+    a->note_max_s = 0;
     if (a->io.capture) {
         a->io.capture(a->io.ctx, false, a->stream_id); /* adapter sends AUDIO_END: the PC transcribes it */
     }
@@ -478,11 +561,11 @@ void app_on_gesture(app_t *a, const gesture_event_t *e)
         setup_gesture(a, e);
         return;
     }
-    if (st == UI_STATE_MEETING) { /* recording a meeting: only a KEY hold ends it, so a bumped button can't */
+    if (st == UI_STATE_MEETING) { /* recording a meeting or note: only a KEY hold ends it, so a bump can't */
         if (e->btn == BTN_KEY && e->gesture == GEST_HOLD_START) {
-            app_meeting_end(a, "Meeting saved - transcribing");
+            app_meeting_end(a, a->m.rec_note ? "Note saved - transcribing" : "Meeting saved - transcribing");
         } else if (e->gesture == GEST_SHORT || e->gesture == GEST_DOUBLE) {
-            app_toast(a, "Hold KEY to end the meeting");
+            app_toast(a, a->m.rec_note ? "Hold KEY to end the note" : "Hold KEY to end the meeting");
         }
         return;
     }
@@ -538,12 +621,22 @@ void app_on_gesture(app_t *a, const gesture_event_t *e)
                 toggle_timer(a);
             }
             break;
-        case GEST_DOUBLE: a->m.page = a->m.page == PAGE_FOCUS ? PAGE_AGENDA : PAGE_FOCUS; break;
+        case GEST_DOUBLE:
+            if (st == UI_STATE_PAUSED && a->m.page == PAGE_FOCUS && a->m.has_active_step) {
+                restart_step(a);
+            } else {
+                a->m.page = a->m.page == PAGE_FOCUS ? PAGE_AGENDA : PAGE_FOCUS;
+            }
+            break;
         default: break;
         }
         return;
     }
     if (e->gesture == GEST_RESCUE) {
+        if (a->m.page == PAGE_AGENDA) {
+            read_day(a);
+            return;
+        }
         if (!a->m.has_active_step && st == UI_STATE_IDLE_READY && a->m.page == PAGE_FOCUS) {
             app_setup_open(a); /* hold BOOT on the home screen: set up Wi-Fi / pair a PC without the app */
             return;

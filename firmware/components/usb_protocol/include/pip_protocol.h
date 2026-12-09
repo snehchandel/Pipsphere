@@ -45,7 +45,10 @@ typedef enum {
     PIP_OTA_DATA = 0x21,       /* u32 offset + image bytes */
     PIP_OTA_END = 0x22,        /* verify, switch boot slot, reboot */
     PIP_WAKE_TEST = 0x23,      /* host -> device: PCM16 mono 16 kHz fed straight into the wake-word detector */
-    PIP_LISTEN = 0x24,         /* host -> device: open the mic for a short spoken answer (pip_listen_t); ACK OK/DENIED */
+    PIP_LISTEN = 0x24,         /* host -> device: open the mic for a short spoken answer, or a voice note until stopped
+                                * (pip_listen_t); ACK OK/DENIED */
+    PIP_RECORD_STOP = 0x25,    /* host -> device: u32 stream id (0 = whatever records): end the recording in progress
+                                * as a KEY hold would; ACK OK/DENIED (1.13+) */
     PIP_SIM_INPUT = 0xE0, /* simulator-only extension: inject a physical button gesture */
     PIP_ACK = 0xF0,
     PIP_DIAG_REPORT = 0xFD,
@@ -62,6 +65,19 @@ typedef enum {
     PIP_ACK_FAILED = 6,
     PIP_ACK_DENIED = 7
 } pip_ack_status_t;
+
+/* AUDIO_START `activity`: what the recording is about (the picker row, or how it was started). Decimal on
+ * purpose: tests/protocol compares this list with Activity in protocol/frames.py. */
+typedef enum {
+    PIP_ACTIVITY_BRAIN_DUMP = 0,
+    PIP_ACTIVITY_CALENDAR = 1,
+    PIP_ACTIVITY_FOCUS = 2,
+    PIP_ACTIVITY_ALARMS = 3,
+    PIP_ACTIVITY_MEETING = 4,
+    PIP_ACTIVITY_AUTO = 5,   /* after the wake word: named by the first words */
+    PIP_ACTIVITY_ANSWER = 6, /* asked for by LISTEN (day summary) */
+    PIP_ACTIVITY_NOTE = 7    /* a voice note (ADR-054) */
+} pip_audio_activity_t;
 
 typedef struct {
     uint8_t type;
@@ -138,7 +154,8 @@ typedef struct {
     uint16_t max_s;        /* recording limit (0 = the normal 10 minutes) */
     uint16_t quiet_ms;     /* end this long after speech stops (0 = the normal pause) */
     uint16_t no_speech_ms; /* nothing said this long: end (0 = the normal wait) */
-    uint16_t rsv;
+    uint16_t activity;     /* 0 = a short answer (ANSWER); 7 = NOTE: a voice note on the meeting screen until KEY hold
+                            * or RECORD_STOP, no pause cut-off, max_s an optional cap (1.13+; older firmware: 0) */
 } pip_listen_t; /* 8 B */
 
 typedef struct {
@@ -162,6 +179,7 @@ bool pip_unpack_ack(const uint8_t *p, size_t n, pip_ack_t *a);
 bool pip_unpack_chime(const uint8_t *p, size_t n, pip_chime_t *c);
 bool pip_unpack_sim_input(const uint8_t *p, size_t n, pip_sim_input_t *s);
 bool pip_unpack_listen(const uint8_t *p, size_t n, pip_listen_t *l);
+bool pip_unpack_record_stop(const uint8_t *p, size_t n, uint32_t *stream_id);
 /* DUMP_FB chunk payload: [idx][total=4][offset u16 LE][3750 bytes] */
 size_t pip_pack_fb_chunk(uint8_t idx, const uint8_t *fb15000, uint8_t *out);
 

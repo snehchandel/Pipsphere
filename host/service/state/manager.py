@@ -111,11 +111,13 @@ class DeviceStateManager(ActionsMixin, ReconcileMixin):
 
     ACK_SHOW_S = 8.0
 
-    def set_ack(self, text: str) -> None:
-        """Show a short confirmation on the device (toast) - e.g. that an alarm was created."""
+    def set_ack(self, text: str, detail: str = "") -> None:
+        """Show a short confirmation on the device (toast) - e.g. that an alarm was created. `detail` is a second,
+        smaller line under it (a reminder's note, ADR-057)."""
         with self.lock:
             self._ack_seq += 1
-            self.ack = {"id": self._ack_seq, "text": text[:38], "since": self.clock()}
+            self.ack = {"id": self._ack_seq, "text": text[:38], "since": self.clock(),
+                        **({"detail": " ".join(detail.split())[:60]} if detail.strip() else {})}
 
     def expire_ack(self) -> bool:
         with self.lock:
@@ -200,6 +202,8 @@ class DeviceStateManager(ActionsMixin, ReconcileMixin):
                 "tz_offset_min": self.tz_offset_min(), "alarm_ringing": bool(self.ringing),
                 "error_title": (self.error or {}).get("title", ""), "error_text": (self.error or {}).get("text", ""),
                 "toast": (self.ack or {}).get("text", ""), "toast_id": (self.ack or {}).get("id", 0),
+                "toast_detail": (self.ack or {}).get("detail", ""),
+                "important": bool(task and int(task.get("priority") or 0) > 0),  # PIP marks it "!" (ADR-057)
                 **({"voice_stream": self.voice_detect["stream"], "voice_activity": self.voice_detect["activity"]}
                    if self.voice_detect else {}),
                 **{k: v for k, v in self.weather.items() if k in ("out_temp_c10", "out_hum", "out_code")},
