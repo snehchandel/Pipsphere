@@ -411,6 +411,9 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   Ollama's 16k context (HTTP 400 "prompt is longer than the context length"): names, times and short words tokenize
   nearer 3.3. Questions now estimate 3 characters a token, use one fixed `num_ctx` (a new size reloads the model)
   and retry once at half the room (ADR-053). Never send a whole transcript to the local model.
+- **A transcript word that is wrong everywhere is usually clean-up, not the speech model** (ADR-063): one-letter
+  near-misses turned "call"/"case" into a vocabulary acronym in every meeting. Check `raw_text` first; near-misses are
+  for names only. Anything that rewrites a transcript must carry `raw_text` along.
 - **Speaker features are noise-sensitive:** never normalise per meeting (one voice got split into 8); use the fixed
   within-speaker scale in `diarize.py` and re-run the Piper-voice tests in `tests/unit/test_meetings.py` after changes.
 - **MFCC voiceprints split one person into several speakers** on real meetings (28 % same/other EER across

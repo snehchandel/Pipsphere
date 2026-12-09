@@ -247,7 +247,13 @@ def test_meeting_review_api_and_exports(tmp_path) -> None:  # type: ignore[no-un
         # merge speakers, re-run detection with a fixed count, delete
         assert c.post(f"/api/v1/meetings/{mid}/speakers/{new}/merge", json={"into": key}).status_code == 200
         assert len(c.get(f"/api/v1/meetings/{mid}").json()["speakers"]) == 1
+        line = svcs.meetings.repo.segments(mid)[1]
+        assert c.patch(f"/api/v1/meetings/{mid}/segments/{line['id']}", json={"text": "I send it."}).status_code == 200
+        q = "SELECT text, raw_text FROM meeting_segments WHERE meeting_id=? AND idx=1"
+        before = [tuple(r) for r in svcs.meetings.repo.db.query(q, (mid,))]
+        assert before[0][0] == "I send it." and before[0][1]  # what the speech model heard is kept
         assert len(c.post(f"/api/v1/meetings/{mid}/rediarize", json={"num_speakers": 2}).json()["speakers"]) == 2
+        assert [tuple(r) for r in svcs.meetings.repo.db.query(q, (mid,))] == before  # ...also by re-detection
         path = Path(svcs.meetings.repo.get(mid)["audio_path"])
         assert c.delete(f"/api/v1/meetings/{mid}").status_code == 200 and not path.exists()
         assert c.get(f"/api/v1/meetings/{mid}").status_code == 404

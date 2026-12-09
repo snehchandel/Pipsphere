@@ -86,3 +86,12 @@ def test_missing_full_stops_are_added_between_sentences() -> None:
     end_sentences(segs)
     assert [s["text"] for s in segs] == ["There is no flag for SMS CASL.", "Well, maybe they use an old version",
                                          "and it was never updated.", "Right?"]
+
+
+def test_acronyms_are_restored_exactly_but_never_as_near_misses() -> None:
+    """ADR-063: 'call' one letter from 'CASL' was rewritten in every meeting line; names still get near-misses."""
+    vocab = ["QAXL", "ZEM", "Tova"]
+    assert clean_text("Just our call this morning, then the qaxl rules.", vocab) == \
+        "Just our call this morning, then the QAXL rules."
+    assert clean_text("Our aim is zem reporting.", ["ZEM", "AEM"]) == "Our aim is ZEM reporting."
+    assert clean_text("I spoke to Tovo.", vocab) == "I spoke to Tova."  # a name: one wrong letter is fixed

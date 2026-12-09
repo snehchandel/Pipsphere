@@ -1270,3 +1270,17 @@ an automatic run keeps the GPU busy right after a recording and can spend the AI
 **Generate note** on the meeting (`POST /meetings/{id}/summarize`, local or Kimi) or uploads one from another AI.
 The Settings choice and the `meeting_summary` pref are gone (`summary_mode` left `/settings/meetings` and the worker
 status). A summary the user asked for that a restart interrupted is still resumed at startup.
+
+## ADR-063 — Acronyms are restored exactly, never as near-misses; re-detection keeps what was heard
+
+**Context.** Clean-up restores the spelling of the user's vocabulary and also fixes one-letter near-misses of
+single words, so a mis-heard name ("Tovo") becomes the real one ("Tova"). That rule also applied to acronyms: an
+ordinary word one letter away from one ("call" or "case" from an acronym like "CASL", "aim" from "AEM") was
+rewritten in every meeting line, and the summaries read the wrong word. Separately, re-running speaker detection
+rewrote every line without its `raw_text`, so what the speech model heard was lost for that meeting.
+
+**Decision.** Near-miss fixes are for names only. An acronym (two or more capitals, no small letters) is restored
+only when the same letters were heard (`speech/cleanup.py`). `MeetingRepo.segments(with_embeddings=True)` - the
+read that re-detection rewrites the transcript from - includes `raw_text`, so re-detection keeps it.
+Phrase boosting was suspected first and ruled out: on the affected audio, decoding with and without its acronym
+spellings gave the same words.

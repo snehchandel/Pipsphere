@@ -9,7 +9,8 @@ Conservative on purpose - it only removes what never carries meaning:
   and not "that that's", which is grammatical);
 - spoken fillers only when set off by commas: ", you know," / ", I mean," / ", like," and a leading "So, um,";
 - the user's own vocabulary gets its spelling back ("sfmc" -> "SFMC"), including near-misses of names
-  ("Tovo" -> "Tova") when one letter is wrong.
+  ("Tovo" -> "Tova") when one letter is wrong. Never for acronyms: an ordinary word one letter away from one is a
+  different word ("call" is not "CASL", "aim" is not "AEM"; ADR-063).
 "kind of" / "sort of" / "like" without commas stay: they are often real words ("the kind of data")."""
 from __future__ import annotations
 
@@ -60,6 +61,11 @@ def _near_miss(heard: str, want: str) -> bool:
     return d == 1 and abs(len(a) - len(b)) == 1 and n >= 4
 
 
+def _acronym(word: str) -> bool:
+    """CASL, CST, DO6: two or more capital letters and no small ones - spelled out, never a near-miss."""
+    return sum(ch.isupper() for ch in word) >= 2 and not any(ch.islower() for ch in word)
+
+
 def apply_vocabulary(text: str, vocabulary: list[str] | None = None) -> str:
     """Restore the user's spellings: exact case-insensitive match first, then one-letter near-misses of single
     words (not multi-word phrases). Only terms with a capital letter are applied, so ordinary lowercase prefs
@@ -71,6 +77,7 @@ def apply_vocabulary(text: str, vocabulary: list[str] | None = None) -> str:
     for w in terms:
         out = re.sub(rf"(?<![\w-]){re.escape(w)}(?![\w-])", w, out, flags=re.I)
     singles = [w for w in terms if " " not in w.strip()]
+    names = [w for w in singles if not _acronym(w)]  # near-misses only for names
     if not singles:
         return out
 
@@ -79,7 +86,7 @@ def apply_vocabulary(text: str, vocabulary: list[str] | None = None) -> str:
         key = word.casefold()
         if any(key == w.casefold() for w in singles):
             return next(w for w in singles if w.casefold() == key)  # already exact (cased above)
-        hit = next((w for w in singles if _near_miss(word, w)), None)
+        hit = next((w for w in names if _near_miss(word, w)), None)
         return hit if hit else word
 
     return _WORD.sub(fix, out)

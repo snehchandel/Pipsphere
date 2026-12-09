@@ -177,7 +177,9 @@ class MeetingRepo:
                           (json.dumps(e) if e is not None else None, sid))
 
     def segments(self, mid: str, with_embeddings: bool = False) -> list[dict[str, Any]]:
-        cols = "id,idx,start_s,end_s,text,speaker_key" + (",embedding" if with_embeddings else "")
+        # with_embeddings is what re-detection reads to rewrite the transcript: raw_text must come along or the
+        # words the speech model heard are lost (ADR-063)
+        cols = "id,idx,start_s,end_s,text,speaker_key" + (",embedding,raw_text" if with_embeddings else "")
         out = []
         for r in self.db.query(f"SELECT {cols} FROM meeting_segments WHERE meeting_id=? ORDER BY idx", (mid,)):  # noqa: S608
             s = dict(r)
