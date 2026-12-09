@@ -112,13 +112,17 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
   const cover = COVER_CLASS[note.cover] ?? "";
   const folder = list.folders.find((f) => f.id === note.folder_id);
   const crumbs = [folder?.name, ...(note.path ?? []).map((p) => p.title)].filter(Boolean) as string[];
-  const dictate = useCallback(async (pcm: ArrayBuffer) => {
-    const r = await api.dictateNote(note.id, pcm);
-    const next = r.note.blocks as Block[];
-    latest.current = next;
-    setBlocks(next);
-    onSaved(r.note);
-  }, [note.id, onSaved]);
+  // dictation: the PC already added the words to the stored page; add them here too, after anything typed meanwhile
+  // (this page's next save writes the same thing back, so nothing is lost or doubled)
+  const changeRef = useRef(change);
+  useEffect(() => { changeRef.current = change; });
+  const dictated = useCallback((text: string) => {
+    const cur = latest.current;
+    const last = cur[cur.length - 1];
+    const keep = cur.length === 1 && last?.kind === "paragraph" && !last.body.trim() ? [] : cur; // an empty page
+    changeRef.current([...keep, blank("paragraph", text)]);
+    setFlash("Added what you said to the end of this page.");
+  }, []);
   const mono = "text-xs font-semibold text-muted";
   return (
     <article aria-label={`Page ${note.title}`} className="mx-auto min-w-0 max-w-[760px] overflow-visible">
@@ -244,7 +248,7 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
             <p className="select-text whitespace-pre-wrap px-4 pb-4 text-sm leading-relaxed text-ink-2">{note.raw_transcript}</p>
           </details>)}
         <div className={cn("mt-5 flex flex-wrap gap-2", !note.raw_transcript && "border-t border-line pt-4")}>
-          <DictatePill onAudio={dictate} onError={setFlash} />
+          <DictatePill noteId={note.id} onWords={dictated} onError={setFlash} />
         </div>
       </div>
     </article>

@@ -142,7 +142,8 @@ class Services:
         # long notes on PIP's mic (ADR-054): to disk, no limit, started from the app or PIP's picker
         self.note_recorder = NoteRecorder(data_dir / "notes_audio", self.stt,
                                           lambda text, progress: self.voice_notes.make(text, "pip", progress=progress),
-                                          self.hub.publish, on_saved=self._note_saved, on_error=self._note_failed)
+                                          self.hub.publish, on_saved=self._note_saved, on_error=self._note_failed,
+                                          append=self._dictated)
         self.voice.note_recorder = self.note_recorder
         self.library = Library(self.db)  # folders for notes, tasks and reminders, links, related items
         self.calendar = CalendarSync(self.db, settings, self.manager)
@@ -250,6 +251,13 @@ class Services:
     def _note_saved(self, note: dict[str, Any]) -> None:
         self.manager.set_ack(f"Note saved: {note.get('title', '')}")
         self.manager.changed()
+
+    def _dictated(self, note_id: str, heard: str) -> dict[str, Any] | None:
+        """Dictation into a page: the words, cleaned of fillers (no AI), added as a paragraph. None when the page is
+        gone (the recorder then makes a note of its own) or nothing is left after cleaning (an empty paragraph)."""
+        from .speech.cleanup import clean_text
+        text = clean_text(heard, self.vocabulary()).strip() or heard.strip()
+        return self.notes.append_block(note_id, "paragraph", text)
 
     def _note_failed(self, message: str, e: Exception) -> None:
         errors.report(self.db, "notes", "Voice note recording failed", message, e)

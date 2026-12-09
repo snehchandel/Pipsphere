@@ -109,6 +109,62 @@ def test_an_unfinished_recording_becomes_a_note_at_the_next_start(tmp_path) -> N
     assert made == ["The ladder is in the garage."] and (folder / "note_1.wav").exists()
 
 
+def _dictation(tmp_path: Path, lines: list[str], pages: dict[str, list[str]],
+               made: list[str], events: list[tuple[str, dict[str, Any]]]) -> NoteRecorder:
+    rec = _recorder(tmp_path, _Pieces(lines), made, events)
+
+    def append(nid: str, text: str) -> dict[str, Any] | None:
+        if nid not in pages:
+            return None
+        pages[nid].append(text)
+        return {"id": nid, "title": "Garden", "blocks": [{"body": b} for b in pages[nid]]}
+    rec.append = append
+    return rec
+
+
+def test_dictation_adds_the_words_to_the_open_page(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    pages, made, events = {"note_garden": ["Seeds to buy."]}, [], []
+    rec = _dictation(tmp_path, ["Water the tomatoes on Friday."], pages, made, events)
+    rec.into("note_garden")
+    rec.start(6, "PC")
+    assert rec.recording()["into"] == "note_garden"
+    rec.data(6, bytes(SR * 2 * 3))
+    rec.end(6)
+    _until(lambda: rec.status["state"] == "saved")
+    assert pages["note_garden"] == ["Seeds to buy.", "Water the tomatoes on Friday."] and made == []  # no new note
+    assert rec.status["into"] == "note_garden" and rec.status["text"] == "Water the tomatoes on Friday."
+    assert not list((tmp_path / "notes_audio").glob("*.wav"))
+    rec.start(7)  # the target is used once: the next recording is an ordinary note
+    assert rec.recording()["into"] is None
+
+
+def test_dictation_target_expires_and_survives_a_crash(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pages: dict[str, list[str]] = {"note_garden": []}
+    made: list[str] = []
+    rec = _dictation(tmp_path, ["Prune the roses."], pages, made, [])
+    rec.into("note_garden")
+    t0 = time.time()
+    monkeypatch.setattr("service.notes.recording.time.time", lambda: t0 + 60)  # PIP never started: too late now
+    rec.start(8)
+    assert rec.recording()["into"] is None
+    monkeypatch.undo()
+    folder = tmp_path / "notes_audio"
+    (folder / "rec-20261208-101500-9@note_garden.wav").write_bytes(wav_header(0) + bytes(SR * 2 * 2))
+    rec.recover()
+    _until(lambda: pages["note_garden"] == ["Prune the roses."])
+
+
+def test_dictation_into_a_deleted_page_makes_a_note_instead(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    made: list[str] = []
+    rec = _dictation(tmp_path, ["Call the plumber."], {}, made, [])
+    rec.into("note_gone")
+    rec.start(5)
+    rec.data(5, bytes(SR * 2 * 2))
+    rec.end(5)
+    _until(lambda: rec.status["state"] == "saved")
+    assert made == ["Call the plumber."]  # nothing said is lost
+
+
 def test_quiet_cut_lands_in_the_pause() -> None:
     audio = np.ones(SR * 20, dtype=np.float32) * 0.5
     audio[int(SR * 14.0): int(SR * 14.3)] = 0.0  # a pause at 14 s
@@ -227,6 +283,11 @@ def test_without_pip_a_note_records_on_this_pcs_microphone(tmp_path, monkeypatch
         monkeypatch.setattr(services.pc_recorder, "start", lambda *a: calls.append(("start", *a)) or "x")
         assert c.post("/api/v1/notes/record/start").status_code == 200
         assert calls == [("start", "built-in", False, "", services.note_recorder)]  # mic only, into the note recorder
+        page = services.notes.create(title="Garden")
+        assert c.post("/api/v1/notes/record/start?into=nope").status_code == 404
+        assert c.post(f"/api/v1/notes/record/start?into={page['id']}").status_code == 200
+        assert services.note_recorder._next_into[0] == page["id"]  # dictation: the next recording goes into the page
+        assert services._dictated(page["id"], "um, buy the seeds")["blocks"][-1]["body"] == "buy the seeds"
         monkeypatch.setattr(type(services.pc_recorder), "active", property(lambda self: True))
         services.pc_recorder.kind = "note"
         monkeypatch.setattr(services.pc_recorder, "stop", lambda: calls.append(("stop",)) or "x")

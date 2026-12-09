@@ -248,28 +248,38 @@ def note_record_status(req: Request) -> dict[str, Any]:
 
 
 @router.post("/notes/record/start")
-async def note_record_start(req: Request) -> dict[str, Any]:
+async def note_record_start(req: Request, into: str | None = None) -> dict[str, Any]:
     """Record a note with no time limit until Stop: on PIP (or a KEY hold there) when PIP is the app's microphone and
-    connected, else on this PC's microphone."""
+    connected, else on this PC's microphone. `into` = a page id: dictation, the words are added to that page
+    instead of becoming a new note."""
     s = svc(req)
+    if into and _notes(req).get(into) is None:
+        raise HTTPException(404, "note not found")
     mic, _ = await asyncio.to_thread(_note_mic, s)
     if mic["kind"] == "none":
         raise HTTPException(409, "No microphone found. Plug one in or connect PIP.")
-    if mic["kind"] == "pc":
-        try:
-            await asyncio.to_thread(s.pc_recorder.start, mic["id"], False, "", s.note_recorder)
-        except RuntimeError as e:
-            raise HTTPException(409, "A meeting is recording on this PC. Stop it first.") from e
-        except Exception as e:  # no microphone, audio service down
-            raise HTTPException(503, f"Couldn't open the microphone: {e}") from e
-        return s.note_recorder.recording()
-    status = await s.link.request(FrameType.LISTEN, struct.pack("<HHHH", 0, 0, 0, int(Activity.NOTE)))
-    if status is None:
-        raise HTTPException(503, "PIP didn't answer. Check the connection and try again.")
-    if status == AckStatus.DENIED:
-        raise HTTPException(409, "PIP is busy (recording, ringing or showing a menu). Finish that first.")
-    if status != AckStatus.OK:
-        raise HTTPException(502, f"PIP refused to record (status {int(status)}).")
+    if s.note_recorder.recording().get("state") == "recording":
+        raise HTTPException(409, "A voice note is already recording. Stop it first.")
+    s.note_recorder.into(into)
+    try:
+        if mic["kind"] == "pc":
+            try:
+                await asyncio.to_thread(s.pc_recorder.start, mic["id"], False, "", s.note_recorder)
+            except RuntimeError as e:
+                raise HTTPException(409, "A meeting is recording on this PC. Stop it first.") from e
+            except Exception as e:  # no microphone, audio service down
+                raise HTTPException(503, f"Couldn't open the microphone: {e}") from e
+            return s.note_recorder.recording()
+        status = await s.link.request(FrameType.LISTEN, struct.pack("<HHHH", 0, 0, 0, int(Activity.NOTE)))
+        if status is None:
+            raise HTTPException(503, "PIP didn't answer. Check the connection and try again.")
+        if status == AckStatus.DENIED:
+            raise HTTPException(409, "PIP is busy (recording, ringing or showing a menu). Finish that first.")
+        if status != AckStatus.OK:
+            raise HTTPException(502, f"PIP refused to record (status {int(status)}).")
+    except HTTPException:
+        s.note_recorder.into(None)
+        raise
     with s.manager.lock:  # PIP pauses a running focus step for the note, as for a meeting - the host agrees
         if s.manager.timer.state == "RUNNING":
             s.manager.timer_pause()

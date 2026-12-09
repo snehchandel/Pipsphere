@@ -37,6 +37,8 @@ export type NoteRecording = {
   can_start: boolean; why: string; firmware?: string | null;
   mic?: { kind: "pip" | "pc" | "none"; id?: string; name: string }; pip_why?: string; source?: "pip" | "pc";
   started?: number; seconds?: number; progress?: number; note_id?: string; title?: string; error?: string;
+  /** dictation: the page the words go into, and (once saved) the words added to it */
+  into?: string | null; text?: string;
 };
 
 export const notesApi = {
@@ -57,6 +59,7 @@ export const notesApi = {
   settings: () => req<{ voice_note_ai: "local" | "off"; local_ai?: { running: boolean; model_ready?: boolean } }>("GET", "/settings"),
   saveSettings: (voice_note_ai: "local" | "off") => req<{ voice_note_ai: string }>("PUT", "/settings", { voice_note_ai }),
   recording: () => req<NoteRecording>("GET", "/record"),
-  recordStart: () => req<NoteRecording>("POST", "/record/start"),
+  /** `into` = a page id: dictation, the words are added to that page instead of making a new note */
+  recordStart: (into?: string) => req<NoteRecording>("POST", `/record/start${into ? `?into=${encodeURIComponent(into)}` : ""}`),
   recordStop: () => req<NoteRecording>("POST", "/record/stop"),
 };

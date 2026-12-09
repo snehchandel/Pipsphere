@@ -77,7 +77,8 @@ export function PipRecorder({ onOpen }: { onOpen: (id: string) => void }) {
             onClick={() => void act(notesApi.recordStart, true)}>
             <span className="h-3 w-3 rounded-full bg-danger" aria-hidden />Record</Button>
           {!rec.can_start && rec.why && <p className="px-1 text-xs text-muted">{rec.why}</p>}
-          {rec.state === "saved" && rec.note_id && (
+          {/* a dictation's outcome shows on its page (DictatePill), not here */}
+          {!rec.into && rec.state === "saved" && rec.note_id && (
             <button type="button" className="px-1 text-xs font-semibold text-accent-ink hover:underline" onClick={() => onOpen(rec.note_id!)}>
               Saved: {rec.title || "your note"}</button>
           )}

@@ -287,13 +287,6 @@ export const api = {
   deleteNote: (id: string) => req<unknown>("DELETE", `/notes/${id}`),
   promoteNote: (id: string, body: { as_kind: "task" | "reminder" | "event"; title: string; date?: string; time?: string }) =>
     req<{ as: string; id: string; title: string }>("POST", `/notes/${id}/promote`, body),
-  dictateNote: async (id: string, pcm: ArrayBuffer) => {
-    const res = await fetch(`${BASE}/notes/${id}/dictate`, {
-      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm,
-    });
-    if (!res.ok) throw new ApiError(res.status, await res.text());
-    return (await res.json()) as { text: string; note: NotePage };
-  },
   tags: () => req<{ tags: Tag[] }>("GET", "/tags"),
   folders: () => req<{ folders: Folder[] }>("GET", "/folders"),
   folder: (id: string) => req<FolderPage>("GET", `/folders/${id}`),
