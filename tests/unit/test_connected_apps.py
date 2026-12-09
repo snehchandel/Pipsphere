@@ -161,6 +161,30 @@ def test_mcp_tools_use_the_api_and_respect_the_key(tmp_path) -> None:  # type: i
         assert r.post("/mcp", json={}).status_code == 401  # MCP from the network needs a key
 
 
+def test_mcp_today_and_action_items_match_the_api(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Audit: get_today read `task`/`text`/`DONE` (the API says active_task/title/COMPLETED), list_action_items kept
+    only statuses the API never uses (so it always said "No open action items") and update_action_item sent
+    statuses the route refuses (open/done/dropped vs new/dismissed + done)."""
+    s = _settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        tid = c.post("/api/v1/tasks", json={"title": "Water the plants", "target_date": "2026-12-08"}).json()["id"]
+        c.post(f"/api/v1/tasks/{tid}/activate")
+        today = _mcp(c, "get_today", {})
+        assert "Focus: Water the plants" in today and "  [ ] " in today and "None" not in today
+        svcs = c.app.state.services  # type: ignore[attr-defined]
+        mid = svcs.meetings.repo.create("Garden club", "2026-11-24T15:00:00Z", "UTC", "", status="READY")
+        svcs.meetings._save_summary(mid, {"title": "Garden club", "summary": "Seeds.", "decisions": [], "topics": [],
+                                          "action_items": [{"task": "Order the seeds", "owner": "Sam", "due": None}]},
+                                    "local/test")
+        assert "Order the seeds" in _mcp(c, "list_action_items", {})
+        assert _mcp(c, "update_action_item", {"meeting_id": mid, "index": 0, "status": "done"}) == "Updated."
+        assert _mcp(c, "list_action_items", {}) == "No open action items."
+        assert _mcp(c, "update_action_item", {"meeting_id": mid, "index": 0, "status": "open"}) == "Updated."
+        assert "Order the seeds" in _mcp(c, "list_action_items", {})
+        assert _mcp(c, "update_action_item", {"meeting_id": mid, "index": 0, "status": "dropped"}) == "Updated."
+        assert c.get("/api/v1/meetings/actions").json()["items"][0]["status"] == "dismissed"
+
+
 def test_local_ca_is_name_constrained_and_covers_the_addresses(tmp_path) -> None:  # type: ignore[no-untyped-def]
     from cryptography import x509
 

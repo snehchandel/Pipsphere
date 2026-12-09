@@ -556,32 +556,49 @@ class MeetingService:
         return False
 
     def _run(self) -> None:
+        failures = 0
         while True:
             try:
-                mid, n = self._q.get_nowait()
-            except queue.Empty:
-                mid = ""
-            if mid == UPGRADE_JOB:
-                self._run_upgrade()
-                continue
-            if mid.startswith(TRIM_JOB):
-                self._run_trim(mid.removeprefix(TRIM_JOB))
-                continue
-            if mid:
-                self._run_transcription(mid, n)
-                continue
-            with self._lock:
-                smid = self._sq[0] if self._sq else ""
-            if smid:
-                self._run_summary(smid)
-                continue
-            if not self._wake.wait(IDLE_EXIT_S):
-                with self._lock:
-                    if self._q.empty() and not self._sq:
-                        self.stt.unload()  # give the memory back until the next meeting
+                if not self._run_one():
+                    return
+                failures = 0
+            except Exception:  # a failing failure path (database busy) must not end the worker: the jobs behind
+                failures += 1  # it would wait until something new is queued
+                log.exception("meetings worker job failed")
+                if failures >= 3:  # still failing (database closed at shutdown): stop; the next _kick restarts it
+                    with self._lock:
                         self._worker = None
-                        return
-            self._wake.clear()
+                    return
+                time.sleep(1.0)
+
+    def _run_one(self) -> bool:
+        """One pass of the worker: run the next job, or wait for one. False = idle long enough, the worker ends."""
+        try:
+            mid, n = self._q.get_nowait()
+        except queue.Empty:
+            mid = ""
+        if mid == UPGRADE_JOB:
+            self._run_upgrade()
+            return True
+        if mid.startswith(TRIM_JOB):
+            self._run_trim(mid.removeprefix(TRIM_JOB))
+            return True
+        if mid:
+            self._run_transcription(mid, n)
+            return True
+        with self._lock:
+            smid = self._sq[0] if self._sq else ""
+        if smid:
+            self._run_summary(smid)
+            return True
+        if not self._wake.wait(IDLE_EXIT_S):
+            with self._lock:
+                if self._q.empty() and not self._sq:
+                    self.stt.unload()  # give the memory back until the next meeting
+                    self._worker = None
+                    return False
+        self._wake.clear()
+        return True
 
     def _run_transcription(self, mid: str, n: int | None) -> None:
         with self._lock:
@@ -1217,6 +1234,8 @@ class MeetingService:
             self.repo.update(mid, title=str(data["title"])[:80])
         self.notify("meeting_updated", {"id": mid, "status": m["status"], "summary_status": "READY"})
         self.touched(mid)
+        if any(a.get("due_date") for a in data.get("action_items") or []):
+            self.m.changed()  # its dated items join the calendar: PIP's board and the app's day lists refresh
         return data
 
     # ---- search index + Obsidian vault ------------------------------------------------------------------
@@ -1543,6 +1562,7 @@ class MeetingService:
             except Exception as e:
                 errors.report(self.m.db, "meetings", "Writing the Obsidian index failed", str(e), e)
         self.notify("meeting_updated", {"id": mid, "status": "DELETED"})
+        self.m.changed()  # its undecided dated items leave the calendar (PIP's board, the app's day lists)
         return True
 
     def status(self) -> dict[str, Any]:

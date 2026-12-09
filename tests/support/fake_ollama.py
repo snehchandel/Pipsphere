@@ -24,6 +24,13 @@ def answer(schema: dict[str, Any] | None, user: str) -> dict[str, Any] | str:
     if schema is None:
         return "Sam will send the Q3 budget by Friday [Budget chat @ 00:02]."
     props = set(schema.get("properties", {}))
+    if "markdown" in props:  # a voice note tidied (notes/voice.py): a heading and one bullet a sentence
+        said = user.split("Voice note as transcribed:\n", 1)[-1].strip()
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", said) if s]
+        title = " ".join(sentences[0].split()[:4]).rstrip(".,!?") if sentences else "Note"
+        known = re.search(r"Known tags: (.*)", user)
+        tags = [] if not known or known.group(1).startswith("(none") else [known.group(1).split(",")[0].strip()]
+        return {"title": title, "markdown": f"## {title}\n\n" + "\n".join(f"- {s}" for s in sentences), "tags": tags}
     if "checks" in props:  # keep every candidate, owner as given
         return {"checks": [{"id": int(m.group(1)), "keep": True, "text": "",
                             "owner": (re.search(r"owner: (\w+)", m.group(0)) or [None, None])[1], "due": None}
@@ -51,6 +58,7 @@ class FakeOllama:
         self.delay = 0.0
         self.chats: list[dict[str, Any]] = []
         self.unloads = 0
+        self.reply: dict[str, Any] | str | None = None  # set: every chat answers this (e.g. a made-up fact)
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -103,7 +111,7 @@ class FakeOllama:
                 if fake.delay:
                     time.sleep(fake.delay)
                 user = req["messages"][-1]["content"]
-                out = answer(req.get("format"), user)
+                out = fake.reply if fake.reply is not None else answer(req.get("format"), user)
                 content = out if isinstance(out, str) else json.dumps(out)
                 self._send(200, {"message": {"role": "assistant", "content": content}, "done": True,
                                  "prompt_eval_count": len(user) // 4, "eval_count": len(content) // 4})

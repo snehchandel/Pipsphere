@@ -176,6 +176,47 @@ def test_archived_meetings_leave_search_questions_actions_and_calendar(tmp_path)
     ollama.close()
 
 
+def test_new_summary_and_deleted_meeting_refresh_pip_and_the_app(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Audit: a summary with dated items and a deleted meeting change the calendar, so the state must move on (PIP's
+    CALENDAR_SYNC + the app's day lists refresh on it); before, both waited for some unrelated change."""
+    ollama = FakeOllama()
+    with _app(tmp_path, ollama) as c:
+        m = c.app.state.services.manager  # type: ignore[attr-defined]
+        seen: list[str] = []
+        m.subscribe(lambda kind, payload: seen.append(kind))
+        mid = _summarised_meeting(c)
+        assert seen, "a summary with dated action items must call manager.changed()"
+        seen.clear()
+        assert c.delete(f"/api/v1/meetings/{mid}").status_code == 200
+        assert seen, "deleting a meeting must call manager.changed()"
+    ollama.close()
+
+
+def test_meetings_worker_survives_a_job_whose_failure_path_fails(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Audit: an exception escaping a job (its own error handler failed: database busy) ended the worker thread, and
+    the meetings queued behind it waited until something new was queued."""
+    ollama = FakeOllama()
+    with _app(tmp_path, ollama) as c:
+        ms = c.app.state.services.meetings  # type: ignore[attr-defined]
+        ran: list[str] = []
+
+        def job(mid: str, n: int | None) -> None:
+            ms._q.task_done()
+            if mid == "first":
+                raise RuntimeError("database is locked")
+            ran.append(mid)
+
+        ms._run_transcription = job
+        ms.enqueue("first")
+        ms.enqueue("second")
+        for _ in range(60):
+            if ran:
+                break
+            time.sleep(0.05)
+        assert ran == ["second"]
+    ollama.close()
+
+
 def test_meeting_settings_quality_name_and_speech_model(tmp_path) -> None:  # type: ignore[no-untyped-def]
     ollama = FakeOllama()
     with _app(tmp_path, ollama) as c:

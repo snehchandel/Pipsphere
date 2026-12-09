@@ -141,7 +141,8 @@ def build(client: Client) -> MCPServer:
     async def list_action_items(include_done: bool = False, ctx: Context | None = None) -> str:
         """Action items from every summarised meeting (undecided first, the user's own first)."""
         data = await _call(client(ctx), "GET", "/meetings/actions")
-        items = [i for i in data["items"] if include_done or i.get("status") in (None, "open", "undecided")]
+        # undecided = status "new" and not ticked off (the others became a task/reminder/parked item or were dismissed)
+        items = [i for i in data["items"] if include_done or (i.get("status", "new") == "new" and not i.get("done"))]
         if not items:
             return "No open action items."
         return "\n".join(f"{i['meeting_id']}#{i['index']} | {i.get('text') or i.get('task')}"
@@ -153,7 +154,13 @@ def build(client: Client) -> MCPServer:
     async def update_action_item(meeting_id: str, index: int, status: str | None = None, owner: str | None = None,
                                  due_date: str | None = None, ctx: Context | None = None) -> str:
         """Change one action item: status (open, done, dropped), owner, or due_date (YYYY-MM-DD)."""
-        body = {k: v for k, v in {"status": status, "owner": owner, "due_date": due_date}.items() if v is not None}
+        # the API keeps "open"/"dropped" as status new/dismissed and "done" as its own flag
+        body: dict[str, Any] = {k: v for k, v in {"owner": owner, "due_date": due_date}.items() if v is not None}
+        if status is not None:
+            if status not in ("open", "done", "dropped"):
+                return "status must be open, done or dropped."
+            body.update({"status": "new", "done": False} if status == "open" else
+                        {"done": True} if status == "done" else {"status": "dismissed"})
         await _call(client(ctx), "PATCH", f"/meetings/{meeting_id}/actions/{index}", json=body)
         return "Updated."
 
@@ -210,14 +217,19 @@ def build(client: Client) -> MCPServer:
     @mcp.tool()
     async def get_today(ctx: Context | None = None) -> str:
         """Today's focus task and steps, calendar items, reminders and alarms."""
-        from datetime import date
+        from datetime import UTC, datetime
+        from zoneinfo import ZoneInfo
 
         st = await _call(client(ctx), "GET", "/state")
-        cal = await _call(client(ctx), "GET", "/calendar", params={"start": date.today().isoformat(), "days": 1})
-        task = st.get("task") or {}
+        try:  # "today" in the user's time zone (Settings), not the PC clock's
+            today = datetime.now(UTC).astimezone(ZoneInfo(st.get("timezone") or "UTC")).date()
+        except (KeyError, ValueError):
+            today = datetime.now().date()
+        cal = await _call(client(ctx), "GET", "/calendar", params={"start": today.isoformat(), "days": 1})
+        task = st.get("active_task") or {}
         lines = [f"Focus: {task.get('title')}" if task else "No focus task."]
         for s in task.get("steps", []):
-            lines.append(f"  [{'x' if s.get('status') == 'DONE' else ' '}] {s.get('text')}")
+            lines.append(f"  [{'x' if s.get('status') == 'COMPLETED' else ' '}] {s.get('title')}")
         for d in cal:
             for it in d.get("items", []):
                 lines.append(f"{it.get('hhmm') or '--:--'} {it.get('title')}")

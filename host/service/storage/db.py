@@ -59,7 +59,12 @@ class Database:
             self.conn.execute(
                 "CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
             done = {r[0] for r in self.conn.execute("SELECT version FROM schema_migrations")}
-            for f in sorted(MIGRATIONS.glob("*.sql")):
+            files = sorted(MIGRATIONS.glob("*.sql"))
+            numbers = [int(f.name.split("_", 1)[0]) for f in files]
+            twins = sorted({n for n in numbers if numbers.count(n) > 1})
+            if twins:  # versions are keyed by number: the second file of a pair would never run, on any PC
+                raise RuntimeError(f"two migrations share the number {twins}: renumber one of them")
+            for f in files:
                 version = int(f.name.split("_", 1)[0])
                 if version in done:
                     continue

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import check_wiring as w  # noqa: E402
+import check_wiring as w
 
 
 def test_url_paths_params_queries_and_ternaries() -> None:
