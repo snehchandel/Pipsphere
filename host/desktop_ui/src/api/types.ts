@@ -13,9 +13,22 @@ export interface Tag { id: string; name: string; color: string }
 export interface NoteBrief {
   id: string; title: string; folder_id: string | null; folder?: string | null; icon: string; cover: string;
   starred: number; updated_at: string;
+  /** a page inside another page (ADR-054); app | pip (a voice note from the board) | dictation */
+  parent_id?: string | null; source?: string; viewed_at?: string | null;
 }
-export interface NoteBlock { id: string; kind: string; body: string; position?: number }
-export interface NotePage extends NoteBrief { blocks: NoteBlock[]; tags?: Tag[] }
+/** One block of a Markdown page (ADR-054, host/service/notes/markdown.py). `body` is the block's text with inline
+ *  Markdown; lists carry an indent, to-dos `checked`, code a `lang`, callouts a `tone`, toggles their hidden `inner`. */
+export interface NoteBlock {
+  id: string; kind: string; body: string; position?: number;
+  indent?: number; checked?: boolean; lang?: string; tone?: string; inner?: string;
+}
+export interface NoteBacklink { id: string; title: string; icon: string; context: string }
+export interface NotePage extends NoteBrief {
+  blocks: NoteBlock[]; tags?: Tag[]; body_md?: string; raw_transcript?: string | null; tag_hints?: string[];
+  children?: NoteBrief[]; path?: { id: string; title: string; icon: string }[]; backlinks?: NoteBacklink[];
+}
+export interface NoteHit extends NoteBrief { snippet: string }
+export interface NoteMention { kind: "task" | "reminder"; id: string; title: string; date: string }
 export interface CalendarAccount {
   id: string; provider: "google" | "icloud" | string; label: string; export_enabled: number;
   last_sync_at: string | null; last_error: string | null;

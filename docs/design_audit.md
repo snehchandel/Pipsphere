@@ -26,7 +26,7 @@ number as the hero, a lit key, a meter, everything else quiet), not as anybody's
 | Focus | the timer | time left | the pie | already |
 | Folder pages | the folder's next open task | its due day / time | open vs done tasks | done |
 | Meetings | a recording or transcription under way | elapsed / percent | transcription progress | later (another session works in Meetings now) |
-| Device | the link | link state with a lit dot | none | done (lit dot) |
+| Device | the screen mirror | link state with a green status dot (status is never the red key) | none | done |
 
 ## View by view
 
@@ -94,7 +94,7 @@ Findings for that session (or a later pass) to pick up:
 - P2 No focus item: the next alarm as a hero readout with a meter of the time until it (done).
 
 ### PIP device (`views/DeviceView.tsx`)
-- P2 Title said "Device" while the sidebar says "PIP device" (done). The link state gets a lit dot (done).
+- P2 Title said "Device" while the sidebar says "PIP device" (done). The link state gets a green status dot in the header (done); red stays for focus items.
 - P3 Telemetry is a long definition list; could group into Link / Power / Health (later).
 
 ### Settings (`views/SettingsView.tsx`) - its update / error-report section is another session's
@@ -123,3 +123,24 @@ Findings for that session (or a later pass) to pick up:
 6. Device telemetry grouped into Link / Power / Health with a battery meter (P3).
 7. Upcoming (for `upcoming-tab`): drag rows to another day as on Today (P3).
 8. A reduced-motion check for the planning sweep and pulse dots already exists; keep new meters static (done).
+
+## Upcoming: what the `upcoming-tab` session did, and what to do next (Dec 2026)
+
+Done in `views/UpcomingView.tsx` (the hand-over list above, items 1-5, and recommendation 7):
+- Groups: Overdue (on top, "No rush", one click "All to today"), Today, Tomorrow, This week (to Sunday, free days
+  shown as drop targets), Later. The host gives each group a `bucket` (`calendar/agenda.py` `upcoming_bucket`),
+  overdue items keep their note and importance, meeting items to decide are included, and `now` is the host's clock.
+- Next up: `FocusReadout` with the next timed item's time as the hero, "in 25 min" and a meter over its last 3 hours;
+  Done + Open beside it. Red only on Today and the lit key.
+- Rows as on Today (kind mark you can tick, 15 px title that opens its home tab via `hrefOf`, time + pills + tags,
+  the note's first line). Filters by kind and tag, search (`/`), quick add per day (task or reminder, optional time),
+  done with Undo, snooze (later today / tomorrow / next Monday), drag a row onto another day, an encouraging empty
+  state. Keyboard: `j`/`k` or arrows, `Enter`, `x`, `l`/`t`/`w`, `a`.
+
+Recommended next (not done):
+1. Show an item's length on the row and a day total ("3 h planned") so an overloaded day is visible before it comes (P2).
+2. Snooze to a picked day and time (a small date popover), not only the three presets (P3).
+3. Select several rows (Shift + click or `Shift+j`) and move or snooze them together (P3).
+4. Remember the kind / tag filter between visits, like the Calendar keeps its view (P3).
+5. A "Done today" fold under Today so ticked rows can be seen and reopened after the Undo notice has gone (P3).
+6. Outside events: open the event itself (its own small editor or the provider's link), not only its day (P3).

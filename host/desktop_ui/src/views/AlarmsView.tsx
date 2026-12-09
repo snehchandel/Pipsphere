@@ -1,4 +1,4 @@
-import { BellRing, Pencil, Plus, Sparkles, Trash2, Volume2 } from "lucide-react";
+import { BellRing, Plus, Sparkles, Trash2, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -41,12 +41,13 @@ export default function AlarmsView() {
   // ?open=<id> (Today, the Calendar, search): that alarm in the editor
   const [params, setParams] = useSearchParams();
   const openId = params.get("open");
-  useEffect(() => {
-    const a = openId && state?.alarms.find((x) => x.id === openId);
-    if (!a) return;
-    setF(fromAlarm(a));
-    setParams({}, { replace: true });
-  }, [openId, state?.alarms, setParams]);
+  const [taken, setTaken] = useState<string | null>(null);
+  if (openId && state && taken !== openId) {  // read once, as the state arrives (no effect: React's own pattern)
+    setTaken(openId);
+    const a = state.alarms.find((x) => x.id === openId);
+    if (a) setF(fromAlarm(a));
+  }
+  useEffect(() => { if (openId && taken === openId) setParams({}, { replace: true }); }, [openId, taken, setParams]);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 30_000); return () => window.clearInterval(t); }, []);
   const next = state ? firstAlarm(state.alarms, now) : null;

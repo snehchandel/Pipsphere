@@ -12,6 +12,7 @@ const PLANNING_LABEL: Record<Activity, string> = {
   FOCUS: "Planning your focus…", ALARMS: "Working out your alarms…",
 };
 import { Button } from "../components/ui/button";
+import { Pill } from "../components/ui/pill";
 import { Badge, Card, CardTitle, Empty, Input, PageHeader, Textarea } from "../components/ui/primitives";
 
 // Live statuses from a voice capture on the device (typed dumps never show a badge here).
@@ -53,8 +54,9 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
           <p className="mb-1 text-xs font-semibold text-muted">Scheduled</p>
           <ul className="space-y-1.5">
             {plan.scheduled.map((s, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
-                <Badge>{s.kind.toLowerCase()}</Badge><span className="flex-1 font-medium">{s.title}</span>
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-2 text-[15px]">
+                <Pill kind={s.kind === "ALARM" ? "alarm" : s.kind === "REMINDER" ? "reminder" : "task"}>{s.kind[0] + s.kind.slice(1).toLowerCase()}</Pill>
+                <span className="flex-1 font-medium">{s.title}</span>
                 <span className="tabular text-xs text-muted">{s.due_local?.replace("T", " ") ?? s.when_text}</span>
                 {s.needs_confirmation && <Badge tone="accent">needs a time check</Badge>}
               </li>

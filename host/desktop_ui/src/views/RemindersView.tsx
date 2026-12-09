@@ -200,6 +200,8 @@ export default function RemindersView() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [showDone, setShowDone] = useState(false);
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);  // "Hide done" pressed while this done reminder was open
+  const [formKey, setFormKey] = useState(0);  // a new key = a fresh, empty New reminder form
   const [now, setNow] = useState(() => Date.now());
   const openId = params.get("open");
   const open = useCallback((id: string | null) => setParams(id ? { open: id } : {}, { replace: true }), [setParams]);
@@ -216,15 +218,15 @@ export default function RemindersView() {
   const next = useMemo(() => (list ?? []).filter((r) => !r.done && new Date(r.due_utc).getTime() >= now)
     .sort((a, b) => a.due_utc.localeCompare(b.due_utc))[0], [list, now]);
   const picked = openId && openId !== "new" ? (list ?? []).find((r) => r.id === openId) ?? null : null;
-  // an item opened from elsewhere that is done shows the done list too
-  useEffect(() => { if (picked?.done) setShowDone(true); }, [picked?.done]);
+  // an item opened from elsewhere that is done shows the done list too, until "Hide done" is pressed
+  const doneShown = showDone || (!!picked?.done && hiddenFor !== openId);
   const folderName = (id?: string | null) => (id ? folders.find((f) => f.id === id)?.name : undefined);
   const openCount = (list ?? []).filter((r) => !r.done).length;
   const until = next ? new Date(next.due_utc).getTime() - now : 0;
   return (
     <>
       <PageHeader title="Reminders" subtitle={list ? `${openCount} open · ${done.length} done` : undefined}
-        actions={<Button variant="primary" onClick={() => open("new")}><Plus size={16} aria-hidden /> New reminder</Button>} />
+        actions={<Button variant="primary" onClick={() => { open("new"); document.getElementById("nr-title")?.focus(); }}><Plus size={16} aria-hidden /> New reminder</Button>} />
       <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Sheet aria-label="Reminder list" className="gap-6">
           {next && <FocusReadout label="Next reminder" hero={clock(next.due_utc)} title={next.title} onOpen={() => open(next.id)}
@@ -242,9 +244,9 @@ export default function RemindersView() {
             </section>))}
           {done.length > 0 && (
             <section aria-label="Done">
-              <button type="button" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}
-                className="px-2 text-[13px] font-semibold text-muted hover:text-ink">{showDone ? "Hide" : "Show"} done ({done.length})</button>
-              {showDone && <ul className="mt-1 space-y-0.5">
+              <button type="button" aria-expanded={doneShown} onClick={() => { if (doneShown) { setShowDone(false); setHiddenFor(openId); } else setShowDone(true); }}
+                className="px-2 text-[13px] font-semibold text-muted hover:text-ink">{doneShown ? "Hide" : "Show"} done ({done.length})</button>
+              {doneShown && <ul className="mt-1 space-y-0.5">
                 {done.slice(0, 50).map((r) => <ReminderRow key={r.id} r={r} picked={openId === r.id} folder={folderName(r.folder_id)}
                   showDay onOpen={() => open(r.id)} />)}</ul>}
             </section>)}
@@ -253,8 +255,9 @@ export default function RemindersView() {
           {picked ? <ReminderEditor key={picked.id} r={picked} folders={folders} allTags={allTags} onClose={() => open(null)} />
             : openId && openId !== "new" && list ? <div className="space-y-3"><Empty>That reminder is gone.</Empty>
               <Button size="sm" onClick={() => open(null)}>New reminder</Button></div>
-            : <NewReminder key={openId ?? "idle"} folders={folders} allTags={allTags}
-                onMade={(id) => { load(); open(id); }} onCancel={openId === "new" ? () => open(null) : undefined} />}
+            : <NewReminder key={formKey} folders={folders} allTags={allTags}
+                onMade={(id) => { setFormKey((k) => k + 1); load(); open(id); }}
+                onCancel={openId === "new" ? () => { setFormKey((k) => k + 1); open(null); } : undefined} />}
           {!picked && !openId && <p className="mt-4 flex items-center gap-1.5 text-xs text-muted"><Bell size={12} aria-hidden />
             PIP says each reminder out loud when it is due.</p>}
         </Sheet>

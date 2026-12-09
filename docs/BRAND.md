@@ -145,6 +145,19 @@ Dark: everything ≥ 5.3:1.
   tasks: a red square); an alarm shows its clock instead. Done = filled ink with a tick.
 - **Other metadata** (`Badge`): borderless soft fills, 7 px radius, 12 px, 500–600: they are not buttons.
 - **Section titles** (`SectionTitle`): 16 px / 700 title, a grey count chip, an optional note on the right.
+- **Focus items** (`FocusReadout`, `LitDot`, `Meter` in `primitives.tsx`; the design audit is in `docs/design_audit.md`):
+  every tab gives its single most important item one treatment, taken from the *principles* of hardware instruments
+  (never anybody's look). The item gets the **one signal colour**, the today red, and nothing else on the page
+  uses it. Its **number or time is the hero readout**, in tabular mono figures (40 px). A **lit key** (`LitDot`, a
+  solid red dot with a soft halo) marks it, in its list too. A **meter** shows the time gone or left, or the steps
+  done, as a flat 6 px bar. **Everything else stays quiet**: no second accent, no badges competing with it. Per tab:
+  the step in focus (Today, Focus: the timer pie, which keeps its own orange), today's column (Calendar: the
+  reference, a lit date key, the time-gone lane and the now-line readout in `TimeGrid.tsx`), the task in focus or the
+  first task due (Tasks), the next reminder (Reminders), the next alarm (Alarms), the folder's next task (folder
+  pages). Status (linked, saved) keeps its green dot, never the red key. A picked row is marked with an ink ring, never red.
+- **Every item opens in its home tab** (`lib/links.ts`, `hrefOf`): a task in Tasks (`?open=`), a reminder in
+  Reminders (`?open=`), an alarm in Alarms (`?open=`), a meeting's action item in its meeting (`?id=`), an outside
+  event on its day in the Calendar, a note in Notes. Search (Ctrl+K) finds all of them.
 
 - **The calendar** (`CalendarView.tsx`, `TimeGrid.tsx`, `CalendarCreate.tsx`) speaks the Today page's language and
   has three panels, each with one job: **New** across the top (task / reminder / alarm, name, day, time, a task's

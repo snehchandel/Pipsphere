@@ -11,7 +11,7 @@ import { EditableText } from "./ui/editable";
 import { Badge, Card, Empty, PieTimer } from "./ui/primitives";
 
 const STATE_COPY: Record<string, string> = {
-  RUNNING: "Focusing", PAUSED: "Paused — no rush", IDLE_READY: "Ready when you are", STEP_DONE: "Step done!",
+  RUNNING: "Focusing", PAUSED: "Paused — no rush", IDLE_READY: "Ready when you are", STEP_DONE: "Step done",
   BREAK: "On a break", LISTENING: "Listening…", TRANSCRIBING: "Transcribing…", THINKING: "Planning…",
   NEEDS_CONFIRMATION: "Waiting for a time check", ALARM_RINGING: "Alarm", SLEEP: "Resting",
 };

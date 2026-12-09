@@ -1,13 +1,14 @@
-import { Check, Columns3, Filter, LayoutList, Plus, Search, Table2, X } from "lucide-react";
+import { ArrowRight, Check, Columns3, Filter, Folder as FolderIcon, LayoutList, Plus, Search, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
+import { fmtMs } from "../api/live";
 import { useLive } from "../api/live";
 import type { Folder, NoteBrief, Tag, Task } from "../api/types";
 import { NewTaskForm, setStage, SourcePill, TaskEditor } from "../components/TaskPanel";
 import { Button } from "../components/ui/button";
 import { Pill } from "../components/ui/pill";
-import { Empty, PageHeader, Select } from "../components/ui/primitives";
+import { Empty, FocusReadout, LitDot, PageHeader, SectionTitle, Select, Sheet } from "../components/ui/primitives";
 import {
   applyFilters, dueOf, filterCount, groupTasks, loadView, PRIORITIES, saveView, shortDay, sortTasks, SOURCES,
   stageOf, STAGES, type DueFilter, type GroupBy, type Layout, type SortBy, type Stage, type TaskViewPrefs,
@@ -124,7 +125,7 @@ function DueText({ t, today }: { t: Task; today: string }) {
 function Tick({ t, today, run }: { t: Task; today: string; run: ReturnType<typeof useLive>["run"] }) {
   const done = stageOf(t) === "done";
   const repeatsToday = !!t.rrule_days && dueOf(t, today) === "today";
-  if (t.rrule_days && !repeatsToday) return <span aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />;
+  if (t.rrule_days && !repeatsToday) return <span aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />;
   return (
     <button type="button" aria-label={done ? `Mark ${t.title} not done` : `Mark ${t.title} done`}
       title={t.status === "ACTIVE" ? "In focus: finish it on the Focus page" : done ? "Mark not done" : "Mark done"}
@@ -133,10 +134,10 @@ function Tick({ t, today, run }: { t: Task; today: string; run: ReturnType<typeo
         e.stopPropagation();
         void run(() => repeatsToday ? api.occurTask(t.id, today, true) : api.patchTask(t.id, { status: done ? "SCHEDULED" : "COMPLETED" }));
       }}
-      className={cn("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border-2 disabled:cursor-not-allowed",
+      className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-2 disabled:cursor-not-allowed",
         done ? "border-ink bg-ink text-paper" : t.priority > 0 ? "border-today text-transparent hover:text-muted"
           : "border-tint-task-sub text-transparent hover:text-muted")}>
-      <Check size={10} strokeWidth={3} aria-hidden /></button>
+      <Check size={12} strokeWidth={3} aria-hidden /></button>
   );
 }
 
@@ -157,20 +158,22 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders }: {
     <div role="button" tabIndex={0} onClick={onOpen} data-testid="task-row"
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }}
       draggable={card} onDragStart={card ? (e: DragEvent) => { e.dataTransfer.setData("text/pip-task", t.id); e.dataTransfer.effectAllowed = "move"; } : undefined}
-      className={cn("flex cursor-pointer items-start gap-3 rounded-[10px] bg-surface px-3 py-2.5 text-left hover:bg-paper-2",
-        card && "shadow-card active:cursor-grabbing", picked && "ring-2 ring-today")}>
+      className={cn("flex cursor-pointer items-start gap-3 rounded-[10px] px-2 py-2 text-left",
+        card ? "bg-paper-2 px-3 py-2.5 hover:bg-line active:cursor-grabbing" : "hover:bg-paper-2",
+        picked && "bg-paper-2 ring-2 ring-ink")}>
       <Tick t={t} today={today} run={run} />
       <span className="min-w-0 flex-1">
-        <span className={cn("block text-sm font-semibold leading-snug [overflow-wrap:anywhere]", done && "text-done line-through")}>{t.title}</span>
-        {t.note && <span className="mt-0.5 line-clamp-1 block text-xs text-muted">{t.note}</span>}
-        <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted", done && "opacity-70")}>
+        <span className={cn("flex items-center gap-2 text-[15px] font-medium leading-snug text-ink [overflow-wrap:anywhere]", done && "text-done line-through")}>
+          {state?.active_task?.id === t.id && <LitDot label="In focus" />}{t.title}</span>
+        {t.note && <span className="mt-0.5 line-clamp-1 block text-[13px] text-muted">{t.note}</span>}
+        <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted", done && "opacity-60")}>
           <DueText t={t} today={today} />
           {t.rrule_days && <Pill kind="repeat" />}
           {t.priority > 0 && !done && <Pill kind="important">{PRIORITIES[Math.min(3, t.priority)]}</Pill>}
           {state?.active_task?.id === t.id && <Pill kind="focus" />}
           {steps && <span className="tabular">{steps}</span>}
           <SourcePill task={t} />
-          {folder && <span className="rounded-[var(--radius-tag)] border border-line px-1.5">{folder}</span>}
+          {folder && <Pill kind="neutral" icon={false} className="max-w-[12rem]"><FolderIcon size={12} aria-hidden className="mr-1 inline" />{folder}</Pill>}
           <TagChips tags={t.tags} />
         </span>
       </span>
@@ -201,13 +204,13 @@ function Board({ tasks, today, picked, open, folders }: {
         <section key={c.key} aria-label={c.label} data-testid={`board-${c.key}`}
           onDragOver={(e) => { if (e.dataTransfer.types.includes("text/pip-task")) { e.preventDefault(); setOver(c.key); } }}
           onDragLeave={() => setOver(null)} onDrop={(e) => drop(e, c.key)}
-          className={cn("min-h-40 rounded-[var(--radius-card)] bg-paper-2 p-2", over === c.key && "ring-2 ring-today")}>
-          <h2 className="mb-2 flex items-center gap-2 px-1 text-sm font-bold">
+          className={cn("min-h-40 rounded-[var(--radius-card)] bg-surface p-4", over === c.key && "ring-2 ring-ink")}>
+          <h2 className="mb-3 flex items-center gap-2 px-1 text-base font-bold">
             <span className={cn("h-2 w-2 rounded-full", c.key === "todo" ? "bg-line-strong" : c.key === "doing" ? "bg-timer" : "bg-ok")} aria-hidden />
             {c.label} <span className="font-semibold text-muted">{c.tasks.length}</span></h2>
           <div className="space-y-2">
             {c.tasks.map((t) => <TaskRow key={t.id} t={t} today={today} picked={picked === t.id} onOpen={() => open(t.id)} card folders={folders} />)}
-            {c.tasks.length === 0 && <p className="px-2 py-6 text-center text-xs text-muted">Drag a task here</p>}
+            {c.tasks.length === 0 && <p className="rounded-[10px] bg-paper-2 px-2 py-6 text-center text-[13px] text-muted">Drag a task here</p>}
           </div>
         </section>))}
     </div>
@@ -221,9 +224,9 @@ function TableView({ tasks, today, picked, open, folders }: {
   const th = "px-3 py-2 text-left text-[12px] font-semibold text-muted";
   const td = "px-3 py-2 align-top";
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-card)] bg-surface">
+    <div className="overflow-x-auto rounded-[var(--radius-card)] bg-surface p-3">
       <table className="w-full min-w-[760px] text-sm">
-        <thead className="border-b border-line"><tr>
+        <thead><tr>
           <th className={th}>Name</th><th className={th}>Status</th><th className={th}>Due</th><th className={th}>Importance</th>
           <th className={th}>Tags</th><th className={th}>Folder</th><th className={th}>Source</th><th className={th}>Steps</th></tr></thead>
         <tbody>
@@ -231,9 +234,9 @@ function TableView({ tasks, today, picked, open, folders }: {
             const stage = stageOf(t);
             return (
               <tr key={t.id} data-testid="task-row" onClick={() => open(t.id)}
-                className={cn("cursor-pointer border-b border-line last:border-0 hover:bg-paper-2", picked === t.id && "bg-today-soft")}>
+                className={cn("cursor-pointer hover:bg-paper-2 [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]", picked === t.id && "bg-paper-2")}>
                 <td className={td}><span className="flex items-start gap-2"><Tick t={t} today={today} run={run} />
-                  <span className={cn("font-semibold [overflow-wrap:anywhere]", stage === "done" && "text-done line-through")}>{t.title}</span></span></td>
+                  <span className={cn("text-[15px] font-medium [overflow-wrap:anywhere]", stage === "done" && "text-done line-through")}>{t.title}</span></span></td>
                 <td className={td} onClick={(e) => e.stopPropagation()}>
                   <Select aria-label={`Status of ${t.title}`} value={stage} className="h-8 w-32 py-0 text-xs"
                     onChange={(e) => void run(() => setStage(t, e.target.value as Stage))}>
@@ -250,6 +253,31 @@ function TableView({ tasks, today, picked, open, folders }: {
       </table>
     </div>
   );
+}
+
+/** The tab's focus item (BRAND.md §5): the task in focus with its time left and steps meter; else the next open task
+ *  due (overdue and today first), so the page always says what comes first. */
+function TaskFocus({ tasks, today, onOpen }: { tasks: Task[]; today: string; onOpen: (id: string) => void }) {
+  const { state } = useLive();
+  const active = state?.active_task;
+  if (active) {
+    const n = active.steps.length;
+    const doneN = active.steps.filter((s) => s.status === "COMPLETED").length;
+    const running = state.timer.state === "RUNNING";
+    return <FocusReadout label={running ? "In focus · running" : "In focus"} hero={fmtMs(state.timer.remaining_ms)} unit="left"
+      title={active.title} onOpen={() => onOpen(active.id)} caption={`${doneN} of ${n} step${n === 1 ? "" : "s"} done`}
+      meter={n ? doneN / n : 0} meterTone="ok" meterLabel={`${doneN} of ${n} steps done`}
+      actions={<Link to="/focus" className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:underline">
+        Open Focus <ArrowRight size={14} aria-hidden /></Link>} className="bg-surface" />;
+  }
+  const next = tasks.filter((t) => stageOf(t) !== "done" && !t.rrule_days && t.target_date <= today)
+    .sort((a, b) => (a.target_date + (a.start_hhmm ?? "99")).localeCompare(b.target_date + (b.start_hhmm ?? "99")))[0];
+  if (!next) return null;
+  const late = next.target_date < today;
+  return <FocusReadout label={late ? "First up · overdue" : "First up today"} title={next.title} onOpen={() => onOpen(next.id)}
+    hero={next.start_hhmm ?? (late ? shortDay(next.target_date) : "Today")}
+    caption={next.steps.length > 1 ? `${next.steps.length} steps · ${next.steps.reduce((m, s) => m + s.duration_min, 0)} min` : `${next.steps[0]?.duration_min ?? 25} min`}
+    className="bg-surface" />;
 }
 
 export default function TasksView() {
@@ -312,27 +340,30 @@ export default function TasksView() {
         <FilterMenu view={view} set={set} tags={allTags} folders={folders} />
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-5">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-3">
+          <TaskFocus tasks={tasks ?? []} today={today} onOpen={open} />
           {tasks && shown.length === 0 && <Empty>{tasks.length ? "No task matches these filters." : "No tasks yet. Make one with New task, a brain dump or a note."}</Empty>}
           {view.layout === "board" && shown.length > 0 && <Board tasks={sortTasks(shown, view.sort)} today={today} picked={openId} open={open} folders={folders} />}
           {view.layout === "table" && shown.length > 0 && (view.group === "none"
             ? <TableView tasks={groups[0]?.tasks ?? []} today={today} picked={openId} open={open} folders={folders} />
             : groups.map((g) => (
               <section key={g.key} aria-label={g.label}>
-                <h2 className="mb-1.5 px-1 text-sm font-bold">{g.label} <span className="font-semibold text-muted">{g.tasks.length}</span></h2>
+                <h2 className="mb-1.5 px-1 text-base font-bold">{g.label} <span className="tabular ml-1 rounded-[var(--radius-tag)] bg-paper-2 px-2 py-px text-xs font-semibold text-muted">{g.tasks.length}</span></h2>
                 <TableView tasks={g.tasks} today={today} picked={openId} open={open} folders={folders} />
               </section>)))}
-          {view.layout === "list" && groups.map((g) => g.tasks.length > 0 && (
-            <section key={g.key} aria-label={g.label}>
-              <h2 className={cn("mb-1.5 px-1 text-sm font-bold", g.key === "overdue" || g.key === "today" ? "text-today" : "text-ink")}>
-                {g.label} <span className="font-semibold text-muted">{g.tasks.length}</span></h2>
-              <ul className="space-y-1.5">
-                {g.tasks.map((t) => <li key={`${g.key}:${t.id}`}><TaskRow t={t} today={today} picked={openId === t.id} onOpen={() => open(t.id)} folders={folders} /></li>)}
-              </ul>
-            </section>))}
+          {view.layout === "list" && shown.length > 0 && (
+            <Sheet aria-label="Task list" className="gap-6">
+              {groups.map((g) => g.tasks.length > 0 && (
+                <section key={g.key} aria-label={g.label}>
+                  <SectionTitle title={g.label} count={g.tasks.length} />
+                  <ul className="space-y-0.5">
+                    {g.tasks.map((t) => <li key={`${g.key}:${t.id}`}><TaskRow t={t} today={today} picked={openId === t.id} onOpen={() => open(t.id)} folders={folders} /></li>)}
+                  </ul>
+                </section>))}
+            </Sheet>)}
         </div>
-        <aside aria-label="Task details" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-card xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+        <aside aria-label="Task details" className="rounded-[var(--radius-card)] bg-surface p-6 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
           {task ? <TaskEditor key={task.id} task={task} folders={folders} allTags={allTags} notes={notes} onOpenTask={open} onClose={() => open(null)} />
             : <NewTaskForm key={openId ?? "idle"} folders={folders} allTags={allTags}
                 defaults={view.folder && view.folder !== "none" ? { folder_id: view.folder } : undefined}

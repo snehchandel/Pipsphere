@@ -1,5 +1,5 @@
-import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, Folder as FolderIcon, FolderPlus, House, Keyboard, ListTodo, Mic, Moon, NotebookPen, NotebookTabs, Settings, Sun, Sunrise, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, Folder as FolderIcon, FolderPlus, House, Keyboard, ListTodo, Mic, Moon, NotebookPen, NotebookTabs, Search, Settings, Sun, Sunrise, Users, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -11,6 +11,7 @@ import { usePlanJob } from "../lib/planning";
 import { cn } from "../lib/utils";
 import { PipMark } from "./PipMark";
 import { PlanningNotice } from "./PlanningNotice";
+import { SearchPalette, useSearchHotkey } from "./SearchPalette";
 import { StatusPill } from "./StatusPill";
 import { Button } from "./ui/button";
 
@@ -244,6 +245,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pip = usePip();
   const nav = navFor(pip.known);
   const [help, setHelp] = useState(false);
+  const [search, setSearch] = useState(false);
+  const openSearch = useCallback(() => setSearch(true), []);
+  useSearchHotkey(openSearch);
   // number keys follow the order of navFor(): views first, then the tools
   const keyOf = (to: string) => nav.findIndex((n) => n.to === to) + 1;
   return (
@@ -259,6 +263,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <p className="text-xs text-side-muted">Plan, focus, achieve</p>
           </div>
         </div>
+        {/* search everything (Ctrl+K): each hit opens in its home tab */}
+        <button type="button" onClick={openSearch} aria-label="Open search" title="Search (Ctrl+K)" aria-keyshortcuts="Control+K"
+          className="mb-3 flex items-center justify-center gap-3 rounded-[10px] bg-side-hover px-2 py-2 text-sm font-medium text-side-muted
+            hover:text-side-ink lg:justify-start lg:px-3">
+          <Search size={18} aria-hidden /> <span className="hidden flex-1 text-left lg:inline">Search</span>
+          <kbd className="hidden text-[11px] font-semibold lg:inline">Ctrl K</kbd></button>
+        <SearchPalette open={search} onOpenChange={setSearch} />
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {nav.filter((n) => !("tool" in n)).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={keyOf(n.to) <= 9 ? String(keyOf(n.to)) : undefined}

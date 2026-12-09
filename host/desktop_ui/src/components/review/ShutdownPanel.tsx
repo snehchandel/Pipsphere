@@ -58,9 +58,11 @@ export function ShutdownPanel() {
   const [hhmm, setHhmm] = useState("09:00");
   const [where, setWhere] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
-  const load = useCallback(() => review.shutdown().then(setF).catch(() => undefined), []);
+  const load = useCallback(() => review.shutdown().then((x) => {
+    setF(x);
+    setLeftOff((v) => v || x.record?.left_off || ""); // a shutdown redone today opens with what was written
+  }).catch(() => undefined), []);
   useEffect(() => { void load(); }, [load, state?.revision]);
-  useEffect(() => { if (f?.record?.left_off) setLeftOff((v) => v || f.record?.left_off || ""); }, [f?.record?.left_off]);
 
   if (!f) return <Card aria-label="Shut down today"><Empty>Loading…</Empty></Card>;
   const tasks = f.open.filter((i) => i.kind === 0);
@@ -112,7 +114,7 @@ export function ShutdownPanel() {
             </ul>)}
           {f.open.some((i) => !i.recurring) && (
             <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
-              <input type="checkbox" checked={carry} onChange={(e) => setCarry(e.target.checked)} className="h-4 w-4 accent-accent" />
+              <input type="checkbox" aria-label="Move whatever is still open to tomorrow when I shut down" checked={carry} onChange={(e) => setCarry(e.target.checked)} className="h-4 w-4 accent-accent" />
               Move whatever is still open to tomorrow when I shut down</label>)}
           {(f.parked_today.length > 0 || f.loose_ends > 0) && <p className="mt-3 text-xs text-muted">
             {f.parked_today.length > 0 && `${f.parked_today.length} thought${f.parked_today.length === 1 ? "" : "s"} parked today. `}

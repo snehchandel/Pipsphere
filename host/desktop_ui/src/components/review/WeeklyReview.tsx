@@ -1,5 +1,5 @@
 import { ArrowRight, Package, Sparkles, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { useLive } from "../../api/live";
@@ -22,15 +22,17 @@ export function WeeklyReview() {
   const [goals, setGoals] = useState(["", "", ""]);
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
-  const load = useCallback(() => review.weekly().then(setF).catch(() => undefined), []);
+  const shown = useRef("");
+  const load = useCallback(() => review.weekly().then((x) => {
+    setF(x);
+    if (x.record && x.record.done_at !== shown.current) { // a review done earlier this week opens with what was written
+      shown.current = x.record.done_at;
+      const g = x.record.intentions ?? [];
+      setGoals([g[0] ?? "", g[1] ?? "", g[2] ?? ""]);
+      setNote(x.record.note ?? "");
+    }
+  }).catch(() => undefined), []);
   useEffect(() => { void load(); }, [load, state?.revision]);
-  const recordKey = f?.record?.done_at;
-  useEffect(() => { // a review done earlier this week opens with what was written
-    if (!f?.record) return;
-    const g = f.record.intentions ?? [];
-    setGoals([g[0] ?? "", g[1] ?? "", g[2] ?? ""]);
-    setNote(f.record.note ?? "");
-  }, [recordKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!f) return <Card aria-label="Weekly review"><Empty>Loading…</Empty></Card>;
   const inbox = f.parked.filter((p) => !kept.has(p.id));
