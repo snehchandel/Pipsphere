@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -104,12 +105,34 @@ def _nvidia() -> tuple[str, float]:
 _HW: dict[str, Any] | None = None
 
 
+def _apple_chip() -> str:
+    """The Mac's chip ("Apple M2 Pro"), or "" when it can't be read."""
+    try:
+        return subprocess.run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],  # noqa: S603
+                              capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def apple_gpu_share(ram_gb: float) -> float:
+    """Unified memory Metal lets one process use (macOS' recommendedMaxWorkingSetSize, which Ollama obeys):
+    about two thirds of RAM, three quarters on Macs with 36 GB or more."""
+    return ram_gb * (0.75 if ram_gb >= 36 else 0.66)
+
+
 def hardware() -> dict[str, Any]:
-    """This PC's NVIDIA GPU (name, memory) and RAM, measured once per run."""
+    """This PC's GPU (name, memory) and RAM, measured once per run. NVIDIA via nvidia-smi; on an Apple silicon Mac
+    the GPU shares RAM ("unified": Ollama runs on Metal), so its memory is the share Metal allows (ADR-060)."""
     global _HW
     if _HW is None:
-        gpu, vram = _nvidia()
-        _HW = {"gpu": gpu, "vram_gb": round(vram, 1), "ram_gb": round(_ram_gb(), 1)}
+        ram = _ram_gb()
+        if sys.platform == "darwin" and platform.machine() == "arm64":
+            chip = _apple_chip() or "Apple silicon"
+            _HW = {"gpu": f"{chip} GPU", "vram_gb": round(apple_gpu_share(ram), 1), "ram_gb": round(ram, 1),
+                   "unified": True}
+        else:
+            gpu, vram = _nvidia()
+            _HW = {"gpu": gpu, "vram_gb": round(vram, 1), "ram_gb": round(ram, 1)}
     return _HW
 
 
@@ -119,6 +142,8 @@ def fit(size_gb: float, hw: dict[str, Any]) -> str:
     vram, ram = float(hw.get("vram_gb") or 0), float(hw.get("ram_gb") or 0)
     if vram >= size_gb + GPU_HEADROOM_GB:
         return "gpu"
+    if hw.get("unified"):  # Apple silicon: GPU and CPU share the same RAM - the rest of it is the CPU part
+        return "mixed" if ram - 6 >= size_gb + GPU_HEADROOM_GB else "too_big"
     spare_ram = ram - 6  # leave the OS, the host and Whisper some room
     if vram >= 4 and vram + spare_ram >= size_gb + GPU_HEADROOM_GB and size_gb <= 2 * vram:
         return "mixed"

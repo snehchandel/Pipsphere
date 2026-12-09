@@ -27,6 +27,37 @@ from collections.abc import Iterator
 from typing import Any
 
 SPEECH_THREADS = 2  # onnxruntime intra-op threads for a voice: still 18x (Piper) / 2x (Kokoro) real time
+QOS_CLASS_UTILITY = 0x11  # macOS <sys/qos.h>: below the default (0x15) and user-initiated work, above background
+
+
+def _libsystem() -> Any:
+    import ctypes
+
+    return ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+
+
+@contextlib.contextmanager
+def mac_utility_qos() -> Iterator[None]:
+    """macOS has no Windows-style thread priority; its scheduler goes by quality-of-service class. Speech runs as
+    "utility" (prefers efficiency cores, yields to the local AI), then the thread gets its old class back."""
+    try:
+        import ctypes
+
+        lib = _libsystem()
+        lib.pthread_self.restype = ctypes.c_void_p  # a pointer: the default int return would cut it to 32 bits
+        lib.pthread_get_qos_class_np.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint),
+                                                 ctypes.POINTER(ctypes.c_int)]
+        old, rel = ctypes.c_uint(0), ctypes.c_int(0)
+        got = lib.pthread_get_qos_class_np(lib.pthread_self(), ctypes.byref(old), ctypes.byref(rel)) == 0
+        lib.pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0)
+    except (OSError, AttributeError):  # not a Mac / no libSystem: run as is
+        yield
+        return
+    try:
+        yield
+    finally:
+        if got and old.value:
+            lib.pthread_set_qos_class_self_np(old.value, rel.value)
 
 
 def session_options() -> Any:
@@ -41,7 +72,11 @@ def session_options() -> Any:
 @contextlib.contextmanager
 def low_priority() -> Iterator[None]:
     """Run the block at the lowest thread priority (Windows), then restore it - synthesis runs on shared worker
-    threads (asyncio.to_thread), so the old priority must come back."""
+    threads (asyncio.to_thread), so the old priority must come back. macOS: the "utility" QoS class (ADR-060)."""
+    if sys.platform == "darwin":
+        with mac_utility_qos():
+            yield
+        return
     if sys.platform != "win32":
         yield
         return

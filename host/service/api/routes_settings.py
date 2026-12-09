@@ -168,7 +168,8 @@ def _gpu_pack(req: Request) -> dict[str, Any]:
     on_gpu = s.stt.device.startswith("cuda") or s.meetings.stt.device.startswith("cuda")
     # development venv: the nvidia wheels are installed, so the pack is never needed
     bundled = any(str(s.gpu_pack.target) not in d for d in cuda_dll_dirs())
-    return {**pack, "gpu": hardware().get("gpu", ""), "gpu_in_use": on_gpu, "from_python_env": bundled,
+    hw = hardware()  # an Apple silicon GPU ("unified") can't use the NVIDIA pack: the card stays hidden on a Mac
+    return {**pack, "gpu": "" if hw.get("unified") else hw.get("gpu", ""), "gpu_in_use": on_gpu, "from_python_env": bundled,
             "restart_needed": pack["installed"] and not on_gpu, "can_restart": s.restart_app is not None}
 
 

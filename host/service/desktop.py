@@ -66,6 +66,15 @@ class PosixInstance:
         self.first = self._claim()
 
     def _claim(self) -> bool:
+        """Probe, clear a stale socket and bind - under a file lock, so two starts at the same moment can't both
+        unlink-and-bind (the loser's unlink would orphan the winner's socket and leave two PIPs; ADR-060)."""
+        import fcntl
+
+        with open(self.path + ".lock", "a") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)  # type: ignore[attr-defined]
+            return self._claim_locked()
+
+    def _claim_locked(self) -> bool:
         probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             probe.settimeout(1.0)
@@ -261,6 +270,27 @@ def autostart_enabled() -> bool:
     return STARTUP.exists()
 
 
+def mac_login_arguments(command: list[str]) -> list[str] | None:
+    """The LaunchAgent's ProgramArguments for `command` (launch_command("--background")). Packaged: start PIP.app
+    through Launch Services (`open -g -a`), so it is the one PIP with its Dock icon, not a bare binary. None while
+    macOS runs the app from a translocated copy (opened straight from the .dmg or Downloads): that random path
+    is gone after the next login (ADR-060)."""
+    from pathlib import PurePosixPath  # macOS paths (also when the tests run on Windows)
+
+    exe = command[0]
+    bundle = next((p for p in PurePosixPath(exe).parents if p.suffix == ".app"), None)
+    if bundle is None:  # from the repository: the Python command as is
+        return list(command)
+    if "/AppTranslocation/" in str(bundle) or str(bundle).startswith("/Volumes/"):
+        return None
+    return ["/usr/bin/open", "-g", "-a", str(bundle), "--args", *command[1:]]
+
+
+def mac_launch_agent(args: list[str]) -> dict[str, Any]:
+    return {"Label": "com.pip.companion", "ProgramArguments": args, "RunAtLoad": True, "ProcessType": "Interactive",
+            "LimitLoadToSessionType": "Aqua", "WorkingDirectory": str(paths.app_dir())}
+
+
 def set_autostart(on: bool) -> None:
     if not on:
         STARTUP.unlink(missing_ok=True)
@@ -268,11 +298,15 @@ def set_autostart(on: bool) -> None:
     if MAC:
         import plistlib
 
+        args = mac_login_arguments(launch_command("--background"))
+        if args is None:  # the dialog waits for OK: not on the menu bar's (main) thread
+            threading.Thread(target=message_box, daemon=True, args=(
+                "Move PIP to your Applications folder first (drag it there from the disk image), open it from "
+                "there, then turn on Start at login.", True)).start()
+            return
         STARTUP.parent.mkdir(parents=True, exist_ok=True)
         with STARTUP.open("wb") as f:
-            plistlib.dump({"Label": "com.pip.companion", "ProgramArguments": launch_command("--background"),
-                           "RunAtLoad": True, "ProcessType": "Interactive",
-                           "WorkingDirectory": str(paths.app_dir())}, f)
+            plistlib.dump(mac_launch_agent(args), f)
         return
     exe, *args = launch_command("--background")
     argline = " ".join(f'"{a}"' if " " in a else a for a in args)
@@ -406,6 +440,7 @@ class DesktopApp:
         self.server_thread: threading.Thread | None = None
         self.quitting = False
         self.started = False  # the window (or browser fallback) exists
+        self.visible = False  # the window is on screen: an update restarts PIP the same way (ADR-056)
         self.restart_after = False
         self.url = ""
         self.svcs: Any = None
@@ -445,6 +480,8 @@ class DesktopApp:
         self.svcs = svcs
         svcs.restart_app = self.restart
         svcs.pick_folder = self.pick_folder
+        svcs.updates.quit_app = self.quit  # the installer replaces PIP once it has quit (ADR-056)
+        svcs.updates.window_visible = lambda: self.visible
         if self.install_gpu and not svcs.gpu_pack.installed():
             svcs.gpu_pack.start()
         log.info("PIP service running at %s (data in %s)", self.url, paths.data_dir())
@@ -469,6 +506,7 @@ class DesktopApp:
             try:
                 self.window.show()
                 self.window.restore()
+                self.visible = True
                 # a brief always-on-top puts it over the other windows (the click allowed it, see signal_show)
                 self.window.on_top = True
                 self.window.on_top = False
@@ -484,6 +522,7 @@ class DesktopApp:
     def _on_closing(self) -> bool:
         if self.quitting:
             return True
+        self.visible = False
         threading.Thread(target=self.window.hide, daemon=True).start()  # keep running in the tray
         return False
 
@@ -608,6 +647,7 @@ class DesktopApp:
             self.window = webview.create_window("PIP", start, width=1440, height=900, min_size=(900, 600),
                                                 hidden=self.background, background_color="#f5f7fb")
             self.window.events.closing += self._on_closing
+            self.visible = not self.background
             if MAC:
                 self._mac_app_hooks()
             self.started = True
@@ -649,6 +689,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--import-data", metavar="FOLDER", help="copy an existing PIP data folder in (first run only)")
     ap.add_argument("--mcp", action="store_true", help="run PIP's MCP server over stdio (for AI assistants)")
     ap.add_argument("--after", type=int, default=0, help=argparse.SUPPRESS)  # restart: wait for this PID to exit
+    ap.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)  # started by the update installer (ADR-056)
     ap.add_argument("--write-icon", metavar="FILE", help=argparse.SUPPRESS)  # build: tools/pip.ico
     a = ap.parse_args(argv)
     if a.mcp:  # an AI assistant started us: talk MCP on stdin/stdout, no window, no tray (PIP must be running)

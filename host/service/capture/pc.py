@@ -15,8 +15,10 @@ How:
 Pause drops the audio (the recording is shorter, not silent). A source that disappears (unplugged headset) is
 reopened every 2 s - first the same device, then the Windows default.
 
-macOS: microphones only. CoreAudio has no loopback in `soundcard`; to record a call's other side, route the
-system output through a virtual device (e.g. BlackHole) and pick that as the microphone."""
+macOS: CoreAudio has no loopback in `soundcard`. When a virtual loopback device is installed (BlackHole, Rogue
+Amoeba's Loopback, Soundflower, Background Music - `MAC_LOOPBACK_WORDS`), it is the PC-sound track: the user sends
+the Mac's output to it (a Multi-Output Device with the speakers + BlackHole) and PIP records it beside the microphone
+(ADR-060). Without one, microphones only."""
 from __future__ import annotations
 
 import logging
@@ -40,12 +42,37 @@ SILENT_WARN_S = 12.0
 STREAM_BASE = 1_000_000   # stream ids for MeetingService (PIP's own are u16)
 BT_WORDS = ("hands-free", "handsfree", "headset", "bluetooth", "airpods", "buds", "bt ")
 PC_SOUND_SUPPORTED = sys.platform != "darwin"  # soundcard's loopback: WASAPI (Windows), PulseAudio monitors (Linux)
+MAC_LOOPBACK_WORDS = ("blackhole", "loopback audio", "soundflower", "background music", "pip sound")
 
 
 def _sc() -> Any:
     import soundcard
 
     return soundcard
+
+
+def mac_loopback(sc: Any) -> Any | None:
+    """macOS: an installed virtual loopback input (BlackHole & co.) to record the Mac's own sound from, else None.
+    Always None on other systems (they have real loopback)."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        return next((m for m in sc.all_microphones() if any(w in m.name.lower() for w in MAC_LOOPBACK_WORDS)), None)
+    except Exception as e:  # CoreAudio hiccup: as if there were none
+        log.warning("looking for a loopback device failed: %s", e)
+        return None
+
+
+def pc_sound_available() -> bool:
+    """Can a recording on this PC take the PC's own sound as its second track?"""
+    if PC_SOUND_SUPPORTED:
+        return True
+    if sys.platform != "darwin":
+        return False
+    try:
+        return mac_loopback(_sc()) is not None
+    except Exception:  # soundcard missing
+        return False
 
 
 def looks_bluetooth(name: str) -> bool:
@@ -61,7 +88,9 @@ def list_sources() -> dict[str, Any]:
         mics = [{"id": m.id, "name": m.name, "default": m.id == default.id, "bluetooth": looks_bluetooth(m.name)}
                 for m in sc.all_microphones()]
         spk = sc.default_speaker()
-        return {"microphones": mics, "pc_sound": {"available": PC_SOUND_SUPPORTED, "name": spk.name,
+        loop = None if PC_SOUND_SUPPORTED else mac_loopback(sc)
+        return {"microphones": mics, "pc_sound": {"available": PC_SOUND_SUPPORTED or loop is not None,
+                                                  "name": loop.name if loop is not None else spk.name,
                                                   "bluetooth": looks_bluetooth(spk.name)}}
     except Exception as e:  # no sound card, COM failure, missing package
         log.warning("listing audio devices failed: %s", e)
@@ -85,6 +114,11 @@ class _Source:
     def _open(self) -> Any:
         sc = _sc()
         if self.kind == "pc":
+            if not PC_SOUND_SUPPORTED:  # macOS: the virtual loopback device, when there is one
+                loop = mac_loopback(sc)
+                if loop is None:
+                    raise RuntimeError("no loopback device (install BlackHole to record this Mac's sound)")
+                return loop
             spk = sc.default_speaker()
             return sc.get_microphone(spk.id, include_loopback=True)
         if self.device_id:
@@ -146,7 +180,7 @@ class PcRecorder:
         return self.mid is not None
 
     def start(self, mic: str | None = None, system_audio: bool = True, title: str = "") -> str:
-        system_audio = system_audio and PC_SOUND_SUPPORTED
+        system_audio = system_audio and pc_sound_available()
         with self._lock:
             if self.mid is not None:
                 raise RuntimeError("a recording is already running on this PC")

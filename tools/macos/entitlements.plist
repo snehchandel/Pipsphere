@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- PIP.app under the hardened runtime (tools/build_mac.sh, ADR-060). Not sandboxed: PIP opens the board's
+     USB serial port, runs a local web server and reads/writes its own data folder. -->
+<plist version="1.0">
+<dict>
+    <!-- Microphone (voice notes, meetings on this Mac); the hardened runtime blocks it without this.
+         The prompt text is NSMicrophoneUsageDescription in Info.plist (tools/pip.spec). -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <!-- cffi/ctypes callbacks (soundcard's CoreAudio reader, pywebview's Cocoa bridge) need writable+executable
+         trampolines. -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <!-- Python extension modules and the dylibs from wheels (onnxruntime, ctranslate2, numpy) are loaded with
+         dlopen; they are re-signed with PIP's identity, this keeps a missed one from crashing the app. -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>

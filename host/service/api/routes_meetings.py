@@ -674,18 +674,17 @@ async def pick_folder(req: Request, start: str = "") -> dict[str, Any]:
 
 @router.post("/app/open-folder")  # this PC only: not under /meetings, which keys can reach
 def open_folder(req: Request, mid: str | None = None) -> dict[str, Any]:
-    """Show the recordings folder (or one meeting's recording) in Windows Explorer."""
-    import os
-    import subprocess
+    """Show the recordings folder (or one meeting's recording) in Explorer / Finder."""
+    from ..reveal import show_in_file_manager
 
     s = svc(req)
     target = s.meetings.dir
     if mid:
         m = _meeting(req, mid)
         if m.get("audio_path") and Path(m["audio_path"]).exists():
-            subprocess.Popen(["explorer", "/select,", str(Path(m["audio_path"]))])  # noqa: S603,S607 - fixed program
+            show_in_file_manager(Path(m["audio_path"]), select=True)
             return {"opened": str(m["audio_path"])}
-    os.startfile(str(target))  # type: ignore[attr-defined]  # noqa: S606 - Windows only, a folder we own
+    show_in_file_manager(Path(target))
     return {"opened": str(target)}
 
 
