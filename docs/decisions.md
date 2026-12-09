@@ -1000,6 +1000,98 @@ random picks from a library.
   context at 2.5 characters a token), the overflow retry, Kimi's whole transcripts, the chat record over HTTP with
   the fake Ollama; the desktop E2E asks a question, finds the chat under Recent, reopens it and copies.
 
+## ADR-054 — Notes as Markdown blocks, a lean own editor, and voice notes from PIP
+- **Why:** Notes were a flat list of typed blocks in `note_blocks` with no links, no headings, no nesting and no way
+  to dictate one to PIP. The owner asked for a block editor with `/` commands, inline shortcuts, drag to reorder,
+  `[[` links with backlinks, `@` mentions of tasks and reminders, nested pages, icons, favourites, recently viewed,
+  full-text search, and voice notes from the board, while folders, tags, task links and the Obsidian export keep
+  working.
+- **Editor options weighed:**
+  - *TipTap / ProseMirror, Lexical, BlockNote, Milkdown* — rich, but each brings a document model of its own
+    (100-300 KB gzip with the extensions needed), its own Markdown round trip that has to be taught our callouts,
+    toggles and mention links, and its own styling to undo so only brand tokens show. BlockNote is the closest
+    match but ships Mantine/its own look.
+  - *Own editor* — **chosen.** A page is a list of blocks; the focused block is a plain auto-height `<textarea>`
+    holding that block's Markdown text, every other block is rendered (`components/notes/BlockEditor.tsx`,
+    `Inline.tsx`, `blocks.ts`, ~630 lines, no dependency). Typing a Markdown prefix (`# `, `- `, `[] `, `> `,
+    `---`, ```` ``` ````) turns the block, `/` opens the command menu, `[[` and `@` open pickers, Ctrl+B/I/E/K and
+    typed `*` `_` `` ` `` wrap a selection, HTML5 drag and drop or Alt+Shift+arrows move a block. Native
+    textareas keep IME, spell check, undo inside a block and screen readers working without a contenteditable
+    layer. Cost: no rich selection across blocks (each block is edited on its own).
+- **Storage: Markdown is the source of truth** (`notes.body_md`, migration 020). The host parses and writes it
+  (`notes/markdown.py`): paragraphs, `#`-`###`, bullets/numbers/to-dos with 2-space indents (3 levels), quotes,
+  callouts `> [!tone]`, `---`, fenced code, toggles as `<details><summary>`. Plain paragraphs that would read as
+  another block are escaped with `\`. The Obsidian vault and any Markdown viewer read the same text; the old
+  `note_blocks` rows are converted once at start-up and left in place.
+- **Links:** `[[Title]]` (Obsidian's form) links by title, case-insensitive. `note_links` is rebuilt on every save
+  and gives backlinks ("Linked from", with the line that mentions the page); renaming a page rewrites `[[Old]]` in
+  the other notes. A link to a page that does not exist yet creates it when clicked.
+- **Mentions:** `[@Title](pip:task/<id>)` / `pip:reminder/<id>` - a normal Markdown link, so exports stay readable.
+  Mentions also write `item_links` both ways, so the task shows the note; clicking one opens the task's tab or the
+  reminder's day.
+- **Pages:** `parent_id` nests pages (no cycles: `can_nest`); deleting a page moves its children up a level.
+  Icons are a fixed list of names drawn with the app's icon set (no emoji). Favourites reuse `starred`;
+  `viewed_at` feeds "Recently viewed". Search is the existing FTS5 index over the plain text: every word as a
+  prefix, title weighted 6x by bm25, with a snippet.
+- **Voice notes:** a sixth row in PIP's picker, "Note", sends AUDIO_START activity 7 (`Activity.NOTE`); with the
+  wake word, saying "note ..." first picks it. The pipeline never plans these: the transcript (raw kept in
+  `raw_transcript`, from `stt.last_raw` before filler cleanup) goes to `notes/voice.py`. The local AI
+  (the meetings' Ollama client, JSON schema `{title, markdown, tags}`) tidies it - fillers out, punctuation,
+  headings and bullets, nothing added. A **faithfulness check** rejects the AI's text when it has numbers never
+  said, more than 25 % words never said, or keeps under half of what was said; then, or when local AI is off
+  (`voice_note_ai` = off) or fails, the rule-cleaned transcript is split into paragraphs. **Never Kimi** - a voice
+  note is private and a silent fallback to a paid cloud model is what ADR-013 forbids for planning too.
+  Tags are **offered, not applied** (`notes/tagging.py`): the user's own tags that are said, meeting topics from
+  `topic_catalog()`, and tags of notes that share words or are linked, each with its reason. The note shows a
+  "from PIP" pill and its spoken words; PIP shows "Note saved: <title>".
+- **Long notes on PIP's microphone, started from the app** (added after the owner asked to record "for as long as
+  possible" with PIP's mic, triggered from the app): **Record on PIP** on the Notes page sends LISTEN with its
+  former reserved field as `activity` = 7 (NOTE) and `max_s` 0. PIP (firmware 1.13.0) records on the meeting screen
+  labelled "Note", with no time limit and no pause cut-off, until the app's **Stop** (new frame 0x25 RECORD_STOP) or
+  a KEY hold on PIP. Older firmware would read that LISTEN as a short answer, so the host refuses to send it below
+  1.13.0 and the app says "Update PIP". Every NOTE stream (this one and a Note picked on PIP) now goes to
+  `notes/recording.py` instead of memory: the meetings' WAV writer on disk (`<data>/notes_audio/`, gap fill, an
+  unfinished file is picked up at the next start), so an hour is ~115 MB of disk and survives a crash. It is
+  transcribed on the light voice model in 2-minute pieces cut at the quietest moment - not the meeting model (which
+  would load next to Ollama, against "local AI first") and not in one go (a voice command waits at most one piece).
+  The local AI tidies the words in parts of ~6,000 characters (~5 minutes of speech, well inside its context),
+  each part with its own faithfulness check; a part that fails keeps its rule-cleaned words. The WAV stays beside
+  the page as `<note id>.wav`. The app shows the running time, then transcription and tidying progress
+  (`note_recording` events), and opens the page when it is saved.
+- **Verified:** `tests/unit/test_notes_editor.py` (Markdown round trip of every block kind, legacy kinds, links,
+  backlinks, rename, nesting, delete, mentions to item links, search, the legacy upgrade, tag suggestions, the
+  faithfulness check, voice notes through `tests/support/fake_ollama.py` incl. an invented fact rejected and the
+  rules fallback, the NOTE activity routing, the API end to end); `tools/e2e_notes.py` in the desktop E2E types a
+  page with `/` commands, a `[[` link and an `@` mention, checks the saved Markdown, ticks a to-do, drags a block,
+  follows the mention, the link and the backlink, searches, and records a voice note on the simulator
+  (`sim_rlcd --mic`).
+
+## ADR-057 — The board catches up with the app (firmware 1.12.0)
+- **Why:** the app gained priorities, reminder notes, synced calendars, meeting action items on the calendar, the
+  "today as a lit key" calendar with a time-gone meter, the spoken day summary, Restart on the focus timer and voice
+  notes, while PIP still showed the 1.11 picture. The full gap list, feature by feature, is `docs/device_sync.md`.
+- **Principle:** the board is a focus surface, not a second app. It gets what helps the user act now (the next thing,
+  time left, what matters) and leaves browsing and organising (board columns, folders, tags, block lengths,
+  recurrence) to the app.
+- **Wire (additive, no new frame type):** CALENDAR_SYNC `today[].imp`, kinds 3 (meeting item to decide) and 4
+  (synced event) in `today`/`upcoming`, `today_done`/`today_total` over the whole day (older hosts: PIP counts its
+  own task and reminder rows). UI_UPDATE `important`, `toast_detail` (a reminder's note, <= 60 chars, shown 10 s
+  under the toast and spoken with the nudge). AUDIO_START activity 7 = NOTE, now an enum in both protocol files
+  (`pip_audio_activity_t` / `Activity`) checked against each other.
+- **Gestures (no new ones, two new meanings):** KEY 2x on the Paused screen = **Restart** (full time, the step waits
+  on the start screen; offline it is a TIMER_DELTA at full time, which reconciles to the host's `timer_reset`).
+  KEY 2x elsewhere still flips to the calendar. BOOT hold on the calendar page = **read my day** (the host starts or
+  stops the day summary on PIP); there it never splits a step. Rejected: a new long-press or triple click (harder to
+  learn, and gestures.c timing is shared with every other screen).
+- **Screens:** the calendar page follows the app's focus-item layout in 1-bit: date on an inverted band with
+  "done/total", a time readout and a 12-segment meter of the user's day gone (day start to end from ADR-051, else the
+  whole day), the next item as a 16 px hero ("NEXT · in 28 min"), then the timeline. Important items carry a `!`
+  (board row, calendar box, focus badge); events get a calendar-sheet mark, meeting items a diamond. The picker has a
+  sixth row, Note (ADR-054). Bar hints were shortened to fit beside the status icons.
+- **Verified:** `tests/unit/test_device_sync.py`, `tests/protocol` (enum parity), C `test_app` (parsing, Restart
+  tethered + offline, read day, Note row + `voice_activity` NOTE) and `test_ui`, goldens for idle, focus, paused,
+  calendar and picker; on the board via in-app OTA over USB (117 s, heap 33.7 KB, 0 dropped chunks; AGENTS.md §9).
+
 ## ADR-060 — PIP Companion on macOS (PIP.app)
 - **Why:** the owner wants to run PIP on a Mac. The host service, speech and meetings were already portable; only
   the desktop shell (ADR-034), the data folder and the packaging were Windows-only.
@@ -1015,9 +1107,41 @@ random picks from a library.
   - Speech: Whisper on the CPU (int8). CTranslate2's experimental MPS backend was measured on an M-series Mac:
     ~15 % faster than the CPU (66 s of speech in 5.5 s vs 6.4 s), not worth an experimental path. onnxruntime is the
     regular build (marker in `requirements-runtime.txt`); the NVIDIA GPU pack is refused on macOS.
-  - Recording on the Mac: microphones only. CoreAudio has no loopback in `soundcard`; the other side of a call needs
-    a virtual device (e.g. BlackHole) chosen as the microphone. `pc_sound.available` is false on macOS.
+  - Recording on the Mac: CoreAudio has no loopback in `soundcard`, so the other side of a call comes from a virtual
+    device (e.g. BlackHole); since the production pass below PIP finds one itself and uses it as the PC-sound track.
   - Info.plist carries the microphone and local-network usage texts (macOS asks before the first recording and
     before PIP looks for the board on Wi-Fi) and `_pip._tcp` as a Bonjour service.
 - **Not yet:** a Developer ID signature + notarization (a downloaded, unsigned .dmg needs right-click > Open the
   first time), the board linked over USB to a Mac, a universal (arm64 + x86_64) build.
+
+### ADR-060, part 2 — production pass: the portability audit
+Every Windows-only spot in the desktop app, and the macOS answer (same interface, the platform chosen at call time,
+so `tests/unit/test_platform_mac.py` runs the Mac branches on Windows too):
+
+| Windows-only part | macOS | Where |
+|---|---|---|
+| WebView2 window | pywebview Cocoa/WKWebView | `desktop.py` (part 1) |
+| Tray icon | menu bar item (pystray `run_detached` on pywebview's run loop) | `desktop.py` (part 1) |
+| Named mutex + events (one PIP, "show your window") | Unix socket in `$TMPDIR`; claiming is now serialized by an `flock` so two starts at the same moment can't both bind | `desktop.PosixInstance` |
+| Start with Windows (Startup shortcut) | LaunchAgent `com.pip.companion`; the packaged app is started with `open -g -a PIP.app` (Launch Services, one PIP, Dock icon); refused while the app runs translocated or from the mounted `.dmg` (that path is gone after the next login) | `desktop.mac_login_arguments` |
+| Windows Credential Manager | macOS Keychain via `keyring` (same service `pip-companion`, backend `keyring.backends.macOS` bundled). Keychain items are tied to the app's signature: an ad-hoc build asks "allow access" after every rebuild, a Developer ID build doesn't | `config.py` (unchanged) |
+| `%LOCALAPPDATA%\PIP` | `~/Library/Application Support/PIP` | `paths.py` (part 1) |
+| WASAPI loopback (PC sound) | a virtual loopback input (BlackHole, Loopback, Soundflower, Background Music) found by name and used as the PC-sound track; without one, microphones only. ScreenCaptureKit system audio (macOS 13+) was weighed and left for later: it needs the Screen Recording permission and pyobjc's ScreenCaptureKit bindings, and can't be tested here | `capture/pc.py` `mac_loopback()` |
+| COM port by VID/PID | unchanged code: pyserial lists the call-out ports `/dev/cu.usbmodem*` with their VID/PID, so `find_board_port()` and `flash_board.py` (rule 1) work as they are | `transport/usb_serial.py` (unchanged, test only) |
+| CUDA speech (faster-whisper CUDA, Parakeet on onnxruntime-gpu, GPU pack) | Whisper CPU int8 (MPS measured only ~15 % faster, part 1); Parakeet on the CPU (onnxruntime's CoreML provider not used: unmeasured, and dynamic shapes often fall back to the CPU anyway); GPU pack refused, its Settings card hidden | `stt.py`, `routes_settings.py` |
+| `nvidia-smi` for the local-AI model advice | Apple silicon: the chip name (`sysctl`) and the Metal share of unified memory (~2/3 of RAM, 3/4 from 36 GB) as "VRAM"; RAM is never counted twice | `meetings/models.py` `hardware()`, `fit()` |
+| Ollama env (`OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`) | the same values; Ollama.app reads them from launchd: `launchctl setenv …` then restart Ollama (USER_MANUAL) | docs |
+| Lowest thread priority for speech | QoS class "utility" (`pthread_set_qos_class_self_np`), the old class restored after | `speech/light.py` |
+| Piper / Kokoro | portable (onnxruntime CPU); Piper on a Mac is not yet verified | — |
+| Windows certificate store for downloads | `truststore` uses the macOS Keychain (Security framework) | `webclient.py` (docstring) |
+| Explorer (`os.startfile`, `explorer /select`) | Finder (`open`, `open -R`) | `service/reveal.py`, `routes_meetings.open_folder` |
+| Inno Setup installer | `PIP.app` in a `.dmg` named `PIP-<version>.dmg` (the updater's manifest name, ADR-056; Intel builds get an `-x86_64` suffix and are not release assets). With `PIP_SIGN_IDENTITY`: every Mach-O file, then the app, signed inside-out with the hardened runtime and `tools/macos/entitlements.plist` (microphone, unsigned executable memory for cffi/ctypes callbacks, library validation off for wheel dylibs; no sandbox: PIP opens a serial port and serves a local API); then the `.dmg` is signed, notarized with `notarytool` (keychain profile or App Store Connect API key) and stapled. `--release` refuses to finish without all of that | `tools/build_mac.sh` |
+| — | CI: `.github/workflows/build.yml`, **manual trigger only** (the owner decides about push/PR): tests, ruff, UI, guardrails on `windows-latest` + `macos-14` (arm64); optional packaging jobs sign only when repository secrets exist | CI |
+
+**Only a real Mac can verify** (nothing below has been run; the build ran unsigned on Apple silicon in part 1):
+`build_mac.sh` with a Developer ID (codesign inside-out under the hardened runtime, then the smoke test passing
+under it), notarization + stapling + Gatekeeper on a downloaded `.dmg`, the microphone permission prompt (and a
+recording with the hardened runtime), the local-network prompt and the board found over Wi-Fi (mDNS `_pip._tcp`),
+the board over USB (`/dev/cu.usbmodem*`; that opening the port does not reset it, as `open_serial()` ensures on
+Windows), a BlackHole recording of a real call, the login item after a real logout/login, Keychain access after an
+update, the QoS change on speech, Piper and Kokoro voices, and Whisper/Parakeet/Ollama speed on Apple silicon.

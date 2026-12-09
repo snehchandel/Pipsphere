@@ -27,6 +27,7 @@ from .api import (
     routes_recording,
     routes_review,
     routes_settings,
+    routes_updates,
 )
 from .config import Settings, get_settings
 from .mcp_server import asgi_client
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(routes_daily.router)
     app.include_router(routes_desk.router)
     app.include_router(routes_review.router)
+    app.include_router(routes_updates.router)  # auto-update + error reports (ADR-056)
 
     @app.websocket("/ws/events")
     async def ws_events(ws: WebSocket) -> None:

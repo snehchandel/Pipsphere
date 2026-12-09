@@ -28,12 +28,15 @@ host**.
 PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows app, with these differences.
 
 **Install**
-1. Open **PIP-<version>-macos-<arch>.dmg** and drag **PIP** onto **Applications**, then eject the disk image.
+1. Open **PIP-<version>.dmg** and drag **PIP** onto **Applications**, then eject the disk image. Always open PIP
+   from **Applications**, not from the disk image or Downloads (macOS runs it from a temporary copy there, and
+   **Start at login** refuses until it is in Applications).
    There is no download yet: build the disk image from the PIP folder with `tools/build_mac.sh` (see the README).
-   A disk image built on an Apple-silicon Mac runs only on Apple-silicon Macs; an Intel Mac needs its own build.
-2. Open **PIP** from Launchpad, Spotlight or the Applications folder. The app isn't signed with an Apple Developer
-   ID yet, so on a Mac that didn't build it macOS refuses the first time: right-click **PIP** → **Open** → **Open**.
-   After that it opens normally.
+   The disk image is for Apple-silicon Macs (M1 and newer); an Intel Mac needs its own build
+   (`PIP-<version>-x86_64.dmg`).
+2. Open **PIP** from Launchpad, Spotlight or the Applications folder. A disk image signed with an Apple Developer
+   ID and notarized opens normally. One built without that (the default when you build it yourself) is refused
+   the first time on another Mac: right-click **PIP** → **Open** → **Open**. After that it opens normally.
 3. The **setup** runs as on Windows (see 1).
 4. macOS asks for permission twice, each time only once:
    - **Microphone** - the first time you record. Click **Allow**. Changed your mind? **System Settings → Privacy &
@@ -53,15 +56,26 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
 **What is different on a Mac**
 - Your tasks, settings, voices and meetings are kept in `~/Library/Application Support/PIP` (in Finder: **Go → Go to
   Folder…** and paste the path). Logs are in its `logs` folder.
-- The Kimi API key is kept in the macOS **Keychain** instead of Windows Credential Manager.
+- The Kimi API key is kept in the macOS **Keychain** instead of Windows Credential Manager. A PIP you built yourself
+  without a Developer ID may ask once after each new build whether it may use its Keychain item: click
+  **Always Allow**.
 - Speech-to-text runs on the processor; there is no GPU speech add-on on a Mac. On an Apple-silicon Mac a minute of
   speech takes about 6 seconds.
-- **Recording on this Mac uses microphones only:** macOS doesn't let apps record what the Mac plays, so *what this
-  PC plays* is greyed out. To also record the other people on a call, install a free virtual audio device such as
-  **BlackHole**, set up a *Multi-Output Device* in **Audio MIDI Setup** (your speakers + BlackHole) as the Mac's
-  output, and pick **BlackHole** as PIP's microphone. That records only the call, not your own voice. To get both
-  on a Mac, play the call through the speakers (not headphones) and record with the microphone, so it hears
-  everyone - or record on PIP or a phone.
+- **Meeting summaries on this Mac** use Ollama for Mac, which runs on the Mac's graphics (Metal). The model list in
+  **Settings → Meetings** shows your chip and how much memory the graphics may use (about two thirds of the Mac's
+  memory). For the long meeting context, set Ollama's two options once in Terminal, then quit and reopen Ollama:
+  ```bash
+  launchctl setenv OLLAMA_FLASH_ATTENTION 1
+  launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
+  ```
+  (They last until you restart the Mac; to keep them, add the same two lines to a login script, or run Ollama from
+  Terminal with them set.)
+- **Recording what the Mac plays (the other side of a call):** macOS doesn't let apps record the Mac's sound
+  directly. Install a free virtual audio device such as **BlackHole 2ch**, then in **Audio MIDI Setup** make a
+  *Multi-Output Device* (your speakers or headphones + BlackHole) and choose it as the Mac's sound output. PIP
+  finds BlackHole by itself: *what this PC plays* is then no longer greyed out, and a recording on this Mac keeps
+  your microphone and the call on separate tracks, as on Windows. Without BlackHole, PIP records microphones only:
+  play the call through the speakers (not headphones) so the microphone hears everyone - or record on PIP or a phone.
 - Some labels still say *Windows* (*Windows default* next to a microphone, *Like Windows* for the theme): on a Mac
   they mean the Mac's default microphone and the Mac's light/dark setting.
 - The PIP board connected to a Mac (USB or Wi-Fi) has not been tested yet.
@@ -88,8 +102,13 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   up, the Let's Focus screen mixes in a preview: PIP brings that task's things and points at "Next:" on the board.
   It turns its whole body to look at the option you're about to pick, and reacts to every button press (turns, spins,
   leans in). Its little symbols (focus lines, Zzz, ?, !, hearts, notes, sparkles) are animated too.
-- **Today's calendar:** double-click KEY. A timeline of today (time, task/reminder/alarm mark, title; done items
-  crossed out) with a marker for "now". The Let's Focus board also lists today's open items, then **Coming up** (the next days:
+- **Today's calendar:** double-click KEY. Today's date on a black band with how many of today's tasks are done
+  ("2/4 done"), the time and a meter of how much of your day is gone (your day's start to end when End of day is set),
+  the **next thing** in large type ("NEXT · in 28 min"), then a timeline of today (time, a mark for task, reminder,
+  alarm, calendar event (a small calendar sheet) or meeting item to decide (a diamond), title; done items crossed out)
+  with a marker for "now". Important tasks carry a **!** here, on the board and on the focus screen. **Hold BOOT** on
+  this page and PIP reads your day out loud (the day summary); hold again to stop. A reminder with a note shows the
+  note under its message for 10 seconds, and PIP says it too. The Let's Focus board also lists today's open items, then **Coming up** (the next days:
   "Wed 10:30 Dentist", in white on a black band so it never reads as today), with "+2 more" when there are more
   than fit, and today's date when there is room.
 - **End of day:** in the app, Device → End of day, set when your day ends and when your next day starts (for example
@@ -112,16 +131,16 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
 | | What it does |
 |---|---|
 | **KEY click** | Start / pause the timer. On "Step Done!": start the next step. On an alarm: snooze 5 min. |
-| **KEY double-click** | Show today's agenda / go back. On an alarm: dismiss. |
+| **KEY double-click** | Show today's agenda / go back. On the Paused screen: **Restart** the step (full time again, like Restart in the app). On an alarm: dismiss. |
 | **KEY hold** | Leave a voice message: first pick what it's about, then hold again to talk (see 4). Needs the PC. |
 | **BOOT click** | Mark the current step done. On "Step Done!": take a 5-min break. On a question: confirm. |
-| **BOOT hold 1.2 s** | **Cut the step in half** when it feels too big. Nothing is lost — the rest becomes the next step. On the home screen with no step: open **Set up PIP** (Wi-Fi with your phone, WPS, pair a PC — see 6a). |
+| **BOOT hold 1.2 s** | **Cut the step in half** when it feels too big. Nothing is lost — the rest becomes the next step. On the home screen with no step: open **Set up PIP** (Wi-Fi with your phone, WPS, pair a PC — see 6a). On today's calendar: **read my day** out loud (needs the PC). |
 | **BOOT double-click** | **Park the task for later.** It moves to Parked tangents with its steps and the time left; Resume it from the app any time. Needs the PC. |
 | **KEY hold (while recording a meeting)** | End the meeting. Clicks do nothing while a meeting records, so a bumped button can't stop it. |
 
 ## 4. A typical session
 1. **Voice message.** Hold **KEY** — PIP asks **"What's it about?"**:
-   **Calendar** · **Brain dump** · **Focus** · **Alarms** · **Meeting**. Click KEY to move the highlight, then
+   **Calendar** · **Brain dump** · **Focus** · **Alarms** · **Meeting** · **Note**. Click KEY to move the highlight, then
    **hold KEY** and speak; release to send (up to **10 minutes**). BOOT goes back.
    **Hands-free:** say the wake word, then the activity's name and (after a short pause or a comma) your
    message — *"Hi ESP… Meeting"* starts a meeting recording, *"Hi ESP, alarms, wake me at 7"* sets an alarm,
@@ -137,6 +156,9 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
    - *Calendar:* "Dentist Thursday at 2", "move gym to Friday morning".
    - *Focus:* "pause", "I need a break", "this step is too big".
    - *Alarms:* "wake me at 6:30 every weekday".
+   - *Note:* say anything you want to keep - an idea, a packing list, what the plumber said. It becomes a page in
+     **Notes**, tidied (see *Notes* below), and is never turned into a plan. Hands-free: *"Hi ESP, note: the shed
+     key is under the blue pot"*.
 2. Kimi breaks the task into 3–6 concrete steps in your own situation (the first is a 2-minute starter), gives it a
    short name that fits PIP's screen, parks side thoughts for later, and sets alarms. Planning takes ~20–40 s.
    Steps name the real places and things you mentioned ("Drive to Old Navy", "Find kids' winter pants"), and each
@@ -184,6 +206,27 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   day's items (a long day scrolls inside the list) and *Add on this day*. On a narrow window the panel sits under the
   grid and the editor floats at the bottom of the screen instead. Alarms are edited on the Alarms page.
 - **Brain Dump:** review and edit a plan before saving it.
+- **Notes:** pages you write like a document. Type **/** at the start of a line for a menu of blocks (headings,
+  to-do, bullet and numbered lists, quote, callout, divider, code, toggle), or type the Markdown yourself: `# ` a
+  heading, `- ` a bullet, `[] ` a to-do, `> ` a quote, `---` a divider. **Ctrl+B / I / E / K** make the selection
+  bold, italic, code or a link. Drag a block by its handle (the dotted grip) or move it with **Alt+Shift+↑/↓**; **Tab** indents a
+  list item. The handle's menu also turns a block into a task, reminder or calendar item. Type **[[** to link
+  another page (a name that doesn't exist yet makes a new page when you click it) - the linked page lists it under
+  **Linked from**, and renaming a page updates its links. Type **@** to mention a task or reminder; clicking the
+  mention opens it. Pages can hold pages (**Add a page inside**), have an icon and cover, can be favourites, and the
+  last ones you opened are under **Recently viewed**. **Search notes** finds words anywhere in your pages. Folders
+  and tags are the same as for tasks; PIP **suggests tags** (your own tags you mentioned, meeting topics, tags of
+  similar notes) - click one to add it. Notes are stored as plain Markdown, so the Obsidian folder can read them.
+  **Voice notes** from PIP (picker → **Note**) show a **from PIP** pill and keep what you actually said under
+  *What you said, word for word* (**Record 7 seconds into this page** adds speech to the page you have open). The local AI on this PC tidies them (fillers out, punctuation,
+  headings and bullets) but may not add anything: if its version has numbers or words you never said, PIP keeps
+  your own words, cleaned up, instead. With local AI off (**Voice notes from PIP** on the Notes page) you always get
+  your words, split into paragraphs. Voice notes never go to Kimi.
+  **Record on PIP** (top of the Notes page) records a long note with PIP's own microphone - no time limit, pauses
+  don't end it. PIP shows the recording screen with "Note"; click **Stop** in the app (or hold KEY on PIP) when you're
+  done. The PC writes down what you said and tidies it (the page shows how far it has got; a long recording takes a
+  while, less with a graphics card), then opens the new page. The recording is kept on the PC; if the PC stops mid-way, the note is made
+  at the next start. Needs PIP firmware 1.13.0 or newer (Device → Firmware → Update PIP).
 - **Focus:** the full focus timer — Start/Pause (or **Space**), **Complete step**, **Cut in half** (**S**),
   **Park for later** — with the cut-in-half preview and every step of the task (Alt+↑/↓ to reorder).
   Ticked a step off too soon? **Redo** beside a done step (or **Not done yet** right after finishing one) makes it
@@ -256,7 +299,7 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
   room from the people on the call (and names the one voice on your microphone after you). The tray icon also has
   **Record a meeting on this PC / Pause / Stop recording**. Headphones give the cleanest result; with a Bluetooth
   headset's microphone PIP warns you that it records at phone-call quality.
-  **On a Mac** only the microphone is recorded (*what this PC plays* is greyed out); see **1a** for recording a call.
+  **On a Mac** *what this PC plays* needs the free BlackHole audio device (greyed out without it); see **1a**.
 - **On PIP**: hold KEY, pick **Meeting**, hold KEY again to start; hold KEY once more to stop.
 - **With a phone** (iPhone or Android, on the same Wi-Fi; no app to install): **Connect a phone** shows a QR code.
   Scan it with the phone's camera; a PIP page opens and connects by itself. The first time, the phone's browser warns
@@ -625,3 +668,12 @@ Commands for **Terminal**, run from the PIP folder.
   ```
 - **Check that it runs:** the same as above - http://127.0.0.1:18421 loads and **Settings** shows Speech-to-text
   **Ready**.
+- **Build the app yourself** (Xcode command line tools, Python 3.11+ in `.venv`, Node.js 20.19+):
+  ```bash
+  tools/build_mac.sh               # -> build/app/dist/PIP.app and build/app/PIP-<version>.dmg
+  ```
+  Unsigned (ad-hoc) unless `PIP_SIGN_IDENTITY` names your *Developer ID Application* certificate; notarized when
+  `PIP_NOTARY_PROFILE` names a profile made with `xcrun notarytool store-credentials`. `--release` stops with an
+  error unless both are set (what a published download needs).
+- **Is the board seen over USB?** `ls /dev/cu.usbmodem*` should list it while it is plugged in; PIP finds it by
+  itself (only Espressif's USB ID, as on Windows).

@@ -518,7 +518,9 @@ async def agenda_ask(body: AskIn, req: Request) -> dict[str, Any]:
     groups = upcoming_feed(m.tasks.list_tasks(), m.tasks.reminders(include_done=True), m.alarms.list(),
                            today, m.tz, 14, s.calendar.events_for(today.isoformat(), 14))
     notes = s.notes.search(body.question)
-    earlier = s.chats.history(body.chat_id) if body.chat_id else []
+    # saved chats are closed to connected apps' keys: a key may ask, but neither read nor add to a chat
+    keep = (body.save or bool(body.chat_id)) and getattr(req.state, "app_key", None) is None
+    earlier = s.chats.history(body.chat_id) if body.chat_id and keep else []
 
     def llm_local(system: str, user: str) -> str:
         return s.local_ai.chat_text(system, user, "day_question")

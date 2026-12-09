@@ -37,10 +37,12 @@ from .meetings.obsidian import DEFAULT_FOLDER, ObsidianVault
 from .meetings.service import SUMMARY_MODES, MeetingService
 from .meetings.voice_embed import MODELS as SPEAKER_MODELS
 from .meetings.voice_embed import embedder as speaker_embedder
+from .notes.recording import NoteRecorder
 from .notes.store import NoteStore
 from .notes.voice import VoiceNotes
 from .planner import PlannerError, TaskPlanner, make_planner, resolve_model
 from .protocol import FrameType
+from .reports.report import ErrorReports, Problems
 from .speech.gpu_pack import GpuPack
 from .speech.parakeet import NAME as PARAKEET
 from .speech.pipeline import VoicePipeline
@@ -51,6 +53,8 @@ from .storage.db import Database
 from .tags import TagRepo
 from .transport import AwayListener, DeviceTransport
 from .transport.away import AWAY_PORT
+from .updates.manifest import DEFAULT_FEED, ISSUES_URL
+from .updates.updater import Updater, quiet_state_of
 from .weather import WeatherService
 
 log = logging.getLogger("pip.services")
@@ -129,6 +133,11 @@ class Services:
                                       mode=lambda: str(self.settings.prefs().get("voice_note_ai") or "local"),
                                       vocabulary=self.vocabulary, topics=self._note_topics)
         self.voice.note_hook = self.voice_notes.make
+        # long notes on PIP's mic (ADR-054): to disk, no limit, started from the app or PIP's picker
+        self.note_recorder = NoteRecorder(data_dir / "notes_audio", self.stt,
+                                          lambda text, progress: self.voice_notes.make(text, "pip", progress=progress),
+                                          self.hub.publish, on_saved=self._note_saved, on_error=self._note_failed)
+        self.voice.note_recorder = self.note_recorder
         self.library = Library(self.db)  # folders for notes, tasks and reminders, links, related items
         self.calendar = CalendarSync(self.db, settings, self.manager)
         self.manager.subscribe(self.calendar.on_change)
@@ -141,6 +150,12 @@ class Services:
         self.link.agenda_sources = self._device_agenda
         self.link.on_read_day = self._read_day_from_pip
         self.voice.command_hook = self._voice_command
+        # auto-update + error reports (ADR-056): updates only at a quiet moment, reports only on the user's click
+        self.updates = Updater(data_dir, settings.prefs, settings.save_prefs, lambda: quiet_state_of(self),
+                               settings.pip_update_url or DEFAULT_FEED, notify=self.hub.publish)
+        self.problems = Problems(data_dir / "reports" / "problems.json", lambda: bool(settings.prefs().get("crash_reports")))
+        self.reports = ErrorReports(data_dir, ISSUES_URL, self.problems)
+        errors.on_report = self.problems.note
         self._ticker: asyncio.Task[None] | None = None
         self._calendar_task: asyncio.Task[None] | None = None
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -225,6 +240,13 @@ class Services:
         not the open streams, decides: a capture cut off mid-way leaves a stream behind, while the stuck-state
         watchdog always clears the overlay."""
         return self.manager.overlay in ("LISTENING", "TRANSCRIBING")
+
+    def _note_saved(self, note: dict[str, Any]) -> None:
+        self.manager.set_ack(f"Note saved: {note.get('title', '')}")
+        self.manager.changed()
+
+    def _note_failed(self, message: str, e: Exception) -> None:
+        errors.report(self.db, "notes", "Voice note recording failed", message, e)
 
     def _note_topics(self) -> list[str]:
         """Meeting topics in use (meetings/graph.py), for voice-note tags (ADR-054)."""
@@ -385,10 +407,13 @@ class Services:
         if self.away:
             self.away.start()
         self.meetings.recover()
+        self.note_recorder.recover()  # note recordings the PC stopped in the middle of
         self.meetings.reopen_orphans()  # items whose reminder/task was deleted before this was tracked
         self.meetings.link_made_items()  # tasks made from meetings before they recorded their source and tags
         self.manager.drop_placeholder_steps()  # tasks whose own-name step sat beside real steps
         self.meetings.upgrade_voiceprints()  # once: old MFCC voiceprints -> the speaker model (ADR-038)
+        if self.settings.pip_updates:
+            self.updates.start()  # looks for a signed update now and then (ADR-056)
         self._ticker = asyncio.create_task(self._tick_alarms())
         self._calendar_task = asyncio.create_task(self._calendar_loop())
         self.weather.start()
@@ -467,6 +492,9 @@ class Services:
         await self.link.stop()
         if self.away:
             self.away.stop()
+        self.updates.stop()
+        if errors.on_report == self.problems.note:
+            errors.on_report = None
         self.db.close()
 
     async def _calendar_loop(self) -> None:

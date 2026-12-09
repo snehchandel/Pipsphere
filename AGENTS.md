@@ -68,7 +68,8 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 |---|---|
 | `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions across all meetings (`ask.py`, ADR-053: local AI gets notes-first routing + transcript passages inside a budget sized to its 8k context, KV-cache-friendly order, cited `[Meeting @ mm:ss]`; Kimi gets the relevant meetings whole). Recordings: `data/meetings/<id>.wav`. |
 | `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `PIP.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
-| `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback, wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
+| `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback; on a Mac CoreAudio mics + a BlackHole-type loopback device, ADR-060; wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
+| `host/service/notes/` | Notes (ADR-054): Markdown is the source of truth (`notes.body_md`); `markdown.py` parses/writes blocks (headings, lists with indents, to-dos, quotes, callouts `> [!tone]`, dividers, code, toggles), `[[links]]` and `[@mentions](pip:task/<id>)`; `store.py` (folders, nested pages, favourites, recently viewed, backlinks via `note_links`, rename rewrites links, mentions -> `item_links`, FTS5 search); `tagging.py` (tag suggestions, offered not applied); `voice.py` (voice notes: local AI tidy part by part + faithfulness check, rules fallback, never Kimi); `recording.py` (NOTE streams to disk with no limit, 2-minute transcription pieces, crash recovery; started from the app by LISTEN activity 7 + stopped by RECORD_STOP, firmware 1.13+). Routes in `api/routes_desk.py`; UI `views/NotesView.tsx` + `components/notes/` (own block editor) + `api/notes.ts`; E2E `tools/e2e_notes.py`. |
 | `host/service/daily/` | The spoken day summary (ADR-050): facts + script + answer rules (`summary.py`, no AI), the session that reads it on PIP or the PC and asks about each of today's meeting action items (`session.py`), PC speaker/microphone (`pc_audio.py`). Routes: `api/routes_daily.py`. Optional Kokoro-82M voice: `speech/kokoro.py` (voices named `kokoro:<name>`, CPU only; prefs `speech_voice` = PIP's voice for everything it says). Speech must not slow the local AI: `speech/light.py`. |
 | `host/service/meetings/templates.py` | Summary formats: PIP standard (default) + 8 built-ins + the user's own (`<data>/templates/*.json`); a template step adds sections after the standard pipeline. Re-transcribe: `MeetingService.retranscribe` (model per meeting, names carried over). |
 | `firmware/main/` | ESP-IDF app. `app_main.c` = FreeRTOS wiring (tasks, adapters, link routing). `app_controller.c/.h`, `app_gestures.c`, `app_frames.c`, `app_report.c` = **portable** state coordinator (also compiled into the simulator and C tests). `dev_config.c` (NVS settings), `net_link.c` (Wi-Fi + TCP server + mDNS + HMAC auth), `dev_ota.c` (firmware updates), `dev_wake.c` (wake word), `dev_portal.c` (setup hotspot page + DNS, ADR-045) are ESP-only. |
@@ -151,7 +152,7 @@ end near the home pose, add it to a table with duration and variant count, run `
 and look at it: `build/host/sim_rlcd --render-acts artifacts/rlcd_acts && python tools/act_sheet.py`.
 
 **Voice:** KEY hold (or the wake word) → voice picker ("What's it about?": Calendar / Brain dump / Focus / Alarms /
-Meeting) → KEY hold records (release ends, 10 min max) **or** saying the wake word again records hands-free (WebRTC
+Meeting / Note) → KEY hold records (release ends, 10 min max) **or** saying the wake word again records hands-free (WebRTC
 VAD ends it after a 3.5 s pause - 5 s once 20 s were spoken -, 6 s with no speech, 10 min max; a KEY click sends
 at once; `APP_QUIET_END_*` in `app_controller.h`). **Meeting**
 (ADR-026) records in `UI_STATE_MEETING` until KEY is held again, with no limit; the host stores and transcribes it.
@@ -160,7 +161,7 @@ seconds, `speech/spoken_activity.py` finds a leading activity name, and UI_UPDAT
 tells PIP (a MEETING stream is handed to the recorder in place). 3 s of silence -> AUDIO_END reason 2 (cancelled) +
 the picker (ADR-028). Acknowledgements: the CONFIRM (wake word) and START (activity heard) chimes play *over the live
 mic* (the only exception to half-duplex, `audio_write_mono_duplex`), plus a "Got it: <Activity> - go ahead" toast.
-BOOT double-click parks the task in progress (ADR-027). Audio: 16 kHz mono PCM16 in 20 ms frames
+BOOT double-click parks the task in progress (ADR-027). KEY double-click on the Paused screen restarts the step at full time and BOOT hold on the calendar page reads the day out loud (ADR-057, `docs/device_sync.md`). Audio: 16 kHz mono PCM16 in 20 ms frames
 (AUDIO_START/DATA/END); the activity id rides in AUDIO_START's former reserved u16.
 
 **Wake word** (`dev_wake.c`, ADR-019): ESP-SR WakeNet9 stock models ("Hi ESP" default, "Jarvis", "Computer",
@@ -193,20 +194,21 @@ on 20 ms idle with a partial frame.
 | Type | Dir | Payload / meaning |
 |---|---|---|
 | 0x00 HEARTBEAT | ⇄ | proto, link mode, flags, uptime, epoch, revision |
-| 0x01–0x03 AUDIO_START/DATA/END | dev→host | mic stream (activity in START: 0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting, 5 auto = named after the wake word, 6 answer = asked for by LISTEN; max_sec 600, 0 = meeting/no limit; END reason 2 = cancelled) |
+| 0x01–0x03 AUDIO_START/DATA/END | dev→host | mic stream (activity in START: 0 brain dump, 1 calendar, 2 focus, 3 alarms, 4 meeting, 5 auto = named after the wake word, 6 answer = asked for by LISTEN, 7 note = a voice note (ADR-054); max_sec 600, 0 = meeting/no limit; END reason 2 = cancelled) |
 | 0x04 BTN_EVENT | dev→host | gesture (idempotent by boot id + seq) |
 | 0x05 OFFLINE_EVENTS | dev→host | JSON list of offline actions to reconcile |
 | 0x06 AUTH_CHALLENGE | dev→host | Wi-Fi only: nonce(16) + MAC(6) |
 | 0x07 WAKE_EVENT | dev→host | source (0 mic, 1 test), listening flag |
-| 0x10 UI_UPDATE | host→dev | JSON snapshot (`manager.snapshot()`, ≤2 KB): step, timer, toast, error, weather, `activity`/`next_activity`/`done_activity`… |
+| 0x10 UI_UPDATE | host→dev | JSON snapshot (`manager.snapshot()`, ≤2 KB): step, timer, toast, error, weather, `activity`/`next_activity`/`done_activity`, `important`, `toast_detail`… |
 | 0x11–0x13 AUDIO_*_OUT | host→dev | Piper speech to the speaker; END with flag byte 1 = abort |
-| 0x14 PLAY_CHIME, 0x15 ALARM_TRIGGER, 0x16 CALENDAR_SYNC | host→dev | chime id / alarm JSON / today's agenda (8 items) + `upcoming` + alarms + `day_end`/`day_start` ("HH:MM", "" = off) |
+| 0x14 PLAY_CHIME, 0x15 ALARM_TRIGGER, 0x16 CALENDAR_SYNC | host→dev | chime id / alarm JSON / today's agenda (8 items, `imp`, kinds 0 task 1 reminder 2 alarm 3 meeting item 4 event) + `today_done`/`today_total` + `upcoming` + alarms + `day_end`/`day_start` ("HH:MM", "" = off) |
 | 0x17 DEVICE_CONFIG | host→dev | JSON `{"wifi":{"ssid","password"},"wifi_forget","wifi_clear","token":"hex64","wake":{"enabled","word"},"remote":{"host","port","tls"}}` |
 | 0x18 AUTH_RESPONSE | ⇄ | HMAC-SHA256(token, nonce); away link: + PC nonce (48 B), then PIP's proof back (32 B) |
 | 0x19–0x1C PAIR_REQUEST/CHALLENGE/CONFIRM/RESULT | ⇄ | Wi-Fi pairing with the code on PIP's setup screen (ADR-045): X25519 + code-keyed HMAC tags, token under AES-GCM; before authentication, only while PIP shows a code |
 | 0x20–0x22 OTA_BEGIN/DATA/END | host→dev | firmware update (ACK each) |
 | 0x23 WAKE_TEST | host→dev | PCM fed straight into the wake detector (self-test) |
-| 0x24 LISTEN | host→dev | open the mic for a short spoken answer (u16 max_s, quiet_ms, no_speech_ms, rsv); records as AUDIO_START activity 6 = ANSWER; ACK OK / DENIED when busy (day summary, ADR-050) |
+| 0x24 LISTEN | host→dev | open the mic (u16 max_s, quiet_ms, no_speech_ms, activity): activity 0 = a short spoken answer, recorded as AUDIO_START activity 6 = ANSWER (day summary, ADR-050); activity 7 = a voice note on the meeting screen labelled "Note", no pause cut-off, `max_s` an optional cap (0 = none), until KEY hold or RECORD_STOP (1.13+, ADR-054); ACK OK / DENIED when busy |
+| 0x25 RECORD_STOP | host→dev | u32 stream id (0 = whatever records): end the recording in progress as a KEY hold would (AUDIO_END reason 0, then transcribed); a meeting started on PIP too; ACK OK / DENIED when nothing records or the id differs (1.13+) |
 | 0xE0 SIM_INPUT | host→sim | simulator-only button injection |
 | 0xF0 ACK | ⇄ | ref seq, status (0 OK … 5 UNKNOWN_TYPE, 6 FAILED, 7 DENIED) |
 | 0xFD DIAG_REPORT | ⇄ | request / JSON report incl. `wifi`, `ota`, `wake` objects |
@@ -247,12 +249,12 @@ on 20 ms idle with a partial frame.
   Careful mode (default), action-item triage and archive: ADR-032. Action items: `PATCH /meetings/{id}/actions/{i}`,
   `POST /meetings/{id}/actions/convert` (task/reminder/park), `POST /meetings/{id}/archive`; `/calendar` adds undecided
   dated items as kind 3 (`others=true` for other people's). Ollama needs `OLLAMA_FLASH_ATTENTION=1` and
-  `OLLAMA_KV_CACHE_TYPE=q8_0` (user env) for the 16k context on the 8 GB GPU. Meeting speech: NVIDIA Parakeet-TDT-0.6B v3 on the
+  `OLLAMA_KV_CACHE_TYPE=q8_0` (user env; on a Mac `launchctl setenv`, ADR-060) for the 16k context on the 8 GB GPU. Meeting speech: NVIDIA Parakeet-TDT-0.6B v3 on the
   GPU, CPU as fallback (`speech/parakeet.py`, onnx-asr + onnxruntime-gpu 1.24.4 = CUDA 12, 2.5 GB pinned download, Whisper
   fallback, vocabulary phrase boosting in `speech/boost.py`; ADR-039/040; VAD pieces joined into <= 20 s chunks so the
   model has context, lines still break at pauses, ADR-046); Whisper `large-v3-turbo` on
   the GPU stays selectable (CUDA wheels `nvidia-cublas-cu12`/`nvidia-cudnn-cu12`, DLL path set in `speech/stt.py`).
-  Model downloads go through `webclient.download_client()` (Windows certificate store).
+  Model downloads go through `webclient.download_client()` (the OS certificate store: Windows, or the macOS Keychain).
   Another AI agent (ADR-036): `GET /meetings/{id}/export?format=ai` (prompt + transcript), `GET /meetings/summary-prompt`,
   `POST /meetings/{id}/summary/upload?source=` (Markdown reply -> the summary, engine `upload/<source>`).
   `GET /meetings/search` (FTS5, no AI), `POST /meetings/ask` (one scope, every meeting; local: retrieval within `prompt_budget(8192)`, never a whole transcript; Kimi: whole relevant meetings; `save`/`chat_id` keep it as a chat of kind `meeting`, ADR-053), `GET /meetings/graph`
@@ -287,7 +289,7 @@ on 20 ms idle with a partial frame.
   (`desktop_ui/src/lib/agenda.ts`: tasks, reminders, alarms, meeting items to decide, synced events); the full state
   carries open overdue tasks too. Ask PIP conversations, questions about meetings (kind `meeting`, opened on their own page `/meetings/ask/<id>`, answers keep their sources) and spoken day readouts are one chat list in SQLite
   (`service/chats.py`, `/api/v1/chats`, event `chats_updated`; closed to connected apps' keys) shown under Recent.
-- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–016). Add a new
+- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–020). Add a new
   numbered file; never edit an applied one.
 
 ---
@@ -322,10 +324,19 @@ or data file may need an entry in `tools/pip.spec`. Install over the old version
 
 **macOS app (PIP.app + .dmg, ADR-060):** on a Mac with `.venv` on Python 3.11+ and Node.js 20.19+:
 ```bash
-tools/build_mac.sh          # UI -> PyInstaller (same pip.spec) -> smoke test -> build/app/PIP-<version>-macos-<arch>.dmg
+tools/build_mac.sh          # UI -> PyInstaller (same pip.spec) -> sign -> smoke test -> build/app/PIP-<version>.dmg
+tools/build_mac.sh --release   # refuses to finish without Developer ID signing + notarization (a published .dmg)
 .venv/bin/python tools/pip_tray.pyw   # or run it from the repository (window + menu bar icon)
 ```
 Output: `build/app/dist/PIP.app` (~230 MB) and the `.dmg` (~100 MB). Data: `~/Library/Application Support/PIP`.
+The `.dmg` name is the one the updater's manifest expects for `macos` (`PIP-<version>.dmg`, ADR-056; Intel builds
+get `-x86_64` and are not release assets). Signing (ADR-060 part 2): `PIP_SIGN_IDENTITY` = the *Developer ID
+Application* certificate → every Mach-O file, then the app, signed inside-out with the hardened runtime and
+`tools/macos/entitlements.plist`; `PIP_NOTARY_PROFILE` (or `PIP_NOTARY_KEY`/`_KEY_ID`/`_ISSUER` in CI) → the `.dmg`
+is notarized and stapled. Without them: ad-hoc, for this Mac only. CI for both systems: `.github/workflows/build.yml`,
+manual trigger only (the owner decides about push/PR triggers and the signing secrets).
+Mac code paths read `sys.platform` when called, so `tests/unit/test_platform_mac.py` covers them on Windows too; what
+only a real Mac can verify is listed at the end of ADR-060.
 A `host/desktop_ui/node_modules` installed on Windows (e.g. a copied folder) lacks the Mac's native build tools
 ("Cannot find native binding"): delete it and run `npm ci` on the Mac; the lockfile has every platform.
 
@@ -483,6 +494,25 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   4 CoreAudio microphones, Whisper small.en on cpu/int8, second start hands over). From the repository: window +
   menu bar icon, in-app restart in 3 s; 298 unit/protocol tests pass. **Not yet:** the board over USB/Wi-Fi to a
   Mac, Piper voices on the Mac, a Developer ID signature + notarization, a universal build.
+  Production pass (ADR-060 part 2, written on Windows, not yet run on a Mac): signing + notarization in
+  `build_mac.sh`, BlackHole as the PC-sound track, Apple-silicon memory in the local-AI model advice, speech at QoS
+  "utility", Finder reveal, login item via Launch Services, CI workflow (manual). Unit tests pass on Windows.
+- Notes editor + voice notes (ADR-054): unit tests (Markdown round trip, links/backlinks/rename, mentions, search,
+  tag suggestions, voice notes through the fake Ollama incl. the faithfulness check and rules fallback, NOTE
+  routing) and the desktop E2E (`tools/e2e_notes.py`: `/` commands, `[[` link, `@` mention, drag, backlinks, a voice
+  note on the simulator). **Not yet on hardware:** the Note row on PIP's picker (firmware 1.12.0, not flashed) and
+  a voice note spoken into PIP's mic with the real local AI tidying it.
+- Firmware 1.12.0 (ADR-057, `docs/device_sync.md`: calendar page with a lit date band, done count, day meter and
+  the next item as hero; `!` for important items; event and meeting-item marks; reminder notes under the toast;
+  KEY 2x on Paused = Restart; BOOT hold on the calendar = read my day; the Note picker row, activity 7) on hardware
+  via in-app OTA over USB (ota_0): 117 s uptime with no reboot (reset SW), heap 33.7 KB, 0 dropped chunks after
+  `/speech/say`, ~19 FPS, the board shows "TODAY 0/3". **Not yet on hardware:** Restart, read my day and the Note
+  row chosen with real button presses, and a reminder note on the panel.
+- Firmware 1.13.0 (LISTEN activity 7 = a voice note from the app until stopped, RECORD_STOP 0x25; ADR-054): C tests
+  (`test_app`: note on the meeting screen, no pause cut-off, bumps ignored, wrong stream / nothing recording denied,
+  cap, KEY hold, a meeting and a voice message stopped too, old answers unchanged; `test_protocol`), the simulator
+  over TCP (LISTEN note -> AUDIO_START activity 7, `--mic` audio, RECORD_STOP -> AUDIO_END with the sample count).
+  Built, **not yet on the board** (the update is the user's call).
 - Four old ruff findings in tests (SIM117 ×2, RUF015, RUF059) are pre-existing and harmless.
 - Prices in `ai_cost.py` are list prices from Nov 2026 web sources (the highspeed cached rate is an assumption);
   the user can edit them in Settings.
