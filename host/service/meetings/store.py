@@ -111,6 +111,18 @@ class MeetingRepo:
         r = self.db.one("SELECT COUNT(*) FROM meeting_fts")
         return not r or int(r[0]) == 0
 
+    def has_term(self, word: str) -> bool:
+        """Whether the index holds this word (through the same tokenizer and stemming as the search)."""
+        if not word or '"' in word:
+            return False
+        return self.db.one("SELECT 1 FROM meeting_fts WHERE meeting_fts MATCH ? LIMIT 1", (f'"{word}"',)) is not None
+
+    def terms_from(self, first: str) -> list[tuple[str, int]]:
+        """Indexed words (stemmed, as stored) starting with `first`, with how many rows hold each (ADR-066)."""
+        rows = self.db.query("SELECT term, doc FROM meeting_fts_vocab WHERE term >= ? AND term < ?",
+                             (first, first + "￿"))
+        return [(str(r[0]), int(r[1])) for r in rows]
+
     def match_rows(self, match: str, meeting_id: str | None = None, limit: int = 5000) -> list[dict[str, Any]]:
         """Every row FTS5 query `match` hits (meeting, kind, bm25; no text): ranks whole meetings for questions."""
         where = "meeting_fts MATCH ? AND m.archived = 0" + (" AND meeting_fts.meeting_id = ?" if meeting_id else "")

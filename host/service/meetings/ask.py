@@ -52,7 +52,8 @@ i if in into is it its itself just me more most my no nor not now of off on once
 same she should so some such than that the their them then there these they this those through to too under until
 up very was we were what when where which while who whom why will with would you your yours meeting meetings said
 say says tell talked talk discussed discuss anything something did does someone anyone ok okay please know thing
-things get got go going went like also there's what's who's""".split())
+things get got go going went like also there's what's who's mention mentions mentioned mentioning saying talking
+speaking spoke""".split())
 FOLLOW = set("it its that this those these they them he she him her his there then which one ones".split())
 OUTCOME = re.compile(r"\b(take ?aways?|outcomes?|decid\w*|decisions?|agreed?|agreements?|action items?|actions?|"
                      r"to-?dos?|next steps?|follow[- ]?ups?|summar\w*|recap|overview|highlights?|key points?|"
@@ -60,6 +61,21 @@ OUTCOME = re.compile(r"\b(take ?aways?|outcomes?|decid\w*|decisions?|agreed?|agr
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
           "november", "december"]
+# "the last meeting", "my latest 1:1", "the previous Orbit weekly", "the last 3 meetings", "last call about pricing"
+RECENT = re.compile(
+    r"\b(?:last|latest|most recent|newest|previous|recent)\s+(?!(?:week|month|year)\b|(?:week|month|year)'s\b)"
+    r"(?:(\d{1,2}|two|three|four|five)\s+)?"
+    r"((?:[\w&'-]+\s+){0,3}?)"
+    r"(meetings?|calls?|syncs?|1\s?(?:on|:)\s?1s?|one[- ]on[- ]ones?|check[- ]?ins?|stand-?ups?|sessions?|reviews?"
+    r"|weeklies|weekly)\b"
+    r"(?:\s+(?:about|on|for|regarding|called|named)\s+((?:[\w&'-]+\s*){1,3}))?", re.I)
+# the words of a date, cut from the search words once dates_asked() has turned them into a range
+DATE_TEXT = re.compile(
+    r"\b(?:20\d\d-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{1,2}(?:st|nd|rd|th)|today|yesterday|"
+    r"(?:this|last) (?:week|month)|last \d{1,2} days|20\d\d|"
+    + "|".join(rf"{n}|{n[:3]}" for n in MONTHS + WEEKDAYS) + r"|sept|tues|thurs)(?:'s|\.)?\b", re.I)
+NUMBER_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5}
+RECENT_PLURAL = 3          # "the last meetings" with no number
 
 ASK_PROMPT = """You answer questions about the user's meetings using ONLY the material below. Each meeting starts
 with a "## Meeting title" line; its notes come first, then transcript lines "[mm:ss] Speaker: words".
@@ -149,6 +165,8 @@ def _stem(w: str) -> str:
 def dates_asked(question: str, today: date) -> tuple[date, date] | None:
     """A date range the question names (relative to `today`), or None."""
     q = question.lower()
+    if d := written_date(q, today):
+        return d, d
     if "today" in q:
         return today, today
     if "yesterday" in q:
@@ -172,16 +190,37 @@ def dates_asked(question: str, today: date) -> tuple[date, date] | None:
             back = (today.weekday() - i) % 7 or 7  # the last one before today
             d = today - timedelta(days=back)
             return d, d
+    return None
+
+
+def _day(year: int | None, month: int, day: int, today: date) -> date | None:
+    """A written date; with no year, the last one on or before today."""
+    try:
+        d = date(year or today.year, month, day)
+    except ValueError:
+        return None
+    if year is None and d > today:
+        d = d.replace(year=d.year - 1)
+    return d
+
+
+def written_date(q: str, today: date) -> date | None:
+    """A date written out in a (lower-case) question: "2026-12-10", "12/10" (month first), "dec 10th",
+    "december 10, 2026", "10th of december". Month names match whole or as their 3-letter (4 for sept) short
+    form, so "maybe 2" or "marco 10" are not dates."""
+    if m := re.search(r"\b(20\d\d)-(\d{1,2})-(\d{1,2})\b", q):
+        return _day(int(m.group(1)), int(m.group(2)), int(m.group(3)), today)
+    if m := re.search(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])", q):
+        y = m.group(3)
+        year = (2000 + int(y) if len(y) == 2 else int(y)) if y else None
+        return _day(year, int(m.group(1)), int(m.group(2)), today)
+    ordinal = r"(\d{1,2})(?:st|nd|rd|th)?"
     for i, name in enumerate(MONTHS):
-        if m := re.search(rf"\b{name[:3]}\w* (\d{{1,2}})\b|\b(\d{{1,2}}) {name[:3]}\w*\b", q):
-            day = int(m.group(1) or m.group(2))
-            try:
-                d = date(today.year, i + 1, day)
-            except ValueError:
-                continue
-            if d > today:
-                d = d.replace(year=d.year - 1)
-            return d, d
+        mon = rf"(?:{name}|{name[:3]}\.?{'|sept' if name == 'september' else ''})"
+        if m := re.search(rf"\b{mon} {ordinal}\b(?:,? (20\d\d)\b)?", q):
+            return _day(int(m.group(2)) if m.group(2) else None, i + 1, int(m.group(1)), today)
+        if m := re.search(rf"\b{ordinal} (?:of )?{mon}\b(?:,? (20\d\d)\b)?", q):
+            return _day(int(m.group(2)) if m.group(2) else None, i + 1, int(m.group(1)), today)
     return None
 
 
@@ -189,6 +228,173 @@ def follow_up(question: str) -> bool:
     """A question that leans on the one before ("and who owns that?")."""
     toks = re.findall(r"[\w']+", question.lower())
     return len(words(question)) < 2 or any(t in FOLLOW for t in toks) or question.lower().lstrip().startswith("and ")
+
+
+# ---- which meeting and whose words: settled without a model (ADR-066) ------------------------------------------
+class Focus:
+    """ "The last meeting" in a question: how many of the newest meetings, and the words that name which kind
+    ("the last *Orbit* meeting", "the last call *about pricing*")."""
+
+    def __init__(self, count: int, qualifiers: list[str], span: tuple[int, int]) -> None:
+        self.count = count
+        self.qualifiers = qualifiers
+        self.span = span  # where the phrase sits in the question (cut from the search words)
+
+
+def focus_asked(question: str) -> Focus | None:
+    m = RECENT.search(question)
+    if not m:
+        return None
+    num, before, noun, after = m.group(1), m.group(2) or "", m.group(3).lower(), m.group(4) or ""
+    if num:
+        count = int(num) if num.isdigit() else NUMBER_WORDS[num.lower()]
+    else:
+        count = RECENT_PLURAL if noun.endswith("s") else 1
+    quals = [w for w in words(f"{before} {after}") if not w.endswith("'s")]
+    return Focus(max(1, min(count, MAX_MEETINGS)), quals, (m.start(), m.start(3) + len(m.group(3))))
+
+
+def _name_tokens(name: str) -> list[str]:
+    return re.findall(r"[\w']+", name.lower())
+
+
+def people_asked(question: str, pool: list[dict[str, Any]], not_names: set[str] | None = None) -> list[str]:
+    """Speakers the question names ("what did Sam say", "Sam's point"), matched by their first name against the
+    speakers of the meetings in reach. Generic labels ("Speaker 2") and common words are never names here, and a
+    first name that is also a word of a title or "last ... meeting" the question names (`not_names`: "the last
+    Orbit meeting" vs a speaker "Orbit video") counts only when the question holds the speaker's whole name."""
+    toks = {re.sub(r"'s$", "", t) for t in re.findall(r"[\w']+", question.lower())}
+    taken = not_names or set()
+    out: list[str] = []
+    for m in pool:
+        for name in m.get("speaker_names") or []:
+            parts = _name_tokens(str(name))
+            first = parts[0] if parts else ""
+            if first in taken and not all(t in toks for t in parts):
+                continue
+            if (len(first) > 1 and first in toks and first != "speaker" and not first.isdigit() and first not in STOP
+                    and first not in MONTHS and first not in WEEKDAYS and name not in out):
+                out.append(str(name))
+    return out
+
+
+def _speaks(m: dict[str, Any], people: list[str]) -> bool:
+    names = m.get("speaker_names")
+    if names is None:
+        names = [sp["name"] for sp in m.get("speakers") or []]
+    return bool(set(names) & set(people))
+
+
+def _edit_distance(a: str, b: str, limit: int) -> int:
+    """Optimal string alignment distance (a swap of two letters counts once), stopping early past `limit`."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev2: list[int] = []
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                cur[j] = min(cur[j], prev2[j - 2] + 1)
+        if min(cur) > limit:
+            return limit + 1
+        prev2, prev = prev, cur
+    return prev[-1]
+
+
+def spelling_fix(repo: MeetingRepo, word: str) -> str | None:
+    """The indexed word nearest to a question word the index does not hold ("vermnot" -> "vermont"), or
+    None. Only words of 5+ letters, at most 1 edit (2 from 8 letters), same first letter; ties go to the word more
+    rows hold. Deterministic: no model, the index's own vocabulary."""
+    if len(word) < 5 or not word.isalpha() or repo.has_term(word):
+        return None
+    limit = 1 if len(word) < 8 else 2
+    best: tuple[int, int, str] | None = None
+    for term, rows in repo.terms_from(word[0]):
+        if len(term) < 4 or not term.isalpha():
+            continue
+        d = _edit_distance(word, term, limit)
+        if d <= limit and (best is None or (d, -rows, term) < best):
+            best = (d, -rows, term)
+    return best[2] if best else None
+
+
+def _title_words(title: str) -> list[str]:
+    return [w for w in re.findall(r"[\w']+", title.lower()) if len(w) > 1 and w not in STOP]
+
+
+def titles_asked(question: str, pool: list[dict[str, Any]]) -> list[str]:
+    """Meetings the question names by title ("in the Orbit Weekly Sync", "the Atlas 2.0 reporting
+    requirements call"): every word of the title (2 or more, stop words aside; plurals and small endings forgiven)
+    is in the question. Only the most specific titles win: "Orbit weekly" beats "Orbit" when both match. Meetings
+    sharing a title (a series) all match. Newest first."""
+    asked = {_stem(w) for w in re.findall(r"[\w']+", question.lower())}
+    hits: list[tuple[int, str]] = []
+    for m in pool:
+        tw = _title_words(str(m.get("title") or ""))
+        if len(tw) >= 2 and all(_stem(w) in asked for w in tw):
+            hits.append((len(tw), m["id"]))
+    most = max((n for n, _ in hits), default=0)
+    return [mid for n, mid in hits if n == most]
+
+
+def search_text(repo: MeetingRepo, question: str, people: list[str], focus: Focus | None,
+                aliases: Aliases | None = None, drop: list[str] | None = None, dated: bool = False) -> str:
+    """The question as searched: "the last meeting" and the named speakers' first names cut out (a name finds the
+    meetings that *mention* someone, not what they said: their own lines are picked by speaker instead), and a
+    word the index does not hold replaced by the nearest one it does."""
+    text = question
+    if focus is not None:
+        a, b = focus.span
+        text = text[:a] + " " + text[b:]
+    for name in people:
+        first = _name_tokens(name)[0]
+        text = re.sub(rf"\b{re.escape(first)}('s)?\b", " ", text, flags=re.I)
+    for w in drop or []:  # the words of a title the question named: the meeting is already chosen by them
+        text = re.sub(rf"\b{re.escape(_stem(w))}[\w']*", " ", text, flags=re.I)
+    if dated:
+        text = DATE_TEXT.sub(" ", text)
+    al = aliases or DEFAULT_ALIASES
+    in_alias = {w for g, _, _ in al.find(text) for w in al.searchable(g)}
+    for w in words(text):
+        if w in in_alias:
+            continue
+        fixed = spelling_fix(repo, w)
+        if fixed:
+            text = re.sub(rf"\b{re.escape(w)}\b", fixed, text, flags=re.I)  # the word as typed matched nothing
+    return " ".join(text.split())
+
+
+def pick_recent(pool: list[dict[str, Any]], allowed: set[str], focus: Focus, people: list[str]) -> list[str]:
+    """The meetings "the last meeting" means: the newest ones (pool is newest first) with a transcript or notes,
+    those the named people spoke in when there are any, and those whose title holds the qualifying words when any
+    title does. Never an empty answer while there is a meeting."""
+    cands = [m for m in pool if m["id"] in allowed and (m.get("segment_count") or m.get("has_summary"))]
+    if people:
+        cands = [m for m in cands if _speaks(m, people)] or cands
+    quals = [w for w in focus.qualifiers if any(_stem(w) in str(m["title"]).lower() for m in cands)]
+    if quals:
+        cands = [m for m in cands if all(_stem(w) in str(m["title"]).lower() for w in quals)] or cands
+    return [m["id"] for m in cands[: focus.count]]
+
+
+def _person_hits(repo: MeetingRepo, m: dict[str, Any], people: list[str], limit: int = 8) -> list[dict[str, Any]]:
+    """The named people's own longest turns in a meeting, as weak hits (word matches rank above them)."""
+    names = {sp["key"]: sp["name"] for sp in m["speakers"]}
+    turns = [(t, x) for n, t, x in speaker_turns(repo.segments(m["id"]), names) if n in people]
+    turns.sort(key=lambda tx: -len(tx[1]))
+    return [{"start_s": t, "gain": 0.04} for t, _ in turns[:limit]]
+
+
+def _spread_hits(repo: MeetingRepo, m: dict[str, Any], limit: int = 12) -> list[dict[str, Any]]:
+    """Turns spread evenly through a meeting: what to read of a pinned meeting when no word points anywhere."""
+    names = {sp["key"]: sp["name"] for sp in m["speakers"]}
+    starts = [t for _, t, _ in speaker_turns(repo.segments(m["id"]), names)]
+    if not starts:
+        return []
+    step = max(1, len(starts) // limit)
+    return [{"start_s": t, "gain": 0.03 - i * 0.001} for i, t in enumerate(starts[::step][:limit])]
 
 
 # ---- routing + passages ----------------------------------------------------------------------------------------
@@ -216,6 +422,10 @@ class Retrieval:
         self.fallback = False                            # nothing matched: the newest meetings' notes
         self.related: set[str] = set()                   # meetings added as one link away
         self.links: links_mod.Links | None = None        # series / subjects / replaced items
+        self.focus: list[str] = []                       # "the last meeting": the meetings it means (ADR-066)
+        self.people: list[str] = []                      # speakers the question names
+        self.titled: list[str] = []                      # meetings the question names by title
+        self.span: tuple[date, date] | None = None       # the date range the question names
 
 
 
@@ -319,18 +529,49 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
     in_span = {m["id"] for m in pool if span and (d := _meeting_date(m)) and span[0] <= d <= span[1]}
     allowed = in_span if span else {m["id"] for m in pool}
 
-    # route: the question's words, then (for a follow-up) the earlier questions' words at half weight
-    asked = [(question, 1.0)]
+    # settled before any search (ADR-066): "the last meeting" pins the meetings it means, and a named speaker's
+    # lines are found by speaker, not by their name in the text; a follow-up keeps both from the question before
     earlier = [h for h in (history or []) if str(h.get("question") or "").strip()]
     leans = bool(earlier) and follow_up(question)
+    def not_names(q: str, f: Focus | None, t: list[str]) -> set[str]:
+        return set(f.qualifiers if f else []) | {w for m in pool if m["id"] in t for w in _title_words(str(m["title"]))}
+
+    focus = focus_asked(question)
+    titled = titles_asked(question, pool)
+    r.people = people_asked(question, pool, not_names(question, focus, titled))
     if leans:
-        asked += [(str(h["question"]), 0.5) for h in reversed(earlier[-2:])]
+        before = str(earlier[-1]["question"])
+        f_before, t_before = focus_asked(before), titles_asked(before, pool)
+        focus = focus or (f_before if not span else None)
+        r.people = r.people or people_asked(before, pool, not_names(before, f_before, t_before))
+        titled = titled or t_before
+    r.span = span
+    if titled:  # a named title beats a date that disagrees with it (the date may be the day in another zone)
+        r.titled = [mid for mid in titled if mid in allowed] or titled
+        allowed = set(r.titled)
+    if focus is not None:
+        r.focus = pick_recent(pool, allowed, focus, r.people)
+        if r.focus:
+            allowed = set(r.focus)
+
+    # route: the question's words, then (for a follow-up) the earlier questions' words at half weight
+    drop = sorted({w for mid in r.titled for m in pool if m["id"] == mid for w in _title_words(str(m["title"]))})
+
+    def cleaned(q: str) -> str:
+        return search_text(repo, q, r.people, focus_asked(q), aliases, drop, dated=dates_asked(q, today) is not None)
+
+    asked = [(cleaned(question), 1.0)]
+    if leans:
+        asked += [(cleaned(str(h["question"])), 0.5) for h in reversed(earlier[-2:])]
     score: dict[str, float] = {}
     for i, (q, w) in enumerate(asked):
         for mid, v in _meeting_scores(repo, q, meeting_id, aliases).items():
             if mid in allowed:
                 score[mid] = score.get(mid, 0.0) + w * v
                 r.found = r.found or i == 0
+    if r.people:  # meetings the named people spoke in come first
+        spoke = {m["id"] for m in pool if _speaks(m, r.people)}
+        score = {mid: v * (1.5 if mid in spoke else 1.0) for mid, v in score.items()}
     # a follow-up prefers the meetings the last answer cited
     if leans:
         cited = set(_cited_titles(str(earlier[-1].get("answer") or "")))
@@ -351,10 +592,19 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
         r.found = True
     # date words with no matching word: the meetings of that time; nothing matched at all: the newest meetings'
     # notes (never a dead end while there are summaries to read)
-    if span and not score:
+    if span and not score and not r.titled:
         score = dict.fromkeys(in_span, 0.1)
+    if r.titled and not score:  # the named meeting(s), newest first, whatever their words
+        score = {mid: 0.1 * (MAX_MEETINGS - i) for i, mid in enumerate(r.titled[:MAX_MEETINGS])}
+        r.found = True
+    if r.focus:  # the meetings "the last meeting" means are read whatever their words
+        score = {mid: score.get(mid, 0.0) + 1.0 - i * 0.01 for i, mid in enumerate(r.focus)}
+        r.found = True
     if not score:
-        recent = [m["id"] for m in pool if m["id"] in allowed and m.get("has_summary")][:RECENT_FALLBACK]
+        mine = [m for m in pool if m["id"] in allowed and m.get("has_summary")]
+        if r.people:
+            mine = [m for m in mine if _speaks(m, r.people)] or mine
+        recent = [m["id"] for m in mine][:RECENT_FALLBACK]
         score = {mid: 0.1 * (RECENT_FALLBACK - i) for i, mid in enumerate(recent)}  # repo.list() is newest first
         r.fallback = bool(score) and not r.outcome
     if not score:
@@ -362,7 +612,7 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
     ranked = sorted(score, key=lambda mid: (-score[mid], newest.get(mid, 1 << 30)))[:max_meetings]
     # one link away: the same series or a shared topic, after the meetings that matched (cards only)
     r.links = links if links is not None else links_mod.build(repo.all_with_summaries())
-    if not r.fallback and len(ranked) < max_meetings:
+    if not r.fallback and not r.focus and not r.titled and len(ranked) < max_meetings:
         extra = r.links.neighbours(ranked[:2], allowed, limit=min(NEIGHBOURS_ADDED, max_meetings - len(ranked)))
         r.related = set(extra)
         ranked += extra
@@ -378,8 +628,12 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
         hits: list[dict[str, Any]] = []
         for q, w in asked:
             for h in _turn_hits(repo, q, m["id"], aliases=aliases):
-                h["gain"] *= w
+                h["gain"] *= w * (2.0 if h.get("speaker") in r.people else 1.0)
                 hits.append(h)
+        if r.people and (m["id"] in r.focus or len(hits) < 3):
+            hits += _person_hits(repo, m, r.people)
+        if not hits and (m["id"] in r.focus or m["id"] in r.titled):
+            hits = _spread_hits(repo, m)
         mine = [h for h in vec if h["meeting_id"] == m["id"] and h.get("kind") == "turn"]
         if mine:  # passages by words and by meaning, fused by rank
             hits.sort(key=lambda h: -float(h.get("gain") or 0.0))
@@ -389,6 +643,21 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
             hits += [{"start_s": float(h["start_s"]), "gain": 1.0 / (RRF_K + rank + 1)} for rank, h in enumerate(mine)]
         r.windows[m["id"]] = _windows(repo, m, hits, terms)
     return r
+
+
+def _cut(text: str, terms: list[str]) -> str:
+    """A long turn cut to TURN_CHARS around the first of the question's words it holds (from its start when the
+    word is near the start or absent): a 2-minute monologue must not lose the one sentence that answers."""
+    if len(text) <= TURN_CHARS:
+        return text
+    low = text.lower()
+    found = [i for t in terms if t and (i := low.find(t)) >= 0]
+    pos = min(found) if found else 0
+    if pos < TURN_CHARS * 2 // 3:
+        return text[:TURN_CHARS].rsplit(" ", 1)[0] + " …"
+    start = text.find(" ", max(0, pos - TURN_CHARS // 3)) + 1
+    piece = text[start:start + TURN_CHARS]
+    return "… " + (piece.rsplit(" ", 1)[0] + " …" if start + TURN_CHARS < len(text) else piece)
 
 
 def _windows(repo: MeetingRepo, m: dict[str, Any], hits: list[dict[str, Any]],
@@ -419,7 +688,7 @@ def _windows(repo: MeetingRepo, m: dict[str, Any], hits: list[dict[str, Any]],
                 hi += 1
                 total += size[hi]
         taken.update(range(lo, hi + 1))
-        text = "\n".join(f"[{clock(turns[k][1])}] {turns[k][0]}: {turns[k][2][:TURN_CHARS]}" for k in range(lo, hi + 1))
+        text = "\n".join(f"[{clock(turns[k][1])}] {turns[k][0]}: {_cut(turns[k][2], terms)}" for k in range(lo, hi + 1))
         low = text.lower()
         cover = sum(1 for t in set(terms) if t and t in low)  # the question's words this passage holds
         out.append({"start_s": turns[lo][1], "text": text, "rank": float(h.get("gain") or 1.0) * (1.0 + cover)})
@@ -523,6 +792,29 @@ def _date_of(m: dict[str, Any]) -> str:
     return d.isoformat() if d else ""
 
 
+def hints(r: Retrieval) -> str:
+    """What was settled before the search, told to the model in one or two lines (empty if nothing was)."""
+    out = []
+    pinned = [m for m in r.meetings if m["id"] in r.focus]
+    if pinned:
+        which = "the most recent meeting" if len(pinned) == 1 else f"the {len(pinned)} most recent meetings"
+        who = f" with {', '.join(r.people)}" if r.people else ""
+        named = "; ".join(f'"{r.labels[m["id"]]}" recorded {_date_of(m)}' for m in pinned)
+        out.append(f"(The question is about {which}{who}: {named}. Answer from it.)")
+    elif r.titled:
+        named = "; ".join(f'"{r.labels[m["id"]]}" recorded {_date_of(m)}' for m in r.meetings if m["id"] in r.titled)
+        these = "this meeting" if len(r.titled) == 1 else "these meetings"
+        out.append(f"(The question names {these}: {named}. Answer from {'it' if len(r.titled) == 1 else 'them'}.)")
+    elif r.span and r.meetings:
+        a, b = r.span
+        when = f"on {a.isoformat()}" if a == b else f"between {a.isoformat()} and {b.isoformat()}"
+        out.append(f"(The question is about meetings recorded {when}.)")
+    if r.people:
+        out.append(f"(The question asks about {', '.join(r.people)}: each transcript line starts with its speaker's "
+                   "name - their own lines answer it; a line where someone else speaks is not theirs.)")
+    return "\n".join(out) + "\n\n" if out else ""
+
+
 def build_prompt(r: Retrieval, question: str, history: History | None, num_ctx: int = ASK_CTX,
                  system: str = ASK_PROMPT) -> tuple[str, list[dict[str, Any]], int]:
     """(user message, sources read, tokens of the whole prompt) - never more than prompt_budget(num_ctx).
@@ -533,7 +825,7 @@ def build_prompt(r: Retrieval, question: str, history: History | None, num_ctx: 
     tail = f"Question: {question}"
     earlier = history_block(history, int(budget * HISTORY_SHARE))
     fixed = (est_tokens(system) + est_tokens("Material:\n\n\n") + est_tokens(earlier) + est_tokens(tail) + 8
-             + (est_tokens(FALLBACK_NOTE) + 2 if r.fallback else 0))
+             + (est_tokens(FALLBACK_NOTE) + 2 if r.fallback else 0) + est_tokens(hints(r)))
     room = budget - fixed
     units: list[tuple[str, str, Any]] = []  # (meeting id, "card"|"window", payload)
     queues = {m["id"]: list(r.windows.get(m["id"], [])) for m in r.meetings}
@@ -579,7 +871,8 @@ def build_prompt(r: Retrieval, question: str, history: History | None, num_ctx: 
         sources += [{**base, "kind": "turn", "start_s": w["start_s"], "at": clock(w["start_s"])}
                     for w in sorted(slot["windows"], key=lambda w: w["start_s"])]
     head = "Material:\n" + (FALLBACK_NOTE + "\n\n" if r.fallback else "")
-    user = head + "\n\n".join(blocks) + "\n\n" + earlier + tail
+    # what was settled before the search goes after the material (a stable prefix for the KV cache), by the question
+    user = head + "\n\n".join(blocks) + "\n\n" + hints(r) + earlier + tail
     return user, sources, est_tokens(system) + est_tokens(user)
 
 
@@ -638,7 +931,8 @@ def gather_full(repo: MeetingRepo, question: str, history: History | None = None
         sources.append({"meeting_id": m["id"], "title": m["title"], "label": r.labels[m["id"]], "kind": "summary",
                         "date": start.strftime("%Y-%m-%d %H:%M") if start else "", "start_s": None, "at": ""})
     blocks.sort()
-    return (FALLBACK_NOTE + "\n\n" if r.fallback else "") + "\n\n".join(b for _, b in blocks), sources
+    material = (FALLBACK_NOTE + "\n\n" if r.fallback else "") + "\n\n".join(b for _, b in blocks)
+    return material + ("\n\n" + hints(r).rstrip() if hints(r) else ""), sources
 
 
 def ask_full(repo: MeetingRepo, llm: TextLLM, question: str, history: History | None = None,
@@ -655,6 +949,7 @@ def ask_full(repo: MeetingRepo, llm: TextLLM, question: str, history: History | 
 
 # ---- citations -> source buttons ---------------------------------------------------------------------------------
 CITE = re.compile(r"\[([^\[\]@]{2,120}?)(?:\s*@\s*(\d{1,2}:\d{2}(?::\d{2})?))?\]")
+BARE = re.compile(r"\[(\d{1,2}:\d{2}(?::\d{2})?)\]")  # "[00:45]": a small model leaving the title out
 
 
 def _secs(at: str) -> float:
@@ -672,7 +967,11 @@ def cited_sources(repo: MeetingRepo, answer: str, read: list[dict[str, Any]]) ->
         by_title.setdefault(str(s["title"]).strip().lower(), s)
     out: list[dict[str, Any]] = []
     seen: set[tuple[str, float | None]] = set()
-    for title, at in CITE.findall(answer):
+    cites = CITE.findall(answer)
+    if len({s["meeting_id"] for s in read}) == 1:  # one meeting read: a bare time can only be in it (ADR-066)
+        only = str(read[0].get("label") or read[0]["title"])
+        cites = [(only, at) for at in BARE.findall(answer)] + cites
+    for title, at in cites:
         base = by_title.get(title.strip().lower())
         if base is None:
             continue

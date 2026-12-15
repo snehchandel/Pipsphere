@@ -1358,3 +1358,40 @@ often the small model reports changes that were only discussed (the check pass i
   token end to end, host order, strangers, ban, API), and this PC through a real relay on a home server over the
   LAN (sealed frames both ways in ~1 s, parked again after). **Not verified:** PIP itself through the relay from a
   real phone hotspot (needs the router's port forward), the PC parked from outside the home network.
+
+## ADR-066 — Ask AI: "the last meeting", titles, dates and speakers are settled before the search
+- **Why:** a question like *"what was Sam mentioning about vermnot in the last meeting"* was answered "not
+  mentioned" although the newest meeting held it. Four retrieval faults, no model fault: (1) the misspelled place
+  matched nothing (FTS5 has no fuzzy matching); (2) "last meeting" was not a date phrase, so "last" became a search
+  word and nothing pinned the newest meeting; (3) the name "Sam" was searched as text, so it found meetings whose
+  *title* held the name, not Sam's own lines; (4) a long turn was cut after its first 700 characters, so a matching
+  sentence later in a monologue never reached the prompt. The user also asked to name a meeting by title or date.
+- **How (`meetings/ask.py`, no model call, deterministic):**
+  - *Recency:* "last / latest / most recent / previous [N] [words] meeting(s) / call / 1:1 / sync / check-in ..."
+    (`RECENT`, `focus_asked`) pins the N newest meetings with a transcript or notes (`pick_recent`): those a named
+    speaker spoke in when there are any, those whose title holds the words between ("the last Orbit meeting") or
+    after "about/on/for" when a title does. "last week/month/year" stays a date range. A follow-up keeps the pin.
+  - *Titles:* every word of a title (2 or more, stop words aside, small endings forgiven) in the question limits the
+    search to the meetings with that title (`titles_asked`; the most specific title wins, a series all matches;
+    "the last ..." then picks its newest). A title beats a date that disagrees with it.
+  - *Dates:* written dates join the date words (`written_date`): "2026-12-10", "12/10" (month first), "dec 10th",
+    "December 10, 2026", "10th of december". Month names match whole or short ("maybe 2" is no date).
+  - *Speakers:* a first name of a speaker in reach (`people_asked`; not "Speaker 2", stop words, months or weekdays;
+    a first name that is also a word of the named title/qualifier counts only with the whole name) is cut from the
+    search words; meetings they spoke in score x1.5, their matching turns x2, and their longest turns join as weak
+    hits when the meeting is pinned or has few hits.
+  - *Spelling:* a question word of 5+ letters that the index does not hold (checked through FTS5 itself) becomes the
+    nearest indexed word: same first letter, optimal-string-alignment distance <= 1 (<= 2 from 8 letters), ties to
+    the word more rows hold. The vocabulary is an `fts5vocab` table (migration 023).
+  - The words of the recency phrase, the named title and the date are cut from the search words (they chose the
+    meeting already; left in, the every-word query fails).
+  - *Long turns* are cut around the first question word they hold (`_cut`), not from their start.
+  - The prompt says what was settled ("The question is about the most recent meeting with Sam: "..." recorded
+    ..."; lines spoken by the named person answer it) after the material, before the question, so the material
+    stays a stable prefix for Ollama's KV cache. Kimi gets the same lines after its material.
+  - One meeting read: a bare "[00:45]" citation (small models drop the title) becomes that meeting's source button.
+- **Verified:** unit tests (pin + speaker + misspelling + long turn, follow-up keeps the pin, N newest, title
+  qualifier, title series, written dates, spelling limits, the cut), the full suite, and the original question on a
+  copy of the user's database with the real `gemma4:e4b`: the right meeting, the right passage, a correct cited
+  answer. **Limits:** a word misspelled in its first letter is not corrected; first names that are also common words
+  (Will, Mark) may be read as a speaker when such a speaker exists; "12/10" is read month first.

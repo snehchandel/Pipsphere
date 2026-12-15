@@ -277,7 +277,11 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   *nomic-embed-text* model is downloaded there, questions also match by meaning (*"spend"* finds talk about the
   *budget*). If nothing matches at all, PIP reads your newest meetings' notes instead of giving up. It also reads the
   other meetings of the same series or topic, and when a later meeting changed a decision it says so - the newest
-  meeting counts as the current state. In **Graph**, a topic's or person's panel has **Ask about these meetings**:
+  meeting counts as the current state. Name the meeting and PIP reads only that one: *"in the last meeting"*,
+  *"my latest 1:1"*, *"the last 3 meetings"*, *"the last Orbit meeting"*, a title (*"in the Orbit Weekly Sync"*) or a
+  date (*"on Dec 10th"*, *"12/10"*, *"2026-12-10"*). Name a person (*"what did Sam say about..."*) and PIP reads
+  their own lines first - with *"last meeting"*, the last meeting they spoke in. A misspelled word (*"vermnot"*)
+  is matched to the nearest word your meetings hold. In **Graph**, a topic's or person's panel has **Ask about these meetings**:
   questions in that conversation read only those meetings.
   **Graph** (the tab beside **List**) draws your meetings like Obsidian's graph view: each meeting is a dark dot
   (dashed while it is still being transcribed), its summary an orange diamond beside it, people green rings and

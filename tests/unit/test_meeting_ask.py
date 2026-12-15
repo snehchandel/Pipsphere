@@ -200,3 +200,101 @@ def test_asking_over_http_saves_the_chat_and_follow_ups_continue_it(tmp_path) ->
         assert "chat_id" not in c.post("/api/v1/meetings/ask", json={"question": "Who sends the budget?"}).json()
         assert len(c.get("/api/v1/chats").json()["chats"]) == n
     ollama.close()
+
+
+# ---- which meeting, whose words, misspellings: settled before any search (ADR-066) ------------------------------
+def _long(before: int, word: str) -> str:
+    """One long turn whose telling word comes after `before` characters of other talk."""
+    filler = "we went over the weekly numbers and the plan for the quarter again "
+    return (filler * (before // len(filler) + 1))[:before] + f" I spent two years in {word} on a contract back then."
+
+
+def test_last_meeting_pins_the_newest_and_reads_the_named_speakers_own_lines(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    # older meeting whose title holds the name and whose text mentions the place: the old routing picked this one
+    old = _meeting(svc, "Dana weekly handover", [("Lee", "Dana covered Vermont last year."), ("Dana", "Right.")],
+                   day="2026-11-20")
+    other = _meeting(svc, "Budget review", [("Ana", "Nothing about the trip.")], day="2026-11-25")
+    new = _meeting(svc, "Dana - Lee 1 on 1", [("Lee", "How was your week?"), ("Dana", _long(900, "Vermont")),
+                                              ("Lee", "Interesting.")], day="2026-11-25")
+    svc.repo.update(new, started_at="2026-11-25T18:00:00Z")  # the newest of the two that day
+    q = "what was dana mentioning about vermnot in the last meeting"  # misspelled, as typed
+    r = ask_mod.retrieve(svc.repo, q, today=TODAY)
+    assert r.focus == [new] and [m["id"] for m in r.meetings] == [new] and r.people == ["Dana"]
+    user, read, _ = ask_mod.build_prompt(r, q, None)
+    # the long turn is cut around the word, not after its first 700 characters
+    assert "two years in Vermont" in user and "Dana covered" not in user
+    assert '(The question is about the most recent meeting with Dana: "Dana - Lee 1 on 1" recorded 2026-11-25.' in user
+    assert {s["meeting_id"] for s in read} == {new} and old and other
+    # one meeting read: a bare "[00:05]" (a small model leaving the title out) still becomes its source button
+    cited = ask_mod.cited_sources(svc.repo, "She was in Vermont [00:05].", read)
+    assert [(c["meeting_id"], c["at"]) for c in cited] == [(new, "00:05")]
+    # "the last meeting" with no name: the newest meeting at all; a follow-up keeps the pin
+    r2 = ask_mod.retrieve(svc.repo, "what happened in the last meeting?", today=TODAY)
+    assert r2.focus == [new]
+    r3 = ask_mod.retrieve(svc.repo, "and what did she say after that?", today=TODAY,
+                          history=[{"question": q, "answer": "Vermont [Dana - Lee 1 on 1 @ 00:05]."}])
+    assert r3.focus == [new] and r3.people == ["Dana"]
+    # "the last 2 meetings", and a qualifier that names a title
+    assert ask_mod.retrieve(svc.repo, "the last 2 meetings", today=TODAY).focus == [new, other]
+    assert ask_mod.retrieve(svc.repo, "in the last handover meeting?", today=TODAY).focus == [old]
+
+
+def test_a_title_or_a_written_date_names_the_meeting(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    a1 = _meeting(svc, "Orbit Weekly Sync", [("Ana", "The launch moved."), ("Orbit video", "Intro clip.")],
+                  day="2026-11-17")
+    a2 = _meeting(svc, "Orbit Weekly Sync", [("Ana", "Launch is on track."), ("Sam", "Good.")], day="2026-11-24")
+    web = _meeting(svc, "Orbit Webinar", [("Ana", "Launch questions from the audience.")], day="2026-11-25")
+    q = "what did Ana say about the launch in the orbit weekly sync"
+    r = ask_mod.retrieve(svc.repo, q, today=TODAY)
+    assert sorted(r.titled) == sorted([a1, a2]) and {m["id"] for m in r.meetings} == {a1, a2} and web
+    assert r.people == ["Ana"]  # "Orbit video" is not a person here: "orbit" names the title
+    user, _, _ = ask_mod.build_prompt(r, q, None)
+    assert "(The question names these meetings:" in user
+    # with "last": the newest of the series
+    assert ask_mod.retrieve(svc.repo, "the last orbit weekly sync", today=TODAY).focus == [a2]
+    # a written date names the day's meetings
+    r = ask_mod.retrieve(svc.repo, "what was said about the launch on nov 17th?", today=TODAY)
+    assert [m["id"] for m in r.meetings] == [a1] and r.span == (date(2026, 11, 17), date(2026, 11, 17))
+    assert "(The question is about meetings recorded on 2026-11-17.)" in ask_mod.build_prompt(r, "x", None)[0]
+
+
+@pytest.mark.parametrize(("text", "day"), [
+    ("the meeting on 2026-11-03", date(2026, 11, 3)), ("the 11/3 call", date(2026, 11, 3)),
+    ("nov 3rd", date(2026, 11, 3)), ("November 3, 2025", date(2025, 11, 3)), ("3rd of november", date(2026, 11, 3)),
+    ("sept 9th", date(2026, 9, 9)), ("dec 1st", date(2025, 12, 1)),  # no year and later than today: last year
+    ("maybe 2 people", None), ("marco 10 said", None),
+])
+def test_written_dates(text: str, day: date | None) -> None:
+    assert ask_mod.dates_asked(text, TODAY) == ((day, day) if day else None)
+
+
+def test_recent_phrases() -> None:
+    f = ask_mod.focus_asked("what did we agree in my latest 1:1?")
+    assert f is not None and f.count == 1
+    f = ask_mod.focus_asked("summarise the last three meetings")
+    assert f is not None and f.count == 3
+    f = ask_mod.focus_asked("the previous call about pricing")
+    assert f is not None and f.qualifiers == ["pricing"]
+    assert ask_mod.focus_asked("what did we decide last week?") is None
+    assert ask_mod.focus_asked("summarise last week's meetings") is None  # a date range, not "the last meetings"
+
+
+def test_spelling_fixes_only_unknown_words_to_a_near_indexed_one(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    _meeting(svc, "Travel", [("Ana", "The Vermont office opens in spring."), ("Sam", "And the budgets?")])
+    fix = lambda w: ask_mod.spelling_fix(svc.repo, w)
+    assert fix("vermnot") == "vermont" and fix("vermontts") == "vermont"
+    assert fix("budgets") is None   # known (stemmed like the index)
+    assert fix("zebra") is None     # nothing near
+    assert fix("sprin") == "spring"  # one letter missing
+    assert fix("spng") is None      # under 5 letters: too easy to turn into another word
+
+
+def test_long_turns_are_cut_around_the_question_words() -> None:
+    text = "x " * 600 + "the Vermont office " + "y " * 600
+    cut = ask_mod._cut(text, ["vermo"])
+    assert "Vermont" in cut and len(cut) <= ask_mod.TURN_CHARS + 6 and cut.startswith("… ")
+    assert ask_mod._cut("short turn", ["vermo"]) == "short turn"
+    assert ask_mod._cut(text, ["absent"]).endswith(" …")
