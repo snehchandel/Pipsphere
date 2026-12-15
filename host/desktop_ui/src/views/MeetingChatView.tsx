@@ -63,7 +63,8 @@ function Conversation({ id }: { id: string | null }) {
     setBusy(true);
     try {
       const r = await api.askMeetings(q, engine, id, scope);
-      const answer: ChatLine = { who: "pip", text: r.answer, engine: r.engine, sources: r.sources, corrections: r.corrections };
+      const answer: ChatLine = { who: "pip", text: r.answer, engine: r.engine, sources: r.sources, corrections: r.corrections,
+        scope: r.scope };
       setLines((l) => [...l, { who: "you", text: q }, answer]);
       setPending(null);
       if (!id && r.chat_id) {

@@ -380,3 +380,56 @@ def test_corrections_are_answered_and_kept_in_the_chat(tmp_path) -> None:  # typ
         assert out["corrections"] == [{"typed": "vermnot", "used": "vermont", "kind": "word"}]
         chat = c.get(f"/api/v1/chats/{out['chat_id']}").json()
         assert chat["lines"][1]["corrections"] == out["corrections"]
+
+
+def test_a_meeting_named_earlier_stays_the_chats_subject(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """ADR-070: a follow-up with none of the follow-up words ("what were the comments about pricing in detail") once
+    searched every meeting and answered from another one that talked about pricing more."""
+    svc = _svc(manager, tmp_path)
+    review = _meeting(svc, "Orbit Monthly Review", [("Ana", "Pricing for the starter plan went up a little."),
+                                                     ("Sam", "Weather.")], day="2026-11-24")
+    other = _meeting(svc, "Atlas handover", [("Lee", "Pricing pricing pricing, the pricing reports, pricing.")] * 6,
+                     day="2026-11-20")
+    hist = [{"question": "were there questions about discounts in the orbit monthly review?", "answer": "No."},
+            {"question": "were there any questions about pricing at all", "answer": "Down [Orbit Monthly Review @ 00:00]."}]
+    q = "what were the comments about pricing in detail"
+    assert not ask_mod.follow_up(q) and not ask_mod.follow_up("were there any notes on pricing")
+    r = ask_mod.retrieve(svc.repo, q, hist, today=TODAY)
+    assert [m["id"] for m in r.meetings] == [review] and r.carried and r.detail
+    user, _, _ = ask_mod.build_prompt(r, q, hist)
+    assert '(This conversation is about this meeting: "Orbit Monthly Review"' in user
+    assert ask_mod.scope_of(r) == {"meetings": ["Orbit Monthly Review"], "carried": True, "detail": True}
+    # widening ends it, now and for the questions after
+    r = ask_mod.retrieve(svc.repo, "what about pricing across all meetings", hist, today=TODAY)
+    assert other in [m["id"] for m in r.meetings] and not r.carried
+    wide = [*hist, {"question": "what about pricing across all meetings", "answer": "..."}]
+    assert not ask_mod.retrieve(svc.repo, "and the pricing reports?", wide, today=TODAY).carried
+    # naming another meeting moves the chat there
+    r = ask_mod.retrieve(svc.repo, "pricing in the atlas handover", hist, today=TODAY)
+    assert r.titled == [other] and not r.carried
+    # no meeting named in the chat: nothing carried
+    assert not ask_mod.retrieve(svc.repo, "pricing", [{"question": "any pricing news?", "answer": "x"}],
+                                today=TODAY).carried
+
+
+def test_detailed_questions_get_wider_passages_a_longer_answer_and_their_own_instructions(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    lines = [("Ana", f"Filler line {i} about the weather and lunch plans today.") for i in range(30)]
+    lines[15] = ("Sam", "The pricing report shows prices rose by a fifth last month.")
+    mid = _meeting(svc, "Budget chat", lines)
+    short = ask_mod.retrieve(svc.repo, "what about the pricing report?", today=TODAY)
+    long = ask_mod.retrieve(svc.repo, "explain the pricing report discussion in detail", today=TODAY)
+    assert not short.detail and long.detail
+    assert len(long.windows[mid][0]["text"]) > len(short.windows[mid][0]["text"])
+    assert ask_mod.system_prompt(long) is ask_mod.ASK_PROMPT_DETAIL and "in the order it happened" in ask_mod.ASK_PROMPT_DETAIL
+    assert ask_mod.prompt_budget(8192, ask_mod.answer_tokens(long)) < ask_mod.prompt_budget(8192)
+    calls: list[dict[str, Any]] = []
+
+    def llm(system: str, user: str, **kw: Any) -> str:
+        calls.append({"system": system, **kw})
+        return "Sam said prices rose [Budget chat @ 01:15]."
+    out = ask_mod.ask(svc.repo, llm, "explain the pricing report discussion in detail", today=TODAY)
+    assert calls[0]["max_out"] == ask_mod.ANSWER_TOKENS_DETAIL and calls[0]["system"] == ask_mod.ASK_PROMPT_DETAIL
+    assert out["prompt_tokens"] <= ask_mod.prompt_budget(ask_mod.ASK_CTX, ask_mod.ANSWER_TOKENS_DETAIL)
+    ask_mod.ask(svc.repo, llm, "what about the pricing report?", today=TODAY)
+    assert "max_out" not in calls[1] and calls[1]["system"] == ask_mod.ASK_PROMPT

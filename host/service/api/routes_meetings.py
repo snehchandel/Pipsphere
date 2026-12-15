@@ -89,7 +89,8 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
     keep = (body.save or bool(body.chat_id)) and getattr(req.state, "app_key", None) is None
     history = [t.model_dump() for t in body.history]
     if keep and body.chat_id:
-        history = chat_history(s.chats.history(body.chat_id, last=2 * 4)) or history
+        # enough turns to find the meeting the chat named (ADR-070); the prompt still sends only the last few
+        history = chat_history(s.chats.history(body.chat_id, last=2 * 12)) or history
     try:
         scope = s.meetings.scope_ids(body.topic or "", body.person or "", body.series or "")
         out = await asyncio.to_thread(s.meetings.ask, body.question, body.engine, body.meeting_id, history, scope)
@@ -103,7 +104,8 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
         out["chat_id"] = s.chats.append(body.chat_id, [
             {"who": "you", "text": body.question},
             {"who": "pip", "text": str(out.get("answer") or ""), "engine": out.get("engine", ""),
-             "sources": out.get("sources") or [], "corrections": out.get("corrections") or []}],
+             "sources": out.get("sources") or [], "corrections": out.get("corrections") or [],
+             "scope": out.get("scope")}],
             title=body.question, kind="meeting")
     return out
 

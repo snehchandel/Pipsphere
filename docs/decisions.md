@@ -1474,3 +1474,22 @@ often the small model reports changes that were only discussed (the check pass i
   zoom; overlapping blocks share lanes per overlap cluster. The Notes format bar is docked under the page's bar.
   Brain Dump's plan panel appears only while planning or with a plan. Meeting transcripts are one line per line.
 - **Not changed:** data, the host API, the 1-bit device UI, the device mirror, meeting speaker colours.
+
+## ADR-070 — Ask AI: a meeting named once stays the chat's subject; detailed answers
+- **Why:** in a chat that began "…in the Orbit monthly review, the last meeting we had", the third question ("what
+  were the comments about pricing in detail") searched every meeting and answered from an older handover that talked
+  about pricing more. A meeting carried over only when a question held a follow-up word ("it", "that", "there"…) and only
+  from the question just before; the second question had stayed by luck ("were *there* any"). Answers were also
+  held to "at most 6 sentences" from ~900-character passages, too thin to explain a discussion.
+- **Choice:** `chat_scope()` walks the chat back to the newest question that named meetings (a title, "the last
+  meeting", an @mention) and keeps them whatever words the new question uses, until a question names another meeting
+  or dates, or widens ("across all meetings", "in other calls", "anywhere": `WIDEN`), which also ends the carry for
+  later questions. The model is told "This conversation is about …", the answer carries `scope` and the app shows
+  "Still in <meeting> from earlier in this chat - ask about all meetings to search them all". "there" left the
+  follow-up words. The saved chat sends its last 12 turns so the named meeting is found (the prompt still holds 4).
+  Detail words ("in detail", "explain", "tell me more", "walk me through": `DETAIL`) switch to `ASK_PROMPT_DETAIL`
+  (the discussion in order: who raised it and why, replies, numbers and reasons, what was decided or left open, each
+  point cited), passages of ~2000 characters / 6 turns a side, and 1600 answer tokens (the material's room shrinks
+  by the same amount, `prompt_budget(num_ctx, answer_tokens)`; `num_ctx` stays 8192 so Ollama does not reload). Every
+  answer now says who said what (4-8 sentences by default). Kimi gets the same scope and instructions.
+- **Not changed:** retrieval inside the scoped meeting, the 8k context, citations.

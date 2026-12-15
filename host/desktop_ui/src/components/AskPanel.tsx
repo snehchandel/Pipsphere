@@ -39,6 +39,16 @@ function Corrections({ items }: { items: AskCorrection[] }) {
   );
 }
 
+/** "Still in “Orbit Monthly Review” from earlier in this chat": the meeting a question kept without naming it. */
+function CarriedScope({ meetings }: { meetings: string[] }) {
+  return (
+    <p className="text-xs text-muted" aria-label="Meetings this answer kept to">
+      Still in {meetings.map((m, i) => <span key={m}>{i > 0 && ", "}<span className="font-semibold text-ink">{m}</span></span>)}
+      {" "}from earlier in this chat - ask about “all meetings” to search them all.
+    </p>
+  );
+}
+
 function engineName(e?: string) {
   return !e ? "" : e === "kimi" || !e.startsWith("local/") ? "Kimi" : "this PC";
 }
@@ -97,6 +107,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
           ) : (
             <li key={i} aria-label="Answer" className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 text-sm">
               {(l.corrections?.length ?? 0) > 0 && <Corrections items={l.corrections!} />}
+              {l.scope?.carried && l.scope.meetings.length > 0 && <CarriedScope meetings={l.scope.meetings} />}
               <p className="whitespace-pre-line leading-relaxed">{l.text}</p>
               {(l.sources?.length ?? 0) > 0 && <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted">Sources · open the meeting there</p>

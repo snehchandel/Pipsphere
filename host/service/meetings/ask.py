@@ -54,7 +54,8 @@ up very was we were what when where which while who whom why will with would you
 say says tell talked talk discussed discuss anything something did does someone anyone ok okay please know thing
 things get got go going went like also there's what's who's mention mentions mentioned mentioning saying talking
 speaking spoke""".split())
-FOLLOW = set("it its that this those these they them he she him her his there then which one ones".split())
+# "there" is left out: "were there any ..." is a new question (the meeting a chat named carries anyway, ADR-070)
+FOLLOW = set("it its that this those these they them he she him her his then which one ones".split())
 OUTCOME = re.compile(r"\b(take ?aways?|outcomes?|decid\w*|decisions?|agreed?|agreements?|action items?|actions?|"
                      r"to-?dos?|next steps?|follow[- ]?ups?|summar\w*|recap|overview|highlights?|key points?|"
                      r"conclu\w*|owners?|deadlines?|due|open questions?|happened|status)\b", re.I)
@@ -82,14 +83,31 @@ with a "## Meeting title" line; its notes come first, then transcript lines "[mm
 Cite every fact as [Meeting title @ mm:ss] using the time of the transcript line, or [Meeting title] for a fact
 from the notes. Use the meeting title exactly as written after "##". If the material does not contain the answer,
 say so in one sentence - never guess. Meetings are listed oldest first: when they disagree, the most recent one is
-the current state - say what changed. An item marked "(replaced later ...)" is no longer current. Be brief: at most
-6 sentences or a short list, unless the question asks for more (a full list, a recap). Plain text, no markdown
-headings."""
+the current state - say what changed. An item marked "(replaced later ...)" is no longer current. Say who said
+what. Keep it to a short paragraph or a short list (about 4-8 sentences), unless the question asks for more (a full
+list, a recap). Plain text, no markdown headings."""
+# "in detail", "explain", "tell me more" (ADR-070): longer answer, wider passages, the discussion laid out
+ASK_PROMPT_DETAIL = ASK_PROMPT.replace(
+    """Say who said
+what. Keep it to a short paragraph or a short list (about 4-8 sentences), unless the question asks for more (a full
+list, a recap).""",
+    """The question asks
+for detail: explain the discussion in the order it happened - who raised the point and why, what others said in
+reply, the numbers, reasons and examples given, and what was decided or left open. Use several short paragraphs or a
+list, one cited point at a time; quote a few words when the exact wording matters. Only what the material holds -
+never pad.""")
+DETAIL = re.compile(r"\b(?:in detail|detailed|details|more detail|elaborate|explain\w*|expand on|walk me through|in depth|"
+                    r"deep dive|tell me more|more about|more info\w*|full picture|what exactly|everything (?:that )?was said|"
+                    r"the whole (?:discussion|conversation))\b", re.I)
+# a question that leaves the meeting named earlier in the chat (ADR-070): "across all meetings", "in other calls"
+WIDEN = re.compile(r"\b(?:all|every|any|other|each|another|different)\s+(?:of\s+(?:my|our|the)\s+)?(?:meetings?|calls?)\b|"
+                   r"\bacross\b|\belsewhere\b|\banywhere\b|\bin general\b", re.I)
 
 # local AI: one fixed context size for every question, so Ollama keeps the model loaded between questions (a new
 # num_ctx reloads it) and the KV cache of the material can be reused by a follow-up
 ASK_CTX = 8192
 ANSWER_TOKENS = 800        # room for the answer (num_predict)
+ANSWER_TOKENS_DETAIL = 1600  # ... when the question asks for detail (DETAIL)
 MARGIN = 0.06              # of the context: chat template, tokenizer surprises
 CHARS_PER_TOKEN = 3.0      # pessimistic for English transcripts (measured 3.3-4.4); other scripts count 1 per char
 HISTORY_TURNS = 4          # earlier questions + answers sent with a follow-up
@@ -98,6 +116,8 @@ HISTORY_SHARE = 0.2        # the conversation so far takes at most this share of
 MAX_MEETINGS = 5           # routed meetings whose notes and passages may be read
 WINDOW_CHARS = 900         # a passage: the matching turn grown with its neighbours up to about this size
 NEIGHBOURS = 3             # ... and at most this many turns on each side
+WINDOW_CHARS_DETAIL = 2000  # a detailed question reads more of the talk around each match
+NEIGHBOURS_DETAIL = 6
 TURN_CHARS = 700           # one very long turn is cut
 CARD_CHARS = 1400          # one meeting's notes (more when the question asks for outcomes)
 RECENT_FALLBACK = 5        # a question no word of which matches reads the newest summarised meetings' notes
@@ -123,9 +143,9 @@ def est_tokens(text: str) -> int:
     return math.ceil((len(text) - other) / CHARS_PER_TOKEN) + other
 
 
-def prompt_budget(num_ctx: int) -> int:
+def prompt_budget(num_ctx: int, answer_tokens: int = ANSWER_TOKENS) -> int:
     """Tokens the whole prompt (instructions + material + conversation + question) may use."""
-    return num_ctx - ANSWER_TOKENS - int(num_ctx * MARGIN)
+    return num_ctx - answer_tokens - int(num_ctx * MARGIN)
 
 
 # ---- the question, rewritten without a model ------------------------------------------------------------------
@@ -222,6 +242,25 @@ def written_date(q: str, today: date) -> date | None:
         if m := re.search(rf"\b{ordinal} (?:of )?{mon}\b(?:,? (20\d\d)\b)?", q):
             return _day(int(m.group(2)) if m.group(2) else None, i + 1, int(m.group(1)), today)
     return None
+
+
+def chat_scope(earlier: History, pool: list[dict[str, Any]]) -> tuple[list[str], Focus | None]:
+    """The meeting(s) this chat is about (ADR-070): the newest earlier question that named one - by title, "the last
+    meeting" or an @mention - whatever words the questions after it use. A question that widened the search ("across
+    all meetings") or named dates ends the carry."""
+    for h in reversed(earlier):
+        q = str(h.get("question") or "")
+        if WIDEN.search(q):
+            return [], None
+        mentioned = mentions_in(q, pool)
+        plain = strip_mentions(q, mentioned[2])
+        titled = mentioned[1] or titles_asked(plain, pool)
+        focus = focus_asked(plain)
+        if titled or focus:
+            return titled, focus
+        if DATE_TEXT.search(plain):
+            return [], None
+    return [], None
 
 
 def follow_up(question: str) -> bool:
@@ -534,6 +573,8 @@ class Retrieval:
         self.titled: list[str] = []                      # meetings the question names by title
         self.span: tuple[date, date] | None = None       # the date range the question names
         self.corrections: list[dict[str, str]] = []      # typos read as something else (ADR-068), shown to the user
+        self.carried = False                             # the meetings come from earlier in the chat (ADR-070)
+        self.detail = False                              # the question asks for detail (DETAIL)
 
 
 
@@ -654,6 +695,12 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
     fix_titles: list[tuple[str, str]] = []
     fix_people: list[tuple[str, str]] = []
     titled = m_meetings or titles_asked(plain, pool, fix_titles)
+    r.detail = bool(DETAIL.search(plain))
+    # a meeting named earlier in the chat stays the subject until a question names another, dates, or widens
+    if earlier and not (titled or focus or span or WIDEN.search(plain)):
+        c_titled, c_focus = chat_scope(earlier, pool)
+        if c_titled or c_focus:
+            titled, focus, r.carried = c_titled, c_focus, True
     r.people = list(dict.fromkeys(m_people + people_asked(plain, pool, not_names(plain, focus, titled),
                                                           known=repo.has_term, fixes=fix_people)))
     if leans:
@@ -774,7 +821,8 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
                 h["gain"] = 1.0 / (RRF_K + rank + 1)
             mine.sort(key=lambda h: -float(h.get("score") or 0.0))
             hits += [{"start_s": float(h["start_s"]), "gain": 1.0 / (RRF_K + rank + 1)} for rank, h in enumerate(mine)]
-        r.windows[m["id"]] = _windows(repo, m, hits, terms)
+        r.windows[m["id"]] = _windows(repo, m, hits, terms, *((WINDOW_CHARS_DETAIL, NEIGHBOURS_DETAIL) if r.detail
+                                                                 else (WINDOW_CHARS, NEIGHBOURS)))
     return r
 
 
@@ -793,9 +841,9 @@ def _cut(text: str, terms: list[str]) -> str:
     return "… " + (piece.rsplit(" ", 1)[0] + " …" if start + TURN_CHARS < len(text) else piece)
 
 
-def _windows(repo: MeetingRepo, m: dict[str, Any], hits: list[dict[str, Any]],
-             terms: list[str]) -> list[dict[str, Any]]:
-    """Each matching turn grown into a passage (up to NEIGHBOURS turns each side and about WINDOW_CHARS), a turn
+def _windows(repo: MeetingRepo, m: dict[str, Any], hits: list[dict[str, Any]], terms: list[str],
+             window_chars: int = WINDOW_CHARS, neighbours: int = NEIGHBOURS) -> list[dict[str, Any]]:
+    """Each matching turn grown into a passage (up to `neighbours` turns each side and about `window_chars`), a turn
     already in a better passage skipped, then reranked by how many of the question's words a passage holds."""
     if not hits:
         return []
@@ -813,11 +861,11 @@ def _windows(repo: MeetingRepo, m: dict[str, Any], hits: list[dict[str, Any]],
             continue
         lo = hi = i
         total = size[i]
-        for _ in range(NEIGHBOURS):
-            if lo > 0 and lo - 1 not in taken and total + size[lo - 1] <= WINDOW_CHARS:
+        for _ in range(neighbours):
+            if lo > 0 and lo - 1 not in taken and total + size[lo - 1] <= window_chars:
                 lo -= 1
                 total += size[lo]
-            if hi < len(turns) - 1 and hi + 1 not in taken and total + size[hi + 1] <= WINDOW_CHARS:
+            if hi < len(turns) - 1 and hi + 1 not in taken and total + size[hi + 1] <= window_chars:
                 hi += 1
                 total += size[hi]
         taken.update(range(lo, hi + 1))
@@ -929,15 +977,17 @@ def hints(r: Retrieval) -> str:
     """What was settled before the search, told to the model in one or two lines (empty if nothing was)."""
     out = []
     pinned = [m for m in r.meetings if m["id"] in r.focus]
+    subject = "This conversation" if r.carried else "The question"
     if pinned:
         which = "the most recent meeting" if len(pinned) == 1 else f"the {len(pinned)} most recent meetings"
         who = f" with {', '.join(r.people)}" if r.people else ""
         named = "; ".join(f'"{r.labels[m["id"]]}" recorded {_date_of(m)}' for m in pinned)
-        out.append(f"(The question is about {which}{who}: {named}. Answer from it.)")
+        out.append(f"({subject} is about {which}{who}: {named}. Answer from it.)")
     elif r.titled:
         named = "; ".join(f'"{r.labels[m["id"]]}" recorded {_date_of(m)}' for m in r.meetings if m["id"] in r.titled)
         these = "this meeting" if len(r.titled) == 1 else "these meetings"
-        out.append(f"(The question names {these}: {named}. Answer from {'it' if len(r.titled) == 1 else 'them'}.)")
+        verb = "is about" if r.carried else "names"
+        out.append(f"({subject} {verb} {these}: {named}. Answer from {'it' if len(r.titled) == 1 else 'them'}.)")
     elif r.span and r.meetings:
         a, b = r.span
         when = f"on {a.isoformat()}" if a == b else f"between {a.isoformat()} and {b.isoformat()}"
@@ -948,13 +998,29 @@ def hints(r: Retrieval) -> str:
     return "\n".join(out) + "\n\n" if out else ""
 
 
+def system_prompt(r: Retrieval) -> str:
+    return ASK_PROMPT_DETAIL if r.detail else ASK_PROMPT
+
+
+def answer_tokens(r: Retrieval) -> int:
+    return ANSWER_TOKENS_DETAIL if r.detail else ANSWER_TOKENS
+
+
+def scope_of(r: Retrieval) -> dict[str, Any]:
+    """What the answer was limited to, for the app to show (ADR-070): the meetings a question or the chat named."""
+    ids = r.focus or r.titled
+    return {"meetings": [r.labels.get(m["id"], m["title"]) for m in r.meetings if m["id"] in ids],
+            "carried": r.carried, "detail": r.detail}
+
+
 def build_prompt(r: Retrieval, question: str, history: History | None, num_ctx: int = ASK_CTX,
-                 system: str = ASK_PROMPT) -> tuple[str, list[dict[str, Any]], int]:
+                 system: str | None = None) -> tuple[str, list[dict[str, Any]], int]:
     """(user message, sources read, tokens of the whole prompt) - never more than prompt_budget(num_ctx).
 
     Units are taken best first (best meeting's card, its best passage, the next meeting's card ...) while they fit;
     then laid out meetings oldest first, card before passages in time order (a stable prefix for the KV cache)."""
-    budget = prompt_budget(num_ctx)
+    system = system or system_prompt(r)
+    budget = prompt_budget(num_ctx, answer_tokens(r))
     tail = f"Question: {question}"
     earlier = history_block(history, int(budget * HISTORY_SHARE))
     fixed = (est_tokens(system) + est_tokens("Material:\n\n\n") + est_tokens(earlier) + est_tokens(tail) + 8
@@ -1024,17 +1090,18 @@ def ask(repo: MeetingRepo, llm: Callable[..., str], question: str, history: Hist
     user, read, tokens = build_prompt(r, question, history, num_ctx)
     if not read:
         return {"answer": NOT_FOUND, "sources": [], "context_chars": 0, "prompt_tokens": 0}
+    system, extra = system_prompt(r), ({"max_out": ANSWER_TOKENS_DETAIL} if r.detail else {})
     try:
-        answer = llm(ASK_PROMPT, user)
+        answer = llm(system, user, **extra)
     except LocalAIError as e:
         if "context" not in str(e).lower():
             raise
         # Ollama had less room than asked for (another model loaded, a server-side limit): half the room, once
         user, read, tokens = build_prompt(r, question, history, num_ctx // 2)
-        answer = llm(ASK_PROMPT, user)
+        answer = llm(system, user, **extra)
     return {"answer": answer, "sources": cited_sources(repo, answer, read), "context_chars": len(user),
             "prompt_tokens": tokens, "meetings_read": len({s["meeting_id"] for s in read}),
-            "fallback": r.fallback, "related": len(r.related), "corrections": r.corrections}
+            "fallback": r.fallback, "related": len(r.related), "corrections": r.corrections, "scope": scope_of(r)}
 
 
 def gather_full(repo: MeetingRepo, question: str, history: History | None = None, meeting_id: str | None = None,
@@ -1045,6 +1112,8 @@ def gather_full(repo: MeetingRepo, question: str, history: History | None = None
     r = retrieve(repo, question, history, meeting_id, today, max_meetings=KIMI_MEETINGS, **find)
     if found is not None:
         found["corrections"] = r.corrections
+        found["system"] = system_prompt(r)
+        found["scope"] = scope_of(r)
     blocks: list[tuple[str, str]] = []
     sources: list[dict[str, Any]] = []
     used = 0
@@ -1078,10 +1147,11 @@ def ask_full(repo: MeetingRepo, llm: TextLLM, question: str, history: History | 
     if not read:
         return {"answer": NOT_FOUND, "sources": [], "context_chars": 0, "prompt_tokens": 0}
     user = f"Material:\n{material}\n\n{history_block(history)}Question: {question}"
-    answer = llm(ASK_PROMPT, user)
+    system = str(found.get("system") or ASK_PROMPT)
+    answer = llm(system, user)
     return {"answer": answer, "sources": cited_sources(repo, answer, read), "context_chars": len(user),
-            "prompt_tokens": est_tokens(ASK_PROMPT) + est_tokens(user), "meetings_read": len(read),
-            "corrections": found.get("corrections", [])}
+            "prompt_tokens": est_tokens(system) + est_tokens(user), "meetings_read": len(read),
+            "corrections": found.get("corrections", []), "scope": found.get("scope")}
 
 
 # ---- citations -> source buttons ---------------------------------------------------------------------------------

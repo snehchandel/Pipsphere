@@ -38,6 +38,11 @@ def _lines(raw: Any) -> list[dict[str, Any]]:
                      for x in ln["corrections"][:8] if isinstance(x, dict) and x.get("typed") and x.get("used")]
             if fixes:
                 line["corrections"] = fixes
+        sc = ln.get("scope")
+        if isinstance(sc, dict) and line["who"] == "pip" and sc.get("carried"):  # kept from earlier (ADR-070)
+            names = [str(x)[:120] for x in (sc.get("meetings") or [])[:5] if str(x).strip()]
+            if names:
+                line["scope"] = {"meetings": names, "carried": True, "detail": bool(sc.get("detail"))}
         out.append(line)
     return out[-MAX_LINES:]
 

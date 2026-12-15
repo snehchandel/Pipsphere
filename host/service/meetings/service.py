@@ -1462,10 +1462,10 @@ class MeetingService:
             raise RuntimeError("local AI is not set up")
         local = self.local_ai
 
-        def llm_local(sys: str, user: str) -> str:
-            # one context size for every question: Ollama keeps the model (and the material's KV cache) loaded
-            return str(local.chat_text(sys, user, "meeting_question", max_out=ask_mod.ANSWER_TOKENS,
-                                       num_ctx=ask_mod.ASK_CTX))
+        def llm_local(sys: str, user: str, max_out: int = ask_mod.ANSWER_TOKENS) -> str:
+            # one context size for every question: Ollama keeps the model (and the material's KV cache) loaded;
+            # a detailed question only gets more room for the answer (ADR-070)
+            return str(local.chat_text(sys, user, "meeting_question", max_out=max_out, num_ctx=ask_mod.ASK_CTX))
         out = ask_mod.ask(self.repo, llm_local, question, history, meeting_id, **find)
         out["engine"] = local.engine
         return out
