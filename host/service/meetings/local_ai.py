@@ -152,6 +152,32 @@ class LocalAI:
         return self._chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
                           purpose, None, max_out, num_ctx).strip()
 
+    def embed(self, texts: list[str], model: str, purpose: str = "meeting_embed") -> list[list[float]]:
+        """One vector per text from an embedding model (Ollama /api/embed; long texts are cut by Ollama)."""
+        if not texts:
+            return []
+        try:
+            r = self.client.post(f"{self.base_url}/api/embed", json={
+                "model": model, "input": texts, "truncate": True, "keep_alive": KEEP_ALIVE}, timeout=120.0)
+        except httpx.HTTPError as e:
+            raise LocalAIError(f"local AI unreachable ({type(e).__name__})") from e
+        if r.status_code >= 400:
+            raise LocalAIError(f"embedding with {model} failed (HTTP {r.status_code})")
+        try:
+            data = r.json()
+            vecs = [[float(x) for x in v] for v in data["embeddings"]]
+        except (ValueError, KeyError, TypeError) as e:
+            raise LocalAIError("local AI returned no embeddings") from e
+        if len(vecs) != len(texts):
+            raise LocalAIError("local AI returned the wrong number of embeddings")
+        if self.on_usage:
+            try:
+                self.on_usage(f"local/{model}", purpose, {"prompt_tokens": int(data.get("prompt_eval_count") or 0),
+                                                          "completion_tokens": 0})
+            except Exception:
+                log.exception("recording local AI usage failed")
+        return vecs
+
     def unload(self) -> None:
         """Free the model's (V)RAM now instead of after KEEP_ALIVE (best effort)."""
         try:

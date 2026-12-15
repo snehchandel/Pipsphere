@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from service.device.link import DeviceLink
 from service.meetings.service import MeetingService
+from service.notes.recording import NoteRecorder
 from service.planner.local_rule import LocalRulePlanner
 from service.protocol import Frame, FrameType
 from service.speech import spoken_activity
@@ -100,6 +101,35 @@ def test_wake_word_then_meeting_turns_the_stream_into_a_recording(manager, tmp_p
     assert m["status"] == "READY" and m["duration_s"] == pytest.approx(3.7, abs=0.05)  # nothing heard was lost
     assert not voice.streams and manager.active_task() is None  # not treated as a brain dump
     assert "voice_stream" not in manager.snapshot()
+
+
+class _NoteSTT:  # test double: what the note recorder hears in the whole recording
+    def transcribe_segments(self, audio, on_segment=None):  # type: ignore[no-untyped-def]
+        return [(0.0, 1.0, "Note. The shed needs a new roof before winter.")]
+
+
+def test_wake_word_then_note_records_with_no_pause_limit(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """'Hi ESP... Note' hands the stream to the note recorder (no pause cut-off, no limit), as Meeting does."""
+    voice, link, _ = _rig(manager, tmp_path, PhasedSTT("Note.", "Note. The shed needs a new roof."))
+    made: list[str] = []
+    voice.note_recorder = NoteRecorder(tmp_path / "notes_audio", _NoteSTT(),
+                                       lambda text, progress: (made.append(text), {"id": "note_1", "title": "Shed"})[1],
+                                       lambda k, p: None)
+    head = _speech(0.7, 1.0)  # "Note." then a pause
+    _send(link, 23, head)
+    _until(lambda: voice.note_recorder.owns(23))
+    snap = manager.snapshot()
+    assert (snap["voice_stream"], snap["voice_activity"]) == (23, "NOTE")  # PIP switches to its note screen
+    assert voice.last["status"] == "NOTE" and manager.overlay != "LISTENING"
+    # a long thinking pause, then more: all of it is the note
+    tail = bytes(16000 * 2 * 8) + _speech(2.0)
+    _send(link, 23, tail, first=len(head) // 640, start=False)
+    _end(link, 23, 0)
+    _until(lambda: bool(made))
+    assert made == ["The shed needs a new roof before winter."]  # the name is not part of the note
+    assert not voice.streams and manager.active_task() is None  # not planned
+    wav = tmp_path / "notes_audio" / "note_1.wav"
+    assert abs((wav.stat().st_size - 44) / 32000 - (len(head) + len(tail)) / 32000) < 0.05  # nothing heard was lost
 
 
 def test_wake_word_then_alarms_plans_with_the_alarms_activity(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]

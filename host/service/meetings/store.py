@@ -92,6 +92,8 @@ class MeetingRepo:
         if summary.get("summary"):
             rows.append(("summary", 0.0, "", summary["summary"]))
         rows += [("decision", 0.0, "", d) for d in summary.get("decisions") or []]
+        rows += [("change", 0.0, "", f"{c.get('area') or 'other'}: {c['change']}")
+                 for c in summary.get("changes") or [] if isinstance(c, dict) and c.get("change")]
         for a in summary.get("action_items") or []:
             rows.append(("action", 0.0, a.get("owner") or "", a["task"] + (f" (due {a['due']})" if a.get("due") else "")))
         if summary.get("topics"):

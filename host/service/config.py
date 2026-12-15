@@ -122,6 +122,43 @@ class Settings(BaseSettings):
                 pass
         self.save_prefs(link_token=hexed)
 
+    def relay_key(self) -> bytes | None:
+        """Key that lets this PC park at the PIP relay (ADR-065; OS keyring, prefs file when the keyring is off)."""
+        hexed = ""
+        if self.pip_use_keyring:
+            try:
+                import keyring
+
+                hexed = keyring.get_password(KEYRING_SERVICE, "PIP_RELAY_KEY") or ""
+            except Exception:
+                hexed = ""
+        if not hexed:
+            hexed = str(self.prefs().get("relay_key") or "")
+        try:
+            key = bytes.fromhex(hexed)
+        except ValueError:
+            return None
+        return key if len(key) >= 16 else None
+
+    def set_relay_key(self, key: bytes | None) -> None:
+        hexed = key.hex() if key else ""
+        if self.pip_use_keyring:
+            try:
+                import keyring
+
+                if hexed:
+                    keyring.set_password(KEYRING_SERVICE, "PIP_RELAY_KEY", hexed)
+                else:
+                    try:
+                        keyring.delete_password(KEYRING_SERVICE, "PIP_RELAY_KEY")
+                    except keyring.errors.PasswordDeleteError:
+                        pass
+                self.save_prefs(relay_key="")
+                return
+            except Exception:
+                pass
+        self.save_prefs(relay_key=hexed)
+
     def wifi_hosts(self) -> list[str]:
         """Where to find PIP on the LAN: last IP it reported, then its mDNS name."""
         net = self.prefs().get("device_net") or {}

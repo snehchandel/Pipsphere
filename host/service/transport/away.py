@@ -10,6 +10,10 @@ travels in an AES-256-GCM record, so whatever relays the TCP stream sees neither
   K = HMAC(token, "PIP-AWAY-1" | nonce_d | nonce_p); up (PIP->PC) = HMAC(K, "up"), down (PC->PIP) = HMAC(K, "down")
   record = len(u16 LE) | AES-256-GCM(key, iv = counter(u64 LE) | 0000, aad = the 2 length bytes) | tag(16)
 
+Relay mode (ADR-065): instead of listening, the PC dials OUT to a relay on an always-on server (tools/pip_relay.py)
+and keeps one connection "parked" there; PIP dials the relay too, and the relay joins the two. The handshake and
+records above then run end to end through it, unchanged.
+
 The device side is firmware/main/net_link.c."""
 from __future__ import annotations
 
@@ -37,6 +41,27 @@ MAX_HANDSHAKES = 4  # concurrent half-open connections (the port is on the inter
 
 # () -> (enabled, listen port, link token or None)
 AwayConfig = Callable[[], tuple[bool, int, bytes | None]]
+# () -> (relay hosts tried in order, relay port, relay key) in relay mode, else None
+RelayConfig = Callable[[], tuple[list[str], int, bytes] | None]
+
+RELAY_MAGIC = b"PIPRELAY1"
+RELAY_PARKED, RELAY_JOINED, RELAY_PING = b"\x02", b"\x01", b"\x00"
+RELAY_LOST_S = 60  # no ping from the relay this long: the parked connection is dead, dial again
+RELAY_BACKOFF = (2.0, 30.0)
+
+
+def relay_proof(key: bytes, nonce: bytes) -> bytes:
+    return _h(key, b"PIP-RELAY-PC" + nonce)
+
+
+def _recv_exact(sock: socket.socket, n: int) -> bytes:
+    out = bytearray()
+    while len(out) < n:
+        data = sock.recv(n - len(out))
+        if not data:
+            raise OSError("the relay closed the connection")
+        out += data
+    return bytes(out)
 
 
 def _h(key: bytes, msg: bytes) -> bytes:
@@ -150,6 +175,7 @@ def _read_frame(sock: socket.socket, buf: bytearray, deadline: float) -> Frame:
 def accept_handshake(sock: socket.socket, token: bytes, peer: str = "") -> SealedStream:
     """PC side of the handshake on a connection PIP dialed. Raises OSError unless PIP proves the token."""
     deadline, buf = time.monotonic() + HANDSHAKE_S, bytearray()
+    sock.settimeout(HANDSHAKE_S)
     hello = _read_frame(sock, buf, deadline)
     if hello.type != FrameType.AUTH_CHALLENGE or len(hello.payload) < 22:
         raise OSError("away link: no challenge")
@@ -166,10 +192,12 @@ def accept_handshake(sock: socket.socket, token: bytes, peer: str = "") -> Seale
 
 
 class AwayListener:
-    """Listens for PIP's away link while enabled; hands the newest authenticated connection to the transport."""
+    """Listens for PIP's away link while enabled (or, in relay mode, keeps a connection parked at the relay); hands
+    the newest authenticated connection to the transport."""
 
-    def __init__(self, config: AwayConfig) -> None:
+    def __init__(self, config: AwayConfig, relay: RelayConfig | None = None) -> None:
         self.config = config
+        self.relay = relay
         self._lock = threading.Lock()
         self._ready: SealedStream | None = None
         self._srv: socket.socket | None = None
@@ -178,7 +206,8 @@ class AwayListener:
         self._slots = threading.BoundedSemaphore(MAX_HANDSHAKES)
         self._thread: threading.Thread | None = None
         self.stats: dict[str, Any] = {"listening": False, "port": 0, "links": 0, "rejected": 0,
-                                      "last_link_at": None, "last_peer": "", "error": ""}
+                                      "last_link_at": None, "last_peer": "", "error": "", "mode": "listen",
+                                      "relay_connected": False, "relay_host": ""}
 
     def start(self) -> None:
         if self._thread is None:
@@ -213,8 +242,21 @@ class AwayListener:
         self.stats.update(listening=False)
 
     def _run(self) -> None:
+        backoff = RELAY_BACKOFF[0]
         while not self._stop.is_set():
             enabled, port, _ = self.config()
+            relay = self.relay() if (enabled and self.relay) else None
+            if relay:
+                self._close_srv()
+                self._port = 0
+                self.stats["mode"] = "relay"
+                if self._relay_cycle(*relay):
+                    backoff = RELAY_BACKOFF[0]
+                else:
+                    self._stop.wait(backoff)
+                    backoff = min(backoff * 2, RELAY_BACKOFF[1])
+                continue
+            self.stats.update(mode="listen", relay_connected=False, relay_host="")
             if not enabled or port != self._port:
                 self._close_srv()
                 self._port = 0
@@ -243,6 +285,63 @@ class AwayListener:
                 conn.close()
                 continue
             threading.Thread(target=self._handshake, args=(conn, f"{addr[0]}:{addr[1]}"), daemon=True).start()
+
+    def _relay_cycle(self, hosts: list[str], port: int, key: bytes) -> bool:
+        """Dial the relay (each host in turn), park there until PIP is joined to us, the relay goes quiet or the
+        setting changes. False when no host would take this PC (the caller backs off)."""
+        last = ""
+        for host in hosts:
+            try:
+                sock = socket.create_connection((host, port), timeout=5.0)
+            except OSError as e:
+                last = f"{host}:{port}: {e}"
+                continue
+            try:
+                sock.settimeout(5.0)
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                sock.sendall(RELAY_MAGIC)
+                sock.sendall(relay_proof(key, _recv_exact(sock, 16)))
+                if _recv_exact(sock, 1) != RELAY_PARKED:
+                    raise OSError("the relay answered something unexpected")
+            except OSError as e:
+                sock.close()
+                last = f"{host}:{port}: {e} (is the relay key the same on both sides?)"
+                continue
+            self.stats.update(relay_connected=True, relay_host=f"{host}:{port}", error="")
+            self._park(sock, host, (hosts, port, key))
+            return True
+        self.stats.update(relay_connected=False, relay_host="", error=f"cannot reach the relay: {last}")
+        return False
+
+    def _park(self, sock: socket.socket, host: str, cfg: tuple[list[str], int, bytes]) -> None:
+        sock.settimeout(1.0)
+        quiet = 0
+        try:
+            while not self._stop.is_set():
+                if not self.config()[0] or (self.relay() if self.relay else None) != cfg:
+                    break
+                try:
+                    b = sock.recv(1)
+                except TimeoutError:
+                    quiet += 1
+                    if quiet >= RELAY_LOST_S:
+                        log.info("away link: the relay went quiet, dialing again")
+                        break
+                    continue
+                if b == RELAY_PING:
+                    quiet = 0
+                    continue
+                if b == RELAY_JOINED and self._slots.acquire(blocking=False):
+                    threading.Thread(target=self._handshake, args=(sock, f"relay {host}"), daemon=True).start()
+                    sock = None  # type: ignore[assignment]  # the handshake owns it now
+                break  # closed by the relay, or junk
+        except OSError:
+            pass
+        finally:
+            self.stats["relay_connected"] = False
+            if sock is not None:
+                sock.close()
 
     def _handshake(self, conn: socket.socket, peer: str) -> None:
         try:

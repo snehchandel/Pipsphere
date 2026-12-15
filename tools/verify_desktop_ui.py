@@ -82,7 +82,10 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     stack.wait(lambda: stack.state()["active_task"], 5, "plan committed")
     log.append("desktop->device: brain dump parsed (steps/starter/parked/alarm) and accepted")
     page.goto(base + "/focus")  # Focus owns the step list and tools; Today shows the step in focus with its dial
-    page.get_by_role("button", name="Start", exact=True).click()  # Focus also has "Just start: 2 min"
+    just = page.get_by_role("button", name="Just start: 2 min")
+    just.wait_for()  # offered while the task has not begun...
+    page.get_by_role("button", name="Start", exact=True).click()
+    just.wait_for(state="detached")  # ...and gone once its timer has run
     stack.wait(lambda: stack.http.get("/api/v1/device/diagnostics").json()["diag"]["ui_state"] == "RUNNING", 6,
                "device RUNNING")
     png = stack.http.get("/api/v1/device/framebuffer.png").content
@@ -280,19 +283,20 @@ def tasks_board(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_role("button", name="Plant the tulips", exact=True).click()
     page.wait_for_url(f"**/tasks?open={t['id']}")
     page.get_by_label("Task: Plant the tulips").wait_for()
-    # a folder in the sidebar lists it
+    # its folder's page lists it (folders are no longer in the main sidebar: the Notes page keeps them)
     f = stack.http.post("/api/v1/folders", json={"name": "Garden"}).json()
     stack.http.patch(f"/api/v1/tasks/{t['id']}", json={"folder_id": f["id"]})
     page.goto(base + "/tasks")
-    page.get_by_role("link", name="Garden").click()
-    page.wait_for_url(f"**/folders/{f['id']}")
+    page.get_by_role("heading", name="Tasks").first.wait_for()
+    assert page.get_by_role("link", name="Garden").count() == 0
+    page.goto(base + f"/folders/{f['id']}")
     page.get_by_label("Tasks", exact=True).get_by_test_id("folder-task").filter(has_text="Plant the tulips").wait_for()
     page.screenshot(path=str(OUT / "1440x900/folder_page.png"), full_page=True)
     stack.http.delete(f"/api/v1/tasks/{t['id']}")
     stack.http.delete(f"/api/v1/folders/{f['id']}")
     page.evaluate("localStorage.removeItem('pip.tasks.view')")
     return ["tasks: made in the panel (description + tag), dragged To do -> In progress on the board, opened from Today,"
-            " listed in its sidebar folder"]
+            " listed on its folder page (no folders in the sidebar)"]
 
 
 def reminders_links(page: Page, stack: Stack, base: str) -> list[str]:
@@ -511,14 +515,15 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
 
 
 def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
-    """Just start: 2 min on the Focus timer (a parked thought for the inbox comes through the API), then Review: progress
+    """A 2-minute starter on the Focus timer and a parked thought for the inbox, both through the API (Just start only
+    shows before a task begins), then Review: progress
     without streaks, the weekly review (parked inbox emptied, an intention saved) and the end-of-day shutdown (where
     I left off + tomorrow's first thing with its time, nothing carried over)."""
     task = stack.state()["active_task"]
     assert task, "a task is in focus"
     tid = task["id"]
     page.goto(base + "/focus")
-    page.get_by_role("button", name="Just start: 2 min").click()
+    stack.http.post("/api/v1/unstick/starter", json={})
     def on_timer() -> str:  # the step on the timer ("" while the click is still on its way)
         st = stack.state()
         return next((s["title"] for s in (st["active_task"] or {}).get("steps", []) if s["id"] == st["active_step_id"]), "")
@@ -564,7 +569,7 @@ def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     assert stack.state()["active_task"]["id"] == tid  # nothing carried over
     page.screenshot(path=str(OUT / "1440x900/review_shutdown.png"), full_page=True)
     stack.http.delete(f"/api/v1/tasks/{first['id']}")
-    return ["focus: Just start: 2 min -> 2-minute starter on the timer",
+    return ["focus: Just start: 2 min offered before the task begins, hidden after; 2-minute starter on the timer",
             ("review: progress without streaks, weekly review (parked inbox emptied, intention saved), "
              "shutdown (left-off note, tomorrow 09:30 first thing, timer paused, nothing carried over)")]
 

@@ -737,18 +737,30 @@ int main(void)
     CHECK_EQ(C.last_payload[10], PIP_ACTIVITY_NOTE);
     gesture(&A, BTN_KEY, GEST_HOLD_END);
     CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
-    /* ...and "Hi ESP, note: ..." - the PC names the activity NOTE and PIP follows */
+    /* ...and "Hi ESP, note: ..." - the PC names the activity NOTE and the same stream becomes a voice note with no
+     * pause cut-off and no limit (1.15; before, a 5 s pause ended it mid-sentence), until KEY hold */
     A.m.state = UI_STATE_IDLE_READY;
     CHECK(app_voice_wake(&A));
     char jn[160];
     snprintf(jn, sizeof jn, "{\"rev\":102,\"ui_state\":\"LISTENING\",\"voice_stream\":%u,\"voice_activity\":\"NOTE\"}",
              (unsigned)A.stream_id);
+    int offs_wn = C.captures_off;
     frame(&A, PIP_UI_UPDATE, 0, 14300, jn);
-    CHECK(!A.voice_auto);
+    CHECK(!A.voice_auto && !A.hands_free);
     CHECK_EQ(A.m.voice_choice, UI_VOICE_NOTE);
-    CHECK(strcmp(A.m.toast, "Got it: Note - go ahead") == 0);
-    app_voice_end(&A);
-    CHECK_EQ(A.m.state, UI_STATE_TRANSCRIBING);
+    CHECK_EQ(A.m.state, UI_STATE_MEETING); /* the meeting screen, labelled Note */
+    CHECK(A.m.rec_note && A.note_max_s == 0);
+    CHECK(strcmp(A.m.toast, "Got it: recording a note") == 0);
+    app_voice_end(&A); /* the audio task's pause rule does not apply: still recording */
+    for (int k = 1; k <= 30; k++) {
+        frame(&A, PIP_HEARTBEAT, 0, (uint16_t)(14300 + k), NULL);
+        app_tick(&A, A.now_ms + 1000u);
+    }
+    CHECK_EQ(A.m.state, UI_STATE_MEETING);
+    CHECK_EQ(C.captures_off, offs_wn); /* capture never stopped */
+    gesture(&A, BTN_KEY, GEST_HOLD_START);
+    CHECK(A.m.state != UI_STATE_MEETING && !A.m.rec_note);
+    CHECK_EQ(C.captures_off, offs_wn + 1);
     A.m.state = UI_STATE_IDLE_READY;
     lt_stop(&A.timer);
 

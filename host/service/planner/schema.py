@@ -150,6 +150,17 @@ class ActionItem(BaseModel):
     mine: bool = False            # owned by the user (Settings -> Meetings -> your name)
 
 
+CHANGE_AREAS = ("data", "tracking", "audience", "schedule", "metric", "other")
+
+
+class ChangeItem(BaseModel):
+    """A technical change agreed or made in the meeting (ADR-064): a field added to a data extension or table, a
+    suppression/exclusion rule, a filter, a send or automation schedule, a tracking tag, a metric or report formula."""
+    area: str = Field(default="other", pattern="^(data|tracking|audience|schedule|metric|other)$")
+    change: str = Field(min_length=3, max_length=300)
+    said_at: str | None = Field(default=None, max_length=10)
+
+
 class MeetingSummary(BaseModel):
     """A meeting's summary - made on this PC by default (meetings/summarize.py) or by Kimi on request."""
     title: str = Field(min_length=2, max_length=80)
@@ -159,3 +170,4 @@ class MeetingSummary(BaseModel):
     topics: list[str] = Field(default_factory=list)  # subjects discussed: Obsidian links + search
     key_points: list[str] = Field(default_factory=list)  # "[mm:ss] who - what", in meeting order
     outcome: str = Field(default="", max_length=600)  # how the meeting ended: what was concluded or agreed
+    changes: list[ChangeItem] = Field(default_factory=list)  # data / tracking / report changes (careful + long)

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..meetings import models as model_catalog
+from ..meetings.aliases import BUILTIN as BUILTIN_ALIASES
 from ..meetings.graph import build_graph
 from ..meetings.handoff import PROMPT as SUMMARY_PROMPT
 from ..meetings.local_ai import LocalAIError
@@ -63,6 +64,10 @@ class AskIn(BaseModel):
     # the app keeps the conversation as a chat under Recent (chats.py): `save` starts one, `chat_id` continues it
     save: bool = False
     chat_id: str | None = Field(default=None, max_length=80)
+    # only the meetings of one topic, person or series (picked in Meetings -> Graph, ADR-064)
+    topic: str | None = Field(default=None, max_length=120)
+    person: str | None = Field(default=None, max_length=120)
+    series: str | None = Field(default=None, max_length=120)
 
 
 def chat_history(lines: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -86,7 +91,8 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
     if keep and body.chat_id:
         history = chat_history(s.chats.history(body.chat_id, last=2 * 4)) or history
     try:
-        out = await asyncio.to_thread(s.meetings.ask, body.question, body.engine, body.meeting_id, history)
+        scope = s.meetings.scope_ids(body.topic or "", body.person or "", body.series or "")
+        out = await asyncio.to_thread(s.meetings.ask, body.question, body.engine, body.meeting_id, history, scope)
     except LocalAIError as e:
         raise HTTPException(503, f"Local AI couldn't answer: {e}") from e
     except PlannerError as e:
@@ -588,6 +594,10 @@ def _meeting_settings(req: Request) -> dict[str, Any]:
             "recordings_dir": str(s.meetings.dir), "recordings_dir_default": str(s.meetings.data_dir / "meetings"),
             "recordings_dir_custom": bool(p.get("recordings_dir")), "can_pick_folder": s.pick_folder is not None,
             "local_ai": s.local_ai.status(),
+            "search": {"aliases": list(p.get("search_aliases") or []),
+                       "aliases_builtin": bool(p.get("search_aliases_builtin", True)),
+                       "builtin_groups": [" = ".join(g) for g in BUILTIN_ALIASES],
+                       "vectors": s.meetings.vectors.status() if s.meetings.vectors else None},
             "obsidian": {"vault": vault, "folder": str(p.get("obsidian_folder") or DEFAULT_FOLDER),
                          "enabled": s.vault() is not None, "detected": detected_vaults()}}
 
@@ -609,6 +619,11 @@ class MeetingSettingsIn(BaseModel):
     summary_template: str | None = Field(default=None, min_length=1, max_length=40)
     recordings_dir: str | None = Field(default=None, max_length=400)  # "" = back to the default folder
     move_existing: bool = False  # also move the recordings already made into the new folder
+    # search (ADR-064): alias groups, one per line ("PO = purchase order"); built-in groups on/off; by meaning
+    search_aliases: list[str] | None = Field(default=None, max_length=200)
+    search_aliases_builtin: bool | None = None
+    search_vectors: bool | None = None
+    embed_model: str | None = Field(default=None, min_length=2, max_length=80, pattern=r"^[\w.:/-]+$")
 
 
 @router.put("/settings/meetings")
@@ -654,6 +669,19 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
     if body.my_name is not None:
         s.settings.save_prefs(my_name=" ".join(body.my_name.split()) or "")
         threading.Thread(target=s.meetings.reenrich_all, name="pip-mine", daemon=True).start()
+    if body.search_aliases is not None:
+        lines = [" ".join(str(x).split())[:300] for x in body.search_aliases]
+        s.settings.save_prefs(search_aliases=[x for x in lines if x])
+    if body.search_aliases_builtin is not None:
+        s.settings.save_prefs(search_aliases_builtin=body.search_aliases_builtin)
+    if body.search_vectors is not None or body.embed_model is not None:
+        if body.search_vectors is not None:
+            s.settings.save_prefs(search_vectors=body.search_vectors)
+        if body.embed_model is not None:
+            s.settings.save_prefs(embed_model=body.embed_model)
+        if s.meetings.vectors is not None:
+            s.meetings.vectors.forget_ready()
+            threading.Thread(target=s.meetings.backfill_vectors, name="pip-vectors", daemon=True).start()
     if vault_changed and s.vault() is not None:  # write every meeting there now, in the background
         threading.Thread(target=s.meetings.sync_vault_all, name="pip-vault-sync", daemon=True).start()
     return _meeting_settings(req)
@@ -713,7 +741,15 @@ def pull_local_model(req: Request, body: PullIn | None = None) -> dict[str, Any]
     if not s.local_ai.status()["running"]:
         raise HTTPException(409, "Ollama is not running on this PC - install it from ollama.com first")
     use = bool(body and body.use)
-    if not s.local_ai.pull(model, on_done=(lambda m: s.settings.save_prefs(local_ai_model=m)) if use else None):
+
+    def done(m: str) -> None:
+        if use:
+            s.settings.save_prefs(local_ai_model=m)
+        if s.meetings.vectors is not None and model_catalog.same_model(m, s.embed_model()):
+            s.meetings.vectors.forget_ready()  # the embedding model arrived: index every meeting for search
+            s.meetings.backfill_vectors()
+
+    if not s.local_ai.pull(model, on_done=done):
         raise HTTPException(409, "a download is already running")
     return local_models(req)
 

@@ -307,6 +307,9 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
           <ul className="list-disc space-y-1 pl-5">{s.key_points?.map((k, i) => <li key={i}>{stamp(k, seek)}</li>)}</ul></section>}
       <H>Key decisions</H>
       {s.decisions.length ? <ul className="list-disc space-y-0.5 pl-5">{s.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul> : <p className="text-muted">None recorded.</p>}
+      {(s.changes?.length ?? 0) > 0 && <section><H>Data, tracking and report changes</H>
+        <ul className="list-disc space-y-0.5 pl-5">{s.changes!.map((c, i) => <li key={i}>
+          <span className="font-semibold">{c.area}</span>: {c.said_at ? stamp(`[${c.said_at}] ${c.change}`, seek) : c.change}</li>)}</ul></section>}
       <div className="mt-5 flex items-center gap-2"><h3 className="text-base font-bold">Action items</h3>
         {s.action_items.length > 0 && <Button size="sm" variant={triage ? "primary" : "ghost"} className="ml-auto" onClick={() => setTriage((t) => !t)}>
           {triage ? "Done planning" : "Plan these…"}</Button>}</div>

@@ -1,8 +1,10 @@
 """Long voice notes on PIP's microphone (ADR-054): to disk, transcribed in pieces, tidied in parts, started from the app."""
 from __future__ import annotations
 
+import json
 import struct
 import time
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +20,7 @@ from service.meetings.local_ai import LocalAI
 from service.meetings.service import wav_header
 from service.notes.recording import WINDOW_S, NoteRecorder, quiet_cut
 from service.notes.store import NoteStore
-from service.notes.voice import PART_CHARS, VoiceNotes, parts
+from service.notes.voice import PART_CHARS, VoiceNotes, parts, summary_ok
 from service.protocol.frames import AckStatus, Activity, FrameType
 from service.speech.pipeline import VoicePipeline
 from service.storage.db import Database
@@ -193,6 +195,109 @@ def test_long_text_is_tidied_part_by_part(tmp_path) -> None:  # type: ignore[no-
         assert "900" not in kept["body_md"] and kept["body_md"].startswith("The blue shed needs a new roof")
     finally:
         ollama.close()
+
+
+def _audio_file(path: Path, seconds: float = 2.0, rate: int = 44100, channels: int = 2) -> Path:
+    """A WAV like a phone or a PC would save it (not 16 kHz mono), so the upload is really converted."""
+    t = np.arange(int(seconds * rate)) / rate
+    tone = (np.sin(2 * np.pi * 220 * t) * 6000).astype("<i2")
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(np.repeat(tone, channels).tobytes())
+    return path
+
+
+def test_an_uploaded_audio_file_becomes_a_note_with_a_summary(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    ollama = FakeOllama()
+    try:
+        db = Database(str(tmp_path / "t.db"))
+        store = NoteStore(db)
+        folder = store.add_folder("Lectures")
+        vn = VoiceNotes(store, TagRepo(db), LocalAI(ollama.url, model="gemma4:e4b"), mode=lambda: "local",
+                        vocabulary=list, topics=list)
+        events: list[tuple[str, dict[str, Any]]] = []
+        rec = NoteRecorder(tmp_path / "notes_audio", _Pieces(["The shed roof leaks. Buy tar on Saturday. Call Ana."]),
+                           lambda text, progress, source="pip", **kw: vn.make(text, source, progress=progress, **kw),
+                           lambda k, p: events.append((k, dict(p))))
+        st = rec.import_file(_audio_file(tmp_path / "Shed memo.wav"), "Shed memo", folder["id"])
+        assert st["state"] == "transcribing" and st["source"] == "upload" and st["seconds"] == pytest.approx(2.0, abs=0.05)
+        _until(lambda: rec.status["state"] == "saved")
+        note = store.get(rec.status["note_id"])
+        assert note is not None and note["source"] == "upload" and note["folder_id"] == folder["id"]
+        assert note["body_md"].startswith("## Summary\n\n- The shed roof leaks.\n- Buy tar on Saturday.\n\n---\n\n")
+        assert "- Call Ana." in note["body_md"]  # the whole recording is still on the page, under the summary
+        assert note["raw_transcript"] == "The shed roof leaks. Buy tar on Saturday. Call Ana."
+        audio = tmp_path / "notes_audio"
+        assert (audio / f"{note['id']}.wav").exists() and not list(audio.glob("rec-*"))  # WAV kept, options gone
+        states = [p["state"] for k, p in events if k == "note_recording"]
+        assert "summarizing" in states and all(p.get("name") == "Shed memo" for k, p in events if k == "note_recording")
+        assert ("notes_updated", {"id": note["id"], "source": "upload"}) in events
+    finally:
+        ollama.close()
+
+
+def test_a_summary_says_only_what_was_said(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    said = "The shed roof leaks. Buy tar on Saturday."
+    assert summary_ok(said, ["The shed roof leaks."]) == (True, "")
+    assert not summary_ok(said, ["Tar costs 900 pounds."])[0]
+    ollama = FakeOllama()
+    try:
+        db = Database(str(tmp_path / "t.db"))
+        vn = VoiceNotes(NoteStore(db), TagRepo(db), LocalAI(ollama.url, model="gemma4:e4b"), mode=lambda: "local",
+                        vocabulary=list, topics=list)
+        sentence = "The blue shed needs a new roof before the rain comes. "
+        points, why = vn.summarize(sentence * (PART_CHARS // len(sentence) * 2 + 5))
+        assert why == "" and points == ["The blue shed needs a new roof before the rain comes."] * 6  # two a part, merged
+        assert len(ollama.chats) == 4  # three parts, then their points merged
+        ollama.reply = {"points": ["Tar costs 900 pounds."]}
+        assert vn.summarize(said) == ([], "summary not used (the number 900 was never said)")
+        off = VoiceNotes(NoteStore(db), TagRepo(db), None, mode=lambda: "off", vocabulary=list, topics=list)
+        assert off.summarize(said) == ([], "local AI is off for voice notes")
+    finally:
+        ollama.close()
+
+
+def test_an_upload_the_pc_stopped_in_the_middle_of_is_finished_the_same_way(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    folder = tmp_path / "notes_audio"
+    folder.mkdir()
+    left = folder / "rec-20261208-101500-upload.wav"
+    left.write_bytes(wav_header(SR * 2 * 3) + bytes(SR * 2 * 3))
+    left.with_suffix(".json").write_text(json.dumps({"source": "upload", "folder_id": "fld_1", "summarize": True,
+                                                     "name": "Memo"}), encoding="utf-8")
+    calls: list[dict[str, Any]] = []
+
+    def make(text: str, progress: Any, **kw: Any) -> dict[str, Any]:
+        calls.append({"text": text, **kw})
+        return {"id": "note_9", "title": "Memo"}
+    rec = NoteRecorder(folder, _Pieces(["The ladder is in the garage."]), make, lambda k, p: None)
+    rec.recover()
+    _until(lambda: rec.status["state"] == "saved")
+    assert calls == [{"text": "The ladder is in the garage.", "source": "upload", "folder_id": "fld_1", "summarize": True}]
+    assert rec.status["source"] == "upload" and not left.with_suffix(".json").exists()
+
+
+def test_notes_import_api(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                 pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"),
+                 pip_tutorial=False)
+    with TestClient(create_app(s)) as c:
+        services = c.app.state.services  # type: ignore[attr-defined]
+        services.note_recorder.stt = _Pieces(["Ask the vet about the cat's jab."])
+        wav = _audio_file(tmp_path / "vet.wav", 1.5, 48000, 1).read_bytes()
+        assert c.post("/api/v1/notes/import?filename=vet.wav", content=b"").status_code == 422
+        bad = c.post("/api/v1/notes/import?filename=vet.mp3", content=b"this is not audio at all" * 40)
+        assert bad.status_code == 422 and "Couldn't read" in bad.json()["detail"]
+        assert c.post("/api/v1/notes/import?filename=vet.wav&folder_id=nope", content=wav).status_code == 404
+        r = c.post("/api/v1/notes/import?filename=vet.wav", content=wav)
+        assert r.status_code == 200 and r.json()["source"] == "upload" and r.json()["name"] == "vet"
+        _until(lambda: services.note_recorder.status["state"] == "saved")
+        st = c.get("/api/v1/notes/record").json()
+        # the tests' local AI is a closed port: the note is made from the words, with no summary, never by Kimi
+        assert st["state"] == "saved" and "no summary" in st["engine_note"]
+        note = c.get(f"/api/v1/notes/{st['note_id']}").json()
+        assert note["source"] == "upload" and "jab" in note["body_md"] and note["recording_seconds"] == 2
 
 
 def test_note_streams_go_to_the_recorder(manager) -> None:  # type: ignore[no-untyped-def]

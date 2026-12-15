@@ -10,6 +10,13 @@ Layout (inside the vault, folder "PIP Meetings" by default):
 Links make the graph: people become [[Ana]] (named speakers only - "Speaker 01" is not a person), the day becomes
 [[2026-11-25]] (Obsidian's daily note), topics from the summary and the user's own vocabulary become [[Q3 budget]].
 
+Hubs (ADR-064): every topic gets a note of its own, `Topics/<topic>.md`, and every recurring series
+`Series/<name> (series).md`. A hub lists the newest state first: current decisions and data/tracking/report
+changes, then the ones a later meeting replaced (struck through, pointing at the newer meeting), open action items
+and the meetings, newest first. Topic wordings joined across meetings (links.py / graph.py) are one hub with the
+other wordings as Obsidian `aliases`. Meeting notes carry `series`, `projects` (the user's own vocabulary terms the
+meeting mentions), `status` and `changes` in their frontmatter.
+
 The summary note is small on purpose: an assistant answering a question reads the index (one line per meeting),
 then the few meeting notes that matter, and opens a transcript only for the exact wording - far fewer tokens than
 reading transcripts. PIP rewrites only what it generated: everything under the "My notes" marker is the user's,
@@ -21,9 +28,12 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .export import _local, clock, speaker_turns
+
+if TYPE_CHECKING:
+    from .links import Links
 
 DEFAULT_FOLDER = "PIP Meetings"
 MARK = "%% PIP: everything below this line is yours - PIP never changes it %%"
@@ -58,18 +68,51 @@ def note_stem(meeting: dict[str, Any]) -> str:
     return safe_name(f"{start.strftime('%Y-%m-%d %H%M') + ' ' if start else ''}{meeting['title']}", 90)
 
 
-def topics_for(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabulary: list[str]) -> list[str]:
-    """The summary's topics, plus the user's own vocabulary words that come up in the meeting (not people)."""
+def projects_for(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabulary: list[str]) -> list[str]:
+    """The user's own vocabulary words (their projects, systems, clients) that come up in the meeting, not people."""
     people = {sp["name"].lower() for sp in meeting.get("speakers", [])}
+    text = " ".join(s["text"] for s in segments) + " " + json.dumps(meeting.get("summary") or {})
+    return [w for w in dict.fromkeys(vocabulary)
+            if w.lower() not in people and re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.I)][:12]
+
+
+def topics_for(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabulary: list[str],
+               links: Links | None = None) -> list[str]:
+    """The summary's topics (named after their joined subject when `links` knows it, so every meeting links the
+    same hub), plus the user's own vocabulary words that come up in the meeting (not people)."""
+    people = {sp["name"].lower() for sp in meeting.get("speakers", [])}
+    subject = {w.lower(): name for name, ws in (links.aliases if links else {}).items() for w in ws}
     out: dict[str, str] = {}
     for t in (meeting.get("summary") or {}).get("topics") or []:
+        t = subject.get(t.lower(), t)
         if t.lower() not in people:
             out.setdefault(t.lower(), t)
-    text = " ".join(s["text"] for s in segments) + " " + json.dumps(meeting.get("summary") or {})
-    for w in vocabulary:
-        if w.lower() not in people and re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.I):
-            out.setdefault(w.lower(), w)
+    for w in projects_for(meeting, segments, vocabulary):
+        out.setdefault(w.lower(), w)
     return list(out.values())[:12]
+
+
+def status_of(meeting: dict[str, Any]) -> str:
+    """archived | open (action items left) | done | transcribed (no summary yet)."""
+    if meeting.get("archived"):
+        return "archived"
+    summary = meeting.get("summary")
+    if not summary:
+        return "transcribed"
+    left = [a for a in summary.get("action_items") or [] if not a.get("done") and a.get("status") != "dismissed"]
+    return "open" if left else "done"
+
+
+def series_link(name: str) -> str:
+    return link(f"{name} (series)")
+
+
+def _replaced_md(later: dict[str, str] | None, links: Links | None) -> str:
+    if not later or links is None:
+        return ""
+    newer = links.meetings.get(later["meeting_id"]) or {}
+    ref = f"[[{Path(newer['vault_note']).stem}|{later['title']}]]" if newer.get("vault_note") else later["title"]
+    return f" → replaced {later['date']} in {ref}: {later['text']}"
 
 
 STATUS_NOTE = {"task": "task in PIP", "reminder": "reminder in PIP", "parked": "parked in PIP", "dismissed": "dismissed"}
@@ -92,14 +135,17 @@ def _action_line(a: dict[str, Any], done: bool) -> str:
 
 
 def render_note(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabulary: list[str],
-                transcript: str | None = None, mine: str = "") -> str:
+                transcript: str | None = None, mine: str = "", links: Links | None = None) -> str:
     """The meeting note. `transcript` = stem of the separate transcript note; None puts the transcript inline
-    (the single-file Markdown download)."""
+    (the single-file Markdown download). `links`: series, joined topic names and replaced items (links.py)."""
     start = _local(meeting.get("started_at"), meeting["timezone"])
     end = _local(meeting.get("ended_at"), meeting["timezone"])
     summary = meeting.get("summary") or {}
     people = [sp["name"] for sp in meeting.get("speakers", []) if is_person(sp["name"])]
-    topics = topics_for(meeting, segments, vocabulary)
+    topics = topics_for(meeting, segments, vocabulary, links)
+    projects = projects_for(meeting, segments, vocabulary)
+    series = links.series.get(meeting["id"]) if links else None
+    changes = [c for c in summary.get("changes") or [] if isinstance(c, dict) and c.get("change")]
     actions = summary.get("action_items") or []
     fm = ["---", "type: meeting", f"title: {q(meeting['title'])}"]
     if start:
@@ -109,6 +155,12 @@ def render_note(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabul
     fm.append(f"duration_min: {round(meeting.get('duration_s', 0) / 60)}")
     fm += ["attendees:", *[f"  - {q(link(p))}" for p in people]] if people else ["attendees: []"]
     fm += ["topics:", *[f"  - {q(link(t))}" for t in topics]] if topics else ["topics: []"]
+    fm += ["projects:", *[f"  - {q(link(t))}" for t in projects]] if projects else ["projects: []"]
+    if series:
+        fm.append(f"series: {q(series_link(series))}")
+    fm.append(f"status: {status_of(meeting)}")
+    if changes:
+        fm.append(f"changes: {len(changes)}")
     fm += ["tags:", "  - meeting", "  - pip"]
     if meeting.get("archived"):
         fm.append("archived: true")
@@ -129,6 +181,8 @@ def render_note(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabul
     md += [" · ".join(facts), ""]
     if topics:
         md += ["Topics: " + ", ".join(link(t) for t in topics), ""]
+    if series:
+        md += [f"Series: {series_link(series)}", ""]
     if summary:
         md += ["## Summary", "", summary.get("summary", ""), ""]
         if summary.get("outcome"):
@@ -140,7 +194,14 @@ def render_note(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabul
         if summary.get("key_points"):
             md += ["## Key points", "", *[f"- {k}" for k in summary["key_points"]], ""]
         if summary.get("decisions"):
-            md += ["## Decisions", "", *[f"- {d}" for d in summary["decisions"]], ""]
+            md += ["## Decisions", "", *[f"- {d}" + _replaced_md(links.superseded_by(meeting["id"], str(d))
+                                                                 if links else None, links)
+                                         for d in summary["decisions"]], ""]
+        if changes:
+            md += ["## Data, tracking and report changes", "",
+                   *[f"- **{c.get('area') or 'other'}**: {c['change']}" + (f" ({c['said_at']})" if c.get("said_at") else "")
+                     + _replaced_md(links.superseded_by(meeting["id"], str(c["change"])) if links else None, links)
+                     for c in changes], ""]
         if actions:
             md += ["## Action items", "", *[_action_line(a, bool(a.get("done"))) for a in actions], ""]
     elif meeting.get("summary_status") in ("QUEUED", "SUMMARIZING"):
@@ -208,6 +269,69 @@ def render_actions(meetings: list[dict[str, Any]], now: datetime) -> str:
                       "## Open", "", *(open_ or ["Nothing open."]), "", "## Done", "", *(done or ["Nothing yet."])]) + "\n"
 
 
+def _about(name: str, text: str, aliases: list[str]) -> bool:
+    """An item belongs on a topic's hub when it shares a content word with the topic (or one of its wordings)."""
+    from .graph import core
+
+    words = set().union(*(core(x) for x in [name, *aliases]))
+    return bool(words & core(text))
+
+
+def render_hub(kind: str, name: str, meetings: list[dict[str, Any]], links: Links, now: datetime,
+               aliases: list[str], mine: str = "") -> str:
+    """A topic or series hub: the newest state first (ADR-064)."""
+    rows = sorted(meetings, key=lambda m: str(m.get("started_at") or ""), reverse=True)
+
+    def ref(m: dict[str, Any]) -> str:
+        return f"[[{Path(m['vault_note']).stem}|{m['title'].replace('|', '/').replace(']', ')')}]]"
+
+    def day(m: dict[str, Any]) -> str:
+        start = _local(m.get("started_at"), m.get("timezone") or "UTC")
+        return start.date().isoformat() if start else ""
+
+    def mine_item(text: str) -> bool:  # a series hub takes everything; a topic hub what is about the topic
+        return kind == "series" or _about(name, text, aliases)
+
+    current, replaced, open_items = [], [], []
+    for m in rows:
+        sm = m.get("summary") or {}
+        items = [("decision", str(d)) for d in sm.get("decisions") or []]
+        items += [(f"{c.get('area') or 'other'} change", str(c["change"])) for c in sm.get("changes") or []
+                  if isinstance(c, dict) and c.get("change")]
+        for what, text in items:
+            if not mine_item(text):
+                continue
+            later = links.superseded_by(m["id"], text)
+            if later:
+                replaced.append(f"- ~~{text}~~ ({what}, {day(m)}, {ref(m)}){_replaced_md(later, links)} #superseded")
+            else:
+                current.append(f"- {text} ({what}, {day(m)}, {ref(m)})")
+        for a in sm.get("action_items") or []:
+            if not a.get("done") and a.get("status") != "dismissed" and mine_item(str(a.get("task") or "")):
+                owner = f" — {a['owner']}" if a.get("owner") else ""
+                open_items.append(f"- [ ] {a['task']}{owner} ({day(m)}, {ref(m)})")
+    fm = ["---", f"type: pip-{kind}", f"title: {q(name)}"]
+    fm += ["aliases:", *[f"  - {q(a)}" for a in aliases]] if aliases else []
+    fm += [f"meetings: {len(rows)}", f"latest: {day(rows[0]) if rows else ''}", f"updated: {now.strftime('%Y-%m-%dT%H:%M')}",
+           "tags:", "  - pip", f"  - pip-{kind}", "---", ""]
+    what = "series of meetings" if kind == "series" else "topic"
+    md = [f"# {name}", "",
+          f"Every meeting about this {what}, newest first. Written by PIP: the current state comes first; decisions and "
+          "changes a later meeting replaced are struck through and point at the newer one (found by matching words, "
+          "so check the meeting when it matters).", ""]
+    md += ["## Current", "", *(current or ["Nothing decided or changed yet."]), ""]
+    if replaced:
+        md += ["## Replaced by a later meeting", "", *replaced, ""]
+    if open_items:
+        md += ["## Open action items", "", *open_items, ""]
+    md += ["## Meetings", ""]
+    for m in rows:
+        gist = _gist(m.get("summary"), 160)
+        md.append(f"- {day(m)} {ref(m)}" + (f" — {gist}" if gist else ""))
+    md += ["", "## My notes", "", MARK, mine.lstrip("\n") if mine.strip() else ""]
+    return "\n".join(fm + md).rstrip() + "\n"
+
+
 ABOUT = f"""---
 type: pip-readme
 ---
@@ -224,7 +348,9 @@ How to find things - also the cheapest order for an AI assistant reading this va
 4. [[Action items]]: every action item across meetings, open first.
 
 People are links (`[[Ana]]`) and so are topics and days (`[[2026-11-25]]`), so backlinks show every meeting
-with someone or about something. PIP rewrites its own notes when a meeting changes; text under the
+with someone or about something. Each topic has a hub in `Topics/` and each recurring series one in `Series/`:
+the current decisions and data/tracking/report changes first, newest first, then what a later meeting replaced -
+read a hub before older meetings to know the latest state. PIP rewrites its own notes when a meeting changes; text under the
 "{MARK}" line and ticked action items are kept.
 """
 
@@ -266,7 +392,8 @@ class ObsidianVault:
         stem = note_stem(meeting)
         return f"{self.folder}/{stem}.md", f"{self.folder}/Transcripts/{stem} (transcript).md"
 
-    def write_meeting(self, meeting: dict[str, Any], segments: list[dict[str, Any]], vocabulary: list[str]) -> tuple[str, set[str]]:
+    def write_meeting(self, meeting: dict[str, Any], segments: list[dict[str, Any]], vocabulary: list[str],
+                      links: Links | None = None) -> tuple[str, set[str]]:
         """Write (or rewrite) the meeting's note + transcript. Returns (note path relative to the vault, action items
         ticked in Obsidian, lower-cased). A renamed meeting moves its files when the new name is free."""
         rel, rel_t = self.paths(meeting)
@@ -283,15 +410,45 @@ class ObsidianVault:
             if a["task"].strip().lower() in ticked:
                 a["done"] = True
         _atomic_write(self.root / rel_t, render_transcript(meeting, segments, Path(rel).stem))
-        _atomic_write(self.root / rel, render_note(meeting, segments, vocabulary, Path(rel_t).stem, mine))
+        _atomic_write(self.root / rel, render_note(meeting, segments, vocabulary, Path(rel_t).stem, mine, links))
         return rel, ticked
 
-    def write_overview(self, meetings: list[dict[str, Any]], now: datetime) -> None:
-        """meetings: newest first, each with summary, speakers and vault_note."""
+    def write_overview(self, meetings: list[dict[str, Any]], now: datetime, links: Links | None = None) -> None:
+        """meetings: newest first, each with summary, speakers and vault_note. With `links`, the topic and series
+        hubs too."""
         listed = [m for m in meetings if m.get("vault_note") and not m.get("archived")]
         _atomic_write(self.dir / "Meetings index.md", render_index(listed, now))
         _atomic_write(self.dir / "Action items.md", render_actions(listed, now))
         _atomic_write(self.dir / "_About these notes.md", ABOUT)
+        if links is not None:
+            self.write_hubs(listed, now, links)
+
+    def write_hubs(self, listed: list[dict[str, Any]], now: datetime, links: Links) -> int:
+        """Topics/<topic>.md and Series/<name> (series).md for every subject and series with a written meeting.
+        Text under the marker stays the user's. Returns how many hubs were written."""
+        shown = {m["id"]: m for m in listed}
+        n = 0
+        subjects: dict[str, list[str]] = {}
+        for mid, names in links.subjects.items():
+            if mid in shown:
+                for name in names:
+                    subjects.setdefault(name, []).append(mid)
+        for name, mids in subjects.items():
+            path = self.dir / "Topics" / f"{safe_name(name, 60)}.md"
+            mine, _ = read_existing(path)
+            _atomic_write(path, render_hub("topic", name, [shown[i] for i in mids], links, now,
+                                           sorted(links.aliases.get(name, set()), key=str.lower), mine))
+            n += 1
+        series: dict[str, list[str]] = {}
+        for mid, name in links.series.items():
+            if mid in shown:
+                series.setdefault(name, []).append(mid)
+        for name, mids in series.items():
+            path = self.dir / "Series" / f"{safe_name(name + ' (series)', 70)}.md"
+            mine, _ = read_existing(path)
+            _atomic_write(path, render_hub("series", name, [shown[i] for i in mids], links, now, [], mine))
+            n += 1
+        return n
 
 
 def detected_vaults() -> list[str]:

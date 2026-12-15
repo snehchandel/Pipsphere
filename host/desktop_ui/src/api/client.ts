@@ -1,4 +1,4 @@
-import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder } from "./types";
+import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, AwaySave, WifiScan, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder, AskScope } from "./types";
 
 const BASE = "/api/v1";
 
@@ -118,9 +118,9 @@ export const api = {
   network: () => req<NetworkInfo>("GET", "/device/network"),
   setWifi: (ssid: string, password: string) => req<NetworkInfo>("PUT", "/device/wifi", { ssid, password }),
   forgetWifi: (ssid?: string) => req<NetworkInfo>("DELETE", ssid ? `/device/wifi?ssid=${encodeURIComponent(ssid)}` : "/device/wifi"),
+  wifiScan: () => req<WifiScan>("GET", "/device/wifi/scan"),
   away: () => req<AwayInfo>("GET", "/device/away"),
-  setAway: (enabled: boolean, host: string, port: number, listen_port: number, tls: boolean) =>
-    req<AwayInfo>("PUT", "/device/away", { enabled, host, port, listen_port, tls }),
+  setAway: (body: AwaySave) => req<AwayInfo>("PUT", "/device/away", body),
   wake: () => req<WakeInfo>("GET", "/device/wake"),
   setWake: (enabled: boolean, word: string) => req<WakeInfo>("PUT", "/device/wake", { enabled, word }),
   dayEnd: () => req<DayEndInfo>("GET", "/device/day"),
@@ -181,9 +181,10 @@ export const api = {
     req<MeetingSummary | { queued: boolean }>("POST", `/meetings/${id}/summarize?engine=${engine}`),
   searchMeetings: (q: string, meetingId?: string) => req<{ hits: MeetingHit[] }>("GET",
     `/meetings/search?q=${encodeURIComponent(q)}${meetingId ? `&meeting_id=${encodeURIComponent(meetingId)}` : ""}`),
-  /** Every meeting is searched; the conversation is kept as a chat under Recent (`chatId` continues one). */
-  askMeetings: (question: string, engine: "local" | "kimi", chatId: string | null = null) =>
-    req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, save: true, chat_id: chatId }),
+  /** Every meeting is searched (or only a topic's, person's or series' meetings: `scope`); the conversation is kept
+   *  as a chat under Recent (`chatId` continues one). */
+  askMeetings: (question: string, engine: "local" | "kimi", chatId: string | null = null, scope: AskScope = {}) =>
+    req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, save: true, chat_id: chatId, ...scope }),
   meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
@@ -191,7 +192,8 @@ export const api = {
   meetingSettings: () => req<MeetingSettings>("GET", "/settings/meetings"),
   setMeetingSettings: (body: { local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string; summary_template?: string;
     recordings_dir?: string; move_existing?: boolean;
-    summary_quality?: string; my_name?: string; speech_model?: string; transcript_cleanup?: boolean }) =>
+    summary_quality?: string; my_name?: string; speech_model?: string; transcript_cleanup?: boolean;
+    search_aliases?: string[]; search_aliases_builtin?: boolean; search_vectors?: boolean; embed_model?: string }) =>
     req<MeetingSettings>("PUT", "/settings/meetings", body),
   localModels: () => req<LocalModels>("GET", "/settings/local-ai/models"),
   pullLocalModel: (model: string, use: boolean) => req<LocalModels>("POST", "/settings/local-ai/pull", { model, use }),

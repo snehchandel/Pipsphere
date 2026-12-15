@@ -48,7 +48,9 @@ from ..tags import TagRepo
 from . import actions as act_mod
 from . import ask as ask_mod
 from . import diarize
+from . import links as links_mod
 from . import templates as tpl
+from .aliases import Aliases
 from .export import FORMATS, filename, render
 from .graph import topic_catalog
 from .handoff import handoff_md, parse_summary_md
@@ -57,6 +59,7 @@ from .obsidian import ObsidianVault
 from .store import MeetingRepo, speaker_label
 from .summarize import Yielded, clean, transcript_lines
 from .summarize import summarize as summarize_local
+from .vectors import VectorIndex
 from .voice_embed import MIN_S as VOICEPRINT_MIN_S
 from .voice_embed import VoiceEmbedder
 
@@ -332,7 +335,9 @@ class MeetingService:
                  voiceprints: VoiceEmbedder | None = None,
                  whisper_model: Callable[[], str] = lambda: "small.en",
                  parakeet_dir: Path | None = None,
-                 default_template: Callable[[], str] = lambda: tpl.DEFAULT) -> None:
+                 default_template: Callable[[], str] = lambda: tpl.DEFAULT,
+                 aliases: Callable[[], Aliases] = Aliases,
+                 vectors: VectorIndex | None = None) -> None:
         self.m = manager
         self.repo = MeetingRepo(manager.db)
         self.dir = data_dir / "meetings"
@@ -364,6 +369,11 @@ class MeetingService:
         self._busy = ""
         self._busy_kind = ""
         self._asking = 0  # questions being answered (Ollama) right now
+        self.aliases = aliases        # search aliases ("DE" = "data extension"), aliases.py
+        self.vectors = vectors        # search by meaning (vectors.py); None = FTS5 only
+        self._vq: list[str] = []      # meetings to (re)embed: lowest priority, after summaries
+        self._vectors_backfilled = False
+        self._links: tuple[tuple[Any, ...], links_mod.Links] | None = None
         self._llm_warm = False        # the local AI model may still be in (V)RAM
         self._lock = threading.RLock()
         self._vault_lock = threading.Lock()
@@ -548,7 +558,7 @@ class MeetingService:
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             with self._lock:
-                if self._q.unfinished_tasks == 0 and not self._sq and not self._busy:
+                if self._q.unfinished_tasks == 0 and not self._sq and not self._vq and not self._busy:
                     return True
             time.sleep(0.05)
         return False
@@ -589,9 +599,14 @@ class MeetingService:
         if smid:
             self._run_summary(smid)
             return True
+        with self._lock:
+            vmid = self._vq[0] if self._vq else ""
+        if vmid:
+            self._run_vectors(vmid)
+            return True
         if not self._wake.wait(IDLE_EXIT_S):
             with self._lock:
-                if self._q.empty() and not self._sq:
+                if self._q.empty() and not self._sq and not self._vq:
                     self.stt.unload()  # give the memory back until the next meeting
                     self._worker = None
                     return False
@@ -624,6 +639,87 @@ class MeetingService:
                 self.stt = usual
             self._busy = self._busy_kind = ""
             self._q.task_done()
+
+    # ---- search by meaning (vectors.py): background, lowest priority --------------------------------------
+    def enqueue_vectors(self, mid: str) -> None:
+        if self.vectors is None or not self.vectors.enabled():
+            return
+        with self._lock:
+            if mid not in self._vq:
+                self._vq.append(mid)
+        self._kick()
+
+    def backfill_vectors(self) -> int:
+        """Queue every finished meeting without vectors from the current model (after the model is downloaded)."""
+        if self.vectors is None or not self.vectors.ready():
+            return 0
+        self._vectors_backfilled = True
+        todo = self.vectors.missing([m["id"] for m in self.repo.with_status("READY")])
+        for mid in todo:
+            self.enqueue_vectors(mid)
+        return len(todo)
+
+    def _run_vectors(self, mid: str) -> None:
+        def drop() -> None:
+            with self._lock:
+                if mid in self._vq:
+                    self._vq.remove(mid)
+
+        def urgent() -> bool:  # transcriptions, summaries and voice commands always go first
+            with self._lock:
+                return not self._q.empty() or bool(self._sq) or self.voice_busy()
+
+        v = self.vectors
+        m = self.repo.get(mid)
+        if v is None or m is None or m["status"] != "READY" or not v.ready():
+            drop()
+            if v is not None and not v.ready():
+                with self._lock:
+                    self._vq.clear()  # no model: backfill_vectors() queues them again once it is there
+            return
+        if urgent():
+            if self.voice_busy() and self._q.empty() and not self._sq:
+                time.sleep(0.5)  # only a voice command is waiting: don't spin
+            return
+        self._busy, self._busy_kind = mid, "embed"
+        try:
+            if v.index(m, self.repo.segments(mid), urgent):
+                drop()
+        except LocalAIError as e:
+            log.info("meeting %s: embedding skipped: %s", mid, e)
+            v.forget_ready()
+            drop()
+        except Exception as e:
+            errors.report(self.m.db, "meetings", "Indexing a meeting for search failed", str(e), e, meeting=mid)
+            drop()
+        finally:
+            self._busy = self._busy_kind = ""
+
+    def links(self) -> links_mod.Links:
+        """Series, subjects and replaced items across meetings (links.py), rebuilt when a meeting changed."""
+        row = self.m.db.one("SELECT COUNT(*), MAX(updated_at) FROM meetings")
+        key = (tuple(row) if row else (), tuple(self.vocabulary()))
+        if self._links is None or self._links[0] != key:
+            people = [p["name"] for p in self.repo.profiles()]
+            self._links = (key, links_mod.build(self.repo.all_with_summaries(), self.vocabulary(), people))
+        return self._links[1]
+
+    def scope_ids(self, topic: str = "", person: str = "", series: str = "") -> set[str] | None:
+        """The meetings of a topic, a person or a series (picked in the graph); None = no scope given."""
+        if not (topic or person or series):
+            return None
+        ids: set[str] = set()
+        lk = self.links()
+        if topic:
+            ids |= set(lk.with_subject(topic))
+        if series:
+            ids |= set(lk.in_series(series))
+        if person:
+            who = person.strip().lower()
+            for m in lk.meetings.values():
+                if any(str(sp.get("name") or "").strip().lower() == who for sp in m.get("speakers") or []):
+                    ids.add(m["id"])
+        return ids
 
     def _run_summary(self, mid: str) -> None:
         """One local summary job. Leaves it queued (Yielded) when a transcription or a voice command needs the
@@ -708,7 +804,40 @@ class MeetingService:
                                      f"Context from the user (who, what, why - use it, don't quote it): {notes}" if notes else "",
                                      f"Spellings of names and terms: {', '.join(words)}" if words else "",
                                      f"Meeting date: {day.strftime('%A %Y-%m-%d')}",
-                                     self._known_topics(m)) if x)
+                                     self._known_topics(m), self._series_before(m)) if x)
+
+    def _series_before(self, m: dict[str, Any]) -> str:
+        """The previous summarised meeting of the same series (links.py), as background for this summary
+        (ADR-064): names, open threads and earlier decisions read right, and a changed decision can be seen as one.
+        The prompts still take every item from THIS transcript only; the check pass drops anything copied."""
+        try:
+            lk = self.links()
+            name = lk.series.get(m["id"])
+            if not name:
+                return ""
+            before = [lk.meetings[i] for i in lk.in_series(name)
+                      if i != m["id"] and lk.meetings[i].get("summary")
+                      and str(lk.meetings[i].get("started_at") or "") < str(m.get("started_at") or "")]
+        except Exception as e:  # never let the hint stop a summary
+            log.warning("series context failed: %s", e)
+            return ""
+        if not before:
+            return ""
+        prev = before[0]
+        sm = prev.get("summary") or {}
+        parts = [f"Outcome: {sm['outcome']}" if sm.get("outcome") else "",
+                 "Decisions: " + "; ".join(str(d) for d in (sm.get("decisions") or [])[:6]) if sm.get("decisions") else "",
+                 "Changes: " + "; ".join(str(c.get("change")) for c in (sm.get("changes") or [])[:6] if isinstance(c, dict))
+                 if sm.get("changes") else "",
+                 "Open action items: " + "; ".join(
+                     f"{a.get('task')}" + (f" ({a['owner']})" if a.get("owner") else "")
+                     for a in (sm.get("action_items") or [])[:8] if isinstance(a, dict) and not a.get("done"))
+                 if any(isinstance(a, dict) and not a.get("done") for a in sm.get("action_items") or []) else ""]
+        body = " ".join(x for x in parts if x)[:1200]
+        if not body:
+            return ""
+        return (f"Previous meeting in this series \"{name}\" ({str(prev.get('started_at') or '')[:10]}) - background "
+                f"only, not part of this transcript; list an item only if it is said again here: {body}")
 
     def _known_topics(self, m: dict[str, Any]) -> str:
         """The topic names earlier summaries used (graph.topic_catalog), so this summary joins them (ADR-037)."""
@@ -1225,6 +1354,9 @@ class MeetingService:
             self.repo.reindex(mid)
         except Exception as e:
             errors.report(self.m.db, "meetings", "Search index update failed", str(e), e, meeting=mid)
+        m = self.repo.get(mid)
+        if m is not None and m["status"] == "READY" and m.get("summary_status") not in ("QUEUED", "SUMMARIZING"):
+            self.enqueue_vectors(mid)
         self.sync_vault(mid)
 
     def sync_vault(self, mid: str, overview: bool = True) -> str | None:
@@ -1238,7 +1370,7 @@ class MeetingService:
             return None
         try:
             with self._vault_lock:
-                rel, ticked = vault.write_meeting(m, self.repo.segments(mid), self.vocabulary())
+                rel, ticked = vault.write_meeting(m, self.repo.segments(mid), self.vocabulary(), self.links())
                 updates: dict[str, Any] = {}
                 if rel != m.get("vault_note"):
                     updates["vault_note"] = rel
@@ -1248,7 +1380,7 @@ class MeetingService:
                 if updates:
                     self.repo.update(mid, **updates)
                 if overview:
-                    vault.write_overview(self.repo.all_with_summaries(), datetime.now(self.m.tz))
+                    vault.write_overview(self.repo.all_with_summaries(), datetime.now(self.m.tz), self.links())
             return rel
         except Exception as e:
             errors.report(self.m.db, "meetings", "Writing the meeting to Obsidian failed", str(e), e, meeting=mid)
@@ -1262,14 +1394,14 @@ class MeetingService:
         n = sum(1 for m in self.repo.with_status("READY") if self.sync_vault(m["id"], overview=False))
         try:
             with self._vault_lock:
-                vault.write_overview(self.repo.all_with_summaries(), datetime.now(self.m.tz))
+                vault.write_overview(self.repo.all_with_summaries(), datetime.now(self.m.tz), self.links())
         except Exception as e:
             errors.report(self.m.db, "meetings", "Writing the Obsidian index failed", str(e), e)
         return n
 
     # ---- questions + action items -----------------------------------------------------------------------
     def search(self, q: str, meeting_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
-        return ask_mod.search(self.repo, q, limit, meeting_id)
+        return ask_mod.search(self.repo, q, limit, meeting_id, self.aliases())
 
     def ai_busy(self) -> bool:
         """A local AI model is working right now (Parakeet/Whisper transcription, Ollama summary or question,
@@ -1277,17 +1409,28 @@ class MeetingService:
         return self._busy_kind in ("transcribe", "summarize", "voiceprints") or self._asking > 0
 
     def ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
-            history: list[dict[str, str]] | None = None) -> dict[str, Any]:
+            history: list[dict[str, str]] | None = None, scope: set[str] | None = None) -> dict[str, Any]:
         self._asking += 1
         try:
-            return self._ask(question, engine, meeting_id, history)
+            return self._ask(question, engine, meeting_id, history, scope)
         finally:
             self._asking -= 1
 
+    def _find(self, scope: set[str] | None) -> dict[str, Any]:
+        """retrieve()'s helpers: aliases, the cached links, and search by meaning when its model is there."""
+        vectors = None
+        if self.vectors is not None and self.vectors.ready():
+            if not self._vectors_backfilled:
+                self.backfill_vectors()
+            vectors = self.vectors.search
+        return {"aliases": self.aliases(), "links": self.links(), "vectors": vectors, "scope": scope}
+
     def _ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
-             history: list[dict[str, str]] | None = None) -> dict[str, Any]:
-        """Every meeting is searched (ADR-053); `meeting_id` (connected apps) narrows it to one. Local AI reads the
-        passages that fit its context; Kimi reads the relevant meetings whole."""
+             history: list[dict[str, str]] | None = None, scope: set[str] | None = None) -> dict[str, Any]:
+        """Every meeting is searched (ADR-053); `meeting_id` (connected apps) narrows it to one and `scope` (a topic,
+        person or series from the graph, ADR-064) to a set. Local AI reads the passages that fit its context; Kimi
+        reads the relevant meetings whole."""
+        find = self._find(scope)
         if engine == "kimi":
             if self.summarizer is None:
                 raise RuntimeError("no AI configured")
@@ -1295,7 +1438,7 @@ class MeetingService:
 
             def llm(sys: str, user: str) -> str:
                 return str(planner.chat_text(sys, user, "meeting_question"))
-            out = ask_mod.ask_full(self.repo, llm, question, history, meeting_id)
+            out = ask_mod.ask_full(self.repo, llm, question, history, meeting_id, **find)
             out["engine"] = str(getattr(planner, "model", "kimi"))
             return out
         if self.local_ai is None:
@@ -1306,7 +1449,7 @@ class MeetingService:
             # one context size for every question: Ollama keeps the model (and the material's KV cache) loaded
             return str(local.chat_text(sys, user, "meeting_question", max_out=ask_mod.ANSWER_TOKENS,
                                        num_ctx=ask_mod.ASK_CTX))
-        out = ask_mod.ask(self.repo, llm_local, question, history, meeting_id)
+        out = ask_mod.ask(self.repo, llm_local, question, history, meeting_id, **find)
         out["engine"] = local.engine
         return out
 
@@ -1538,7 +1681,7 @@ class MeetingService:
         if vault is not None:  # its note stays in the vault (it may hold the user's own notes); the index drops it
             try:
                 with self._vault_lock:
-                    vault.write_overview(self.repo.all_with_summaries(), datetime.now(self.m.tz))
+                    vault.write_overview(self.repo.all_with_summaries(), datetime.now(self.m.tz), self.links())
             except Exception as e:
                 errors.report(self.m.db, "meetings", "Writing the Obsidian index failed", str(e), e)
         self.notify("meeting_updated", {"id": mid, "status": "DELETED"})

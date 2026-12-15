@@ -104,6 +104,9 @@ class Scrubber:
         if isinstance(net, dict):
             literals |= {str(net.get(k) or "") for k in ("ssid", "ip", "host")}
         literals.add(str(prefs.get("away_host") or ""))
+        relays = prefs.get("away_relay_hosts") or []
+        if isinstance(relays, list):
+            literals |= {str(h) for h in relays}
         loc = prefs.get("weather_location") or {}
         if isinstance(loc, dict):
             names.add(str(loc.get("name") or ""))

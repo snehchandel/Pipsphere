@@ -1,20 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { ChatLine } from "../api/types";
+import type { AskScope, ChatLine } from "../api/types";
 import type { AskEngine } from "../components/AskPanel";
 import { AskPanel } from "../components/AskPanel";
 import { openChat, useChats } from "../lib/chats";
 
 /* A conversation about the meetings, on its own page (/meetings/ask, /meetings/ask/<chat>): the first answer saves
    it as a chat under Recent (host chats.py, kind "meeting"), and opening it there shows only this conversation.
-   A question typed on the Meetings page arrives in the navigation state and is asked once. */
+   A question typed on the Meetings page arrives in the navigation state and is asked once. A topic or person picked
+   in the graph arrives in the address (?topic=... / ?person=... / ?series=...) and narrows every question. */
+
+function scopeOf(search: string): { scope: AskScope; label: string } {
+  const p = new URLSearchParams(search);
+  const scope: AskScope = {};
+  for (const k of ["topic", "person", "series"] as const) {
+    const v = p.get(k);
+    if (v) scope[k] = v;
+  }
+  const label = scope.topic ?? scope.person ?? scope.series ?? "";
+  return { scope, label };
+}
 
 function Conversation({ id }: { id: string | null }) {
   const nav = useNavigate();
   const loc = useLocation();
   const { threads } = useChats();
-  const [title, setTitle] = useState(threads.find((t) => t.id === id)?.title ?? "Ask your meetings");
+  const { scope, label } = scopeOf(loc.search);
+  const [title, setTitle] = useState(threads.find((t) => t.id === id)?.title
+    ?? (label ? `Ask about ${label}` : "Ask your meetings"));
   // the first answer, handed over from the unsaved page when the chat got its id
   const [lines, setLines] = useState<ChatLine[]>(() => (loc.state as { lines?: ChatLine[] } | null)?.lines ?? []);
   const [pending, setPending] = useState<{ q: string; engine: AskEngine } | null>(null);
@@ -34,6 +48,7 @@ function Conversation({ id }: { id: string | null }) {
     }).catch(() => { if (alive) nav("/meetings", { replace: true }); });
     return () => { alive = false; };
   }, [id, nav]);
+  useEffect(() => () => openChat(null), []);  // left the page: nothing stays "open" under Recent
   // removed under Recent while open: back to the meetings
   useEffect(() => {
     if (!id) return;
@@ -47,13 +62,13 @@ function Conversation({ id }: { id: string | null }) {
     setError("");
     setBusy(true);
     try {
-      const r = await api.askMeetings(q, engine, id);
+      const r = await api.askMeetings(q, engine, id, scope);
       setLines((l) => [...l, { who: "you", text: q }, { who: "pip", text: r.answer, engine: r.engine, sources: r.sources }]);
       setPending(null);
       if (!id && r.chat_id) {
         setTitle(q);
         openChat(r.chat_id);
-        nav(`/meetings/ask/${encodeURIComponent(r.chat_id)}`, { replace: true, state: { lines: [{ who: "you", text: q },
+        nav(`/meetings/ask/${encodeURIComponent(r.chat_id)}${loc.search}`, { replace: true, state: { lines: [{ who: "you", text: q },
           { who: "pip", text: r.answer, engine: r.engine, sources: r.sources }] } });
       }
     } catch (e) {

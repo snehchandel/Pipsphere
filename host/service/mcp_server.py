@@ -130,9 +130,13 @@ def build(client: Client) -> MCPServer:
                          + f"\n  {h['snippet'].replace('**', '')}" for h in data["hits"])
 
     @mcp.tool()
-    async def ask_meetings(question: str, meeting_id: str | None = None, ctx: Context | None = None) -> str:
-        """Answer a question from the matching meeting passages, using the AI on this PC. Sources are listed."""
-        data = await _call(client(ctx), "POST", "/meetings/ask", json={"question": question, "meeting_id": meeting_id},
+    async def ask_meetings(question: str, meeting_id: str | None = None, topic: str | None = None,
+                           person: str | None = None, series: str | None = None,
+                           ctx: Context | None = None) -> str:
+        """Answer a question from the matching meeting passages, using the AI on this PC. Sources are listed.
+        Optionally only the meetings of one topic, person or recurring series."""
+        data = await _call(client(ctx), "POST", "/meetings/ask", json={
+            "question": question, "meeting_id": meeting_id, "topic": topic, "person": person, "series": series},
                            timeout=300)
         src = "; ".join(f"{s['title']}" + (f" @ {s['at']}" if s.get("at") else "") for s in data.get("sources", []))
         return data["answer"] + (f"\n\nSources: {src}" if src else "")

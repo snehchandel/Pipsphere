@@ -17,6 +17,12 @@ matters, chosen in milliseconds without any model call:
    reuses Ollama's KV cache instead of re-reading it.
 5. One call; the answer cites [Meeting @ mm:ss]; those citations become the source buttons.
 
+ADR-064 widened what step 2 finds: alias groups ("DE" = "data extension") search every form of a subject; an
+optional vector search (local embeddings, `vectors.py`) is fused with FTS5 by Reciprocal Rank Fusion, so a question
+in other words than the talk still finds it; meetings one link away (same series, shared topic) join after the ones
+that matched; a decision a later meeting replaced is marked as such; and a question no word of which matches reads
+the newest meetings' notes instead of giving up.
+
 No matching word and nothing to route by -> "not found" without a model call. If Ollama still reports that the
 prompt does not fit (it can have less room than asked for), the same question is rebuilt for half the room once.
 
@@ -24,6 +30,7 @@ Kimi (a large context window) gets the full relevant material instead: the route
 transcripts, up to `KIMI_CHARS`."""
 from __future__ import annotations
 
+import logging
 import math
 import re
 from collections.abc import Callable
@@ -31,9 +38,13 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from . import links as links_mod
+from .aliases import Aliases
 from .export import _local, clock, speaker_turns
 from .local_ai import LocalAIError
 from .store import MeetingRepo
+
+log = logging.getLogger("pip.meetings.ask")
 
 STOP = set("""a about above after again all am an and any are as at be been before being below between both but by
 can could did do does doing down during each few for from further had has have having he her here hers him his how
@@ -54,8 +65,10 @@ ASK_PROMPT = """You answer questions about the user's meetings using ONLY the ma
 with a "## Meeting title" line; its notes come first, then transcript lines "[mm:ss] Speaker: words".
 Cite every fact as [Meeting title @ mm:ss] using the time of the transcript line, or [Meeting title] for a fact
 from the notes. Use the meeting title exactly as written after "##". If the material does not contain the answer,
-say so in one sentence - never guess. Be brief: at most 6 sentences or a short list, unless the question asks
-for more (a full list, a recap). Plain text, no markdown headings."""
+say so in one sentence - never guess. Meetings are listed oldest first: when they disagree, the most recent one is
+the current state - say what changed. An item marked "(replaced later ...)" is no longer current. Be brief: at most
+6 sentences or a short list, unless the question asks for more (a full list, a recap). Plain text, no markdown
+headings."""
 
 # local AI: one fixed context size for every question, so Ollama keeps the model loaded between questions (a new
 # num_ctx reloads it) and the KV cache of the material can be reused by a follow-up
@@ -71,13 +84,19 @@ WINDOW_CHARS = 900         # a passage: the matching turn grown with its neighbo
 NEIGHBOURS = 3             # ... and at most this many turns on each side
 TURN_CHARS = 700           # one very long turn is cut
 CARD_CHARS = 1400          # one meeting's notes (more when the question asks for outcomes)
-RECENT_FALLBACK = 4        # outcome questions with no matching word read the newest meetings' notes
+RECENT_FALLBACK = 5        # a question no word of which matches reads the newest summarised meetings' notes
+RRF_K = 60                 # Reciprocal Rank Fusion constant (FTS5 ranks + vector ranks)
+NEIGHBOURS_ADDED = 2       # meetings one link away (series, shared topic) read after the ones that matched
+FALLBACK_NOTE = "(No meeting matched the question's words: these are the newest meetings' notes.)"
+DEFAULT_ALIASES = Aliases()
 
 # Kimi: the full relevant material (notes + whole transcripts), cut at about 50k tokens
 KIMI_CHARS = 200_000
 KIMI_MEETINGS = 8
 
 TextLLM = Callable[[str, str], str]  # (system, user) -> answer
+# (question) -> passages by meaning, best first: {meeting_id, kind ("turn" | "summary"), start_s, score}
+VectorSearch = Callable[[str], list[dict[str, Any]]]
 History = list[dict[str, str]]       # [{"question": ..., "answer": ...}, ...] oldest first
 
 
@@ -99,8 +118,28 @@ def words(text: str) -> list[str]:
     return list(dict.fromkeys(w for w in out if len(w) > 1 and w not in STOP))[:12]
 
 
-def fts_query(question: str, any_word: bool = False) -> str:
-    return (" OR " if any_word else " ").join(f'"{w}"' for w in words(question))
+def term_groups(question: str, aliases: Aliases | None = None) -> list[list[str]]:
+    """The question's search terms: each a list of forms that count as one ("data extension", "de"). Alias forms
+    are read first (a phrase is one term), then the remaining content words."""
+    al = aliases or DEFAULT_ALIASES
+    found = al.find(question)
+    chars = list(question)
+    groups: list[list[str]] = []
+    for g, a, b in found:
+        chars[a:b] = " " * (b - a)
+        forms = al.searchable(g)
+        if forms and forms not in groups:
+            groups.append(forms)
+    for w in words("".join(chars)):
+        if [w] not in groups and not any(w in g for g in groups):
+            groups.append([w])
+    return groups[:12]
+
+
+def fts_query(question: str, any_word: bool = False, aliases: Aliases | None = None) -> str:
+    parts = [f'"{g[0]}"' if len(g) == 1 else "(" + " OR ".join(f'"{f}"' for f in g) + ")"
+             for g in term_groups(question, aliases)]
+    return (" OR " if any_word else " AND ").join(parts)
 
 
 def _stem(w: str) -> str:
@@ -173,21 +212,27 @@ class Retrieval:
         self.labels: dict[str, str] = {}                 # meeting id -> label
         self.windows: dict[str, list[dict[str, Any]]] = {}  # meeting id -> passages (best first)
         self.outcome = False
-        self.found = False                               # any word of the question matched
+        self.found = False                               # any word (or, with vectors, the meaning) matched
+        self.fallback = False                            # nothing matched: the newest meetings' notes
+        self.related: set[str] = set()                   # meetings added as one link away
+        self.links: links_mod.Links | None = None        # series / subjects / replaced items
+
+
 
 
 def _strength(score: Any) -> float:
     return max(0.05, -float(score or 0.0))  # bm25: lower (more negative) is better
 
 
-def _meeting_scores(repo: MeetingRepo, question: str, meeting_id: str | None) -> dict[str, float]:
+def _meeting_scores(repo: MeetingRepo, question: str, meeting_id: str | None,
+                    aliases: Aliases | None = None) -> dict[str, float]:
     """Every meeting the question's words reach, scored by its best few matching rows (every word counts more than
     any word; notes count more than one line of talk). All rows, not a top-N: one long meeting full of the words
     must not crowd the others out."""
     out: dict[str, float] = {}
     for weight, any_word in ((1.0, False), (0.6, True)):
-        q = fts_query(question, any_word)
-        if not q or (any_word and len(words(question)) < 2):
+        q = fts_query(question, any_word, aliases)
+        if not q or (any_word and len(term_groups(question, aliases)) < 2):
             continue
         per: dict[str, list[float]] = {}
         for row in repo.match_rows(q, meeting_id):
@@ -198,12 +243,13 @@ def _meeting_scores(repo: MeetingRepo, question: str, meeting_id: str | None) ->
     return out
 
 
-def _turn_hits(repo: MeetingRepo, question: str, meeting_id: str, limit: int = 12) -> list[dict[str, Any]]:
+def _turn_hits(repo: MeetingRepo, question: str, meeting_id: str, limit: int = 12,
+               aliases: Aliases | None = None) -> list[dict[str, Any]]:
     """The best matching turns of one meeting (every word first, then any word)."""
     out: list[dict[str, Any]] = []
     seen: set[float] = set()
     for weight, any_word in ((1.0, False), (0.6, True)):
-        q = fts_query(question, any_word)
+        q = fts_query(question, any_word, aliases)
         if not q or len(out) >= limit:
             continue
         for h in repo.search(q, limit * 2, meeting_id):
@@ -215,10 +261,11 @@ def _turn_hits(repo: MeetingRepo, question: str, meeting_id: str, limit: int = 1
     return out[: limit * 2]
 
 
-def search(repo: MeetingRepo, question: str, limit: int = 20, meeting_id: str | None = None) -> list[dict[str, Any]]:
+def search(repo: MeetingRepo, question: str, limit: int = 20, meeting_id: str | None = None,
+           aliases: Aliases | None = None) -> list[dict[str, Any]]:
     """Find (no AI): every word first; if that finds nothing, any word. Best passages first, with date and time."""
     for any_word in (False, True):
-        q = fts_query(question, any_word)
+        q = fts_query(question, any_word, aliases)
         if not q:
             return []
         hits = repo.search(q, limit, meeting_id)
@@ -235,11 +282,35 @@ def _cited_titles(answer: str) -> list[str]:
     return [t.strip().lower() for t, _ in CITE.findall(answer or "")]
 
 
+def _rrf(*rankings: list[str]) -> dict[str, float]:
+    """Reciprocal Rank Fusion: each list votes 1/(K + rank) for its items."""
+    out: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, key in enumerate(ranking):
+            out[key] = out.get(key, 0.0) + 1.0 / (RRF_K + rank + 1)
+    return out
+
+
+def _vector_hits(vectors: VectorSearch | None, text: str, allowed: set[str]) -> list[dict[str, Any]]:
+    if vectors is None:
+        return []
+    try:
+        return [h for h in vectors(text) if h.get("meeting_id") in allowed]
+    except Exception as e:  # embeddings are an extra: a stopped Ollama or a missing model leaves FTS5 alone
+        log.info("vector search skipped: %s", e)
+        return []
+
+
 def retrieve(repo: MeetingRepo, question: str, history: History | None = None, meeting_id: str | None = None,
-             today: date | None = None, max_meetings: int = MAX_MEETINGS) -> Retrieval:
+             today: date | None = None, max_meetings: int = MAX_MEETINGS, aliases: Aliases | None = None,
+             vectors: VectorSearch | None = None, links: links_mod.Links | None = None,
+             scope: set[str] | None = None) -> Retrieval:
+    """`scope`: only these meetings (a topic, person or series picked in the graph); `vectors`: search by meaning,
+    fused with FTS5; `links`: series/subjects for neighbours and replaced items (built here when not given)."""
     r = Retrieval()
     r.outcome = bool(OUTCOME.search(question))
-    pool = [m for m in repo.list() if not m.get("archived") and (meeting_id is None or m["id"] == meeting_id)]
+    pool = [m for m in repo.list() if not m.get("archived") and (meeting_id is None or m["id"] == meeting_id)
+            and (scope is None or m["id"] in scope)]
     if not pool:
         return r
     tz = pool[0].get("timezone") or "UTC"
@@ -256,7 +327,7 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
         asked += [(str(h["question"]), 0.5) for h in reversed(earlier[-2:])]
     score: dict[str, float] = {}
     for i, (q, w) in enumerate(asked):
-        for mid, v in _meeting_scores(repo, q, meeting_id).items():
+        for mid, v in _meeting_scores(repo, q, meeting_id, aliases).items():
             if mid in allowed:
                 score[mid] = score.get(mid, 0.0) + w * v
                 r.found = r.found or i == 0
@@ -267,15 +338,34 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
             t = str(m["title"]).strip().lower()
             if m["id"] in allowed and (t in cited or any(c.startswith(t + " (") for c in cited)):
                 score[m["id"]] = score.get(m["id"], 0.0) + 2.0
-    # date words with no matching word, or outcome words: the meetings of that time / the newest ones, by their notes
+    newest = {m["id"]: i for i, m in enumerate(pool)}
+    # by meaning: the question (a follow-up with the question before it) against the passage vectors, fused by rank
+    vec_text = f"{earlier[-1]['question']} {question}" if leans else question
+    vec = _vector_hits(vectors, vec_text, allowed)
+    if vec:
+        best: dict[str, float] = {}
+        for h in vec:
+            best[h["meeting_id"]] = max(best.get(h["meeting_id"], -1.0), float(h.get("score") or 0.0))
+        fts_rank = sorted(score, key=lambda mid: (-score[mid], newest.get(mid, 1 << 30)))
+        score = _rrf(fts_rank, sorted(best, key=lambda mid: -best[mid]))
+        r.found = True
+    # date words with no matching word: the meetings of that time; nothing matched at all: the newest meetings'
+    # notes (never a dead end while there are summaries to read)
     if span and not score:
         score = dict.fromkeys(in_span, 0.1)
-    if r.outcome and not score:
-        score = {m["id"]: 0.1 for m in pool[:RECENT_FALLBACK]}  # repo.list() is newest first
+    if not score:
+        recent = [m["id"] for m in pool if m["id"] in allowed and m.get("has_summary")][:RECENT_FALLBACK]
+        score = {mid: 0.1 * (RECENT_FALLBACK - i) for i, mid in enumerate(recent)}  # repo.list() is newest first
+        r.fallback = bool(score) and not r.outcome
     if not score:
         return r
-    newest = {m["id"]: i for i, m in enumerate(pool)}
     ranked = sorted(score, key=lambda mid: (-score[mid], newest.get(mid, 1 << 30)))[:max_meetings]
+    # one link away: the same series or a shared topic, after the meetings that matched (cards only)
+    r.links = links if links is not None else links_mod.build(repo.all_with_summaries())
+    if not r.fallback and len(ranked) < max_meetings:
+        extra = r.links.neighbours(ranked[:2], allowed, limit=min(NEIGHBOURS_ADDED, max_meetings - len(ranked)))
+        r.related = set(extra)
+        ranked += extra
     r.meetings = [m for m in (repo.get(mid) for mid in ranked) if m is not None]
     titles: dict[str, int] = {}
     for m in r.meetings:
@@ -283,13 +373,20 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
         titles[key] = titles.get(key, 0) + 1
     r.labels = {m["id"]: label_for(m, titles[str(m["title"]).strip().lower()] > 1) for m in r.meetings}
     # drill in: each routed meeting's own best turns, grown into passages
-    terms = [_stem(w) for q, _ in asked for w in words(q)]
+    terms = [_stem(f) if " " not in f else f for q, _ in asked for g in term_groups(q, aliases) for f in g]
     for m in r.meetings:
         hits: list[dict[str, Any]] = []
         for q, w in asked:
-            for h in _turn_hits(repo, q, m["id"]):
+            for h in _turn_hits(repo, q, m["id"], aliases=aliases):
                 h["gain"] *= w
                 hits.append(h)
+        mine = [h for h in vec if h["meeting_id"] == m["id"] and h.get("kind") == "turn"]
+        if mine:  # passages by words and by meaning, fused by rank
+            hits.sort(key=lambda h: -float(h.get("gain") or 0.0))
+            for rank, h in enumerate(hits):
+                h["gain"] = 1.0 / (RRF_K + rank + 1)
+            mine.sort(key=lambda h: -float(h.get("score") or 0.0))
+            hits += [{"start_s": float(h["start_s"]), "gain": 1.0 / (RRF_K + rank + 1)} for rank, h in enumerate(mine)]
         r.windows[m["id"]] = _windows(repo, m, hits, terms)
     return r
 
@@ -335,16 +432,41 @@ def _bullets(items: list[Any]) -> str:
     return "\n".join(f"- {x}" for x in items)
 
 
-def notes_block(m: dict[str, Any]) -> str:
-    """The meeting's notes as plain text: outcome, summary, key points, decisions, action items, template sections."""
+def _replaced(m: dict[str, Any], text: str, links: links_mod.Links | None) -> str:
+    """The item, marked when a later meeting replaced it (links.py)."""
+    later = links.superseded_by(m["id"], text) if links is not None else None
+    if not later:
+        return text
+    return f"{text} (replaced later: {later['date']} \"{later['title']}\": {later['text']})"
+
+
+def _decisions(m: dict[str, Any], links: links_mod.Links | None) -> list[str]:
+    return [_replaced(m, str(d), links) for d in (m.get("summary") or {}).get("decisions") or []]
+
+
+def _changes(m: dict[str, Any], links: links_mod.Links | None) -> list[str]:
+    out = []
+    for c in (m.get("summary") or {}).get("changes") or []:
+        if isinstance(c, dict) and c.get("change"):
+            at = f" [{c['said_at']}]" if c.get("said_at") else ""
+            out.append(f"{c.get('area') or 'other'}: " + _replaced(m, str(c["change"]), links) + at)
+    return out
+
+
+def notes_block(m: dict[str, Any], links: links_mod.Links | None = None) -> str:
+    """The meeting's notes as plain text: outcome, summary, key points, decisions, changes, action items, template
+    sections."""
     sm = m.get("summary") or {}
     parts = [f"Meeting: {m['title']}"]
     for key, label in (("outcome", "Outcome"), ("summary", "Summary")):
         if sm.get(key):
             parts.append(f"{label}: {sm[key]}")
-    for key, label in (("key_points", "Key points"), ("decisions", "Decisions")):
-        if sm.get(key):
-            parts.append(f"{label}:\n{_bullets(sm[key])}")
+    if sm.get("key_points"):
+        parts.append(f"Key points:\n{_bullets(sm['key_points'])}")
+    if sm.get("decisions"):
+        parts.append(f"Decisions:\n{_bullets(_decisions(m, links))}")
+    if _changes(m, links):
+        parts.append(f"Data, tracking and report changes:\n{_bullets(_changes(m, links))}")
     actions = [_action(a) for a in sm.get("action_items") or [] if isinstance(a, dict)]
     if actions:
         parts.append(f"Action items:\n{_bullets(actions)}")
@@ -359,15 +481,18 @@ def _action(a: dict[str, Any]) -> str:
             + (f" (due {a['due']})" if a.get("due") else ""))
 
 
-def card(m: dict[str, Any], full: bool) -> str:
-    """A meeting's notes, short: outcome + summary + decisions + action items (+ key points when asked for)."""
+def card(m: dict[str, Any], full: bool, links: links_mod.Links | None = None) -> str:
+    """A meeting's notes, short: outcome + summary + decisions + changes + action items (+ key points when asked
+    for). Items a later meeting replaced say so."""
     sm = m.get("summary") or {}
     parts = []
     for key, label in (("outcome", "Outcome"), ("summary", "Summary")):
         if sm.get(key):
             parts.append(f"{label}: {' '.join(str(sm[key]).split())}")
     if sm.get("decisions"):
-        parts.append("Decisions:\n" + _bullets([str(d) for d in sm["decisions"]][:8]))
+        parts.append("Decisions:\n" + _bullets(_decisions(m, links)[:8]))
+    if _changes(m, links):
+        parts.append("Data, tracking and report changes:\n" + _bullets(_changes(m, links)[:8]))
     actions = [_action(a) for a in sm.get("action_items") or [] if isinstance(a, dict)]
     if actions:
         parts.append("Action items:\n" + _bullets(actions[:10]))
@@ -407,13 +532,14 @@ def build_prompt(r: Retrieval, question: str, history: History | None, num_ctx: 
     budget = prompt_budget(num_ctx)
     tail = f"Question: {question}"
     earlier = history_block(history, int(budget * HISTORY_SHARE))
-    fixed = est_tokens(system) + est_tokens("Material:\n\n\n") + est_tokens(earlier) + est_tokens(tail) + 8
+    fixed = (est_tokens(system) + est_tokens("Material:\n\n\n") + est_tokens(earlier) + est_tokens(tail) + 8
+             + (est_tokens(FALLBACK_NOTE) + 2 if r.fallback else 0))
     room = budget - fixed
     units: list[tuple[str, str, Any]] = []  # (meeting id, "card"|"window", payload)
     queues = {m["id"]: list(r.windows.get(m["id"], [])) for m in r.meetings}
     for m in r.meetings:
         if m.get("summary"):
-            units.append((m["id"], "card", card(m, r.outcome)))
+            units.append((m["id"], "card", card(m, r.outcome or r.fallback, r.links)))
         if queues[m["id"]]:
             units.append((m["id"], "window", queues[m["id"]].pop(0)))
     while any(queues.values()):  # then the remaining passages, one per meeting per round
@@ -452,7 +578,8 @@ def build_prompt(r: Retrieval, question: str, history: History | None, num_ctx: 
             sources.append({**base, "kind": "summary", "start_s": None, "at": ""})
         sources += [{**base, "kind": "turn", "start_s": w["start_s"], "at": clock(w["start_s"])}
                     for w in sorted(slot["windows"], key=lambda w: w["start_s"])]
-    user = "Material:\n" + "\n\n".join(blocks) + "\n\n" + earlier + tail
+    head = "Material:\n" + (FALLBACK_NOTE + "\n\n" if r.fallback else "")
+    user = head + "\n\n".join(blocks) + "\n\n" + earlier + tail
     return user, sources, est_tokens(system) + est_tokens(user)
 
 
@@ -461,9 +588,11 @@ NOT_FOUND = "I couldn't find anything about that in your meetings."
 
 
 def ask(repo: MeetingRepo, llm: Callable[..., str], question: str, history: History | None = None,
-        meeting_id: str | None = None, num_ctx: int = ASK_CTX, today: date | None = None) -> dict[str, Any]:
-    """Local AI: retrieval within a budget sized to `num_ctx`; `llm(system, user)` is one call."""
-    r = retrieve(repo, question, history, meeting_id, today)
+        meeting_id: str | None = None, num_ctx: int = ASK_CTX, today: date | None = None,
+        **find: Any) -> dict[str, Any]:
+    """Local AI: retrieval within a budget sized to `num_ctx`; `llm(system, user)` is one call. `find`: retrieve()'s
+    aliases / vectors / links / scope."""
+    r = retrieve(repo, question, history, meeting_id, today, **find)
     if not r.meetings:
         return {"answer": NOT_FOUND, "sources": [], "context_chars": 0, "prompt_tokens": 0}
     user, read, tokens = build_prompt(r, question, history, num_ctx)
@@ -478,22 +607,28 @@ def ask(repo: MeetingRepo, llm: Callable[..., str], question: str, history: Hist
         user, read, tokens = build_prompt(r, question, history, num_ctx // 2)
         answer = llm(ASK_PROMPT, user)
     return {"answer": answer, "sources": cited_sources(repo, answer, read), "context_chars": len(user),
-            "prompt_tokens": tokens, "meetings_read": len({s["meeting_id"] for s in read})}
+            "prompt_tokens": tokens, "meetings_read": len({s["meeting_id"] for s in read}),
+            "fallback": r.fallback, "related": len(r.related)}
 
 
 def gather_full(repo: MeetingRepo, question: str, history: History | None = None, meeting_id: str | None = None,
-                today: date | None = None, limit_chars: int = KIMI_CHARS) -> tuple[str, list[dict[str, Any]]]:
+                today: date | None = None, limit_chars: int = KIMI_CHARS,
+                **find: Any) -> tuple[str, list[dict[str, Any]]]:
     """Kimi: the routed meetings' notes and whole transcripts (no passage picking), best first up to `limit_chars`,
-    laid out oldest first."""
-    r = retrieve(repo, question, history, meeting_id, today, max_meetings=KIMI_MEETINGS)
+    laid out oldest first. Meetings read only as the newest (nothing matched) or as neighbours: notes only."""
+    r = retrieve(repo, question, history, meeting_id, today, max_meetings=KIMI_MEETINGS, **find)
     blocks: list[tuple[str, str]] = []
     sources: list[dict[str, Any]] = []
     used = 0
     for m in r.meetings:
         names = {sp["key"]: sp["name"] for sp in m["speakers"]}
-        transcript = "\n".join(f"[{clock(t)}] {n}: {x}" for n, t, x in speaker_turns(repo.segments(m["id"]), names))
-        text = (f"## {r.labels[m['id']]} (recorded {_date_of(m)})\n{notes_block(m)}\n\nTranscript:\n"
-                + (transcript or "(none)"))
+        notes = notes_block(m, r.links)
+        if r.fallback or m["id"] in r.related:
+            text = f"## {r.labels[m['id']]} (recorded {_date_of(m)})\n{notes}"
+        else:
+            transcript = "\n".join(f"[{clock(t)}] {n}: {x}"
+                                   for n, t, x in speaker_turns(repo.segments(m["id"]), names))
+            text = f"## {r.labels[m['id']]} (recorded {_date_of(m)})\n{notes}\n\nTranscript:\n" + (transcript or "(none)")
         if used and used + len(text) > limit_chars:
             continue
         text = text[: max(0, limit_chars - used)]
@@ -503,13 +638,13 @@ def gather_full(repo: MeetingRepo, question: str, history: History | None = None
         sources.append({"meeting_id": m["id"], "title": m["title"], "label": r.labels[m["id"]], "kind": "summary",
                         "date": start.strftime("%Y-%m-%d %H:%M") if start else "", "start_s": None, "at": ""})
     blocks.sort()
-    return "\n\n".join(b for _, b in blocks), sources
+    return (FALLBACK_NOTE + "\n\n" if r.fallback else "") + "\n\n".join(b for _, b in blocks), sources
 
 
 def ask_full(repo: MeetingRepo, llm: TextLLM, question: str, history: History | None = None,
-             meeting_id: str | None = None, today: date | None = None) -> dict[str, Any]:
+             meeting_id: str | None = None, today: date | None = None, **find: Any) -> dict[str, Any]:
     """Kimi: the whole relevant meetings in one call (its context window holds them)."""
-    material, read = gather_full(repo, question, history, meeting_id, today)
+    material, read = gather_full(repo, question, history, meeting_id, today, **find)
     if not read:
         return {"answer": NOT_FOUND, "sources": [], "context_chars": 0, "prompt_tokens": 0}
     user = f"Material:\n{material}\n\n{history_block(history)}Question: {question}"

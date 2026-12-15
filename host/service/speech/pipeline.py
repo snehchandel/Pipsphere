@@ -122,13 +122,21 @@ class VoicePipeline:
                 self.meetings.start(stream_id)
                 self.meetings.data(stream_id, bytes(self.streams.pop(stream_id, b"")))
                 self.activity.pop(stream_id, None)
+            elif act == "NOTE" and self.note_recorder is not None:
+                # the same stream becomes a voice note on disk, with no limit: PIP 1.15+ keeps recording until KEY
+                # hold or the app's Stop (older firmware still ends it on a pause; the words are saved the same way)
+                self.note_recorder.start(stream_id)
+                self.note_recorder.data(stream_id, bytes(self.streams.pop(stream_id, b"")))
+                self.activity.pop(stream_id, None)
+        recorder = act == "MEETING" or (act == "NOTE" and self.note_recorder is not None)
         log.info("wake word + %r -> %s", text[:40], act)
         with self.m.lock:  # tell PIP (UI_UPDATE voice_stream / voice_activity)
             self.m.voice_detect = {"stream": stream_id, "activity": act}
-            if act == "MEETING":
+            if recorder:
                 self.m.overlay = None if self.m.overlay == "LISTENING" else self.m.overlay
             self.m.changed()
-        self._status("LISTENING" if act != "MEETING" else "MEETING", stream_id=stream_id, activity=act)
+        self._status("MEETING" if act == "MEETING" else "NOTE" if recorder else "LISTENING",
+                     stream_id=stream_id, activity=act)
 
     def end(self, stream_id: int, total_samples: int, reason: int = 0) -> None:
         with self.m.lock:

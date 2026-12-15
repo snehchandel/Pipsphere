@@ -298,7 +298,45 @@ export function MeetingAiCard() {
           const r = await run(() => api.syncVault()); if (r) setNote(`${r.written} meeting(s) written to Obsidian.`); }}>
           <RefreshCw size={14} aria-hidden /> Write all meetings now</Button>}
       </div>
+      <SearchSettings m={m} save={save} onPulled={load} />
       {note && <p role="status" className="mt-2 text-sm text-muted">{note}</p>}
     </Card>
+  );
+}
+
+/** Ask AI search (ADR-064): alias groups and search by meaning (local embeddings). */
+function SearchSettings({ m, save, onPulled }: { m: MeetingSettings;
+  save: (body: Parameters<typeof api.setMeetingSettings>[0], msg?: string) => Promise<void>; onPulled: () => void }) {
+  const { run } = useLive();
+  const [aliases, setAliases] = useState(m.search.aliases.join("\n"));
+  const v = m.search.vectors;
+  const changed = aliases.trim() !== m.search.aliases.join("\n").trim();
+  return (
+    <div className="mt-3 rounded-xl bg-paper-2 p-3 text-sm">
+      <p className="font-semibold">Ask AI search</p>
+      <Label htmlFor="aliases" className="mt-2">Words that mean the same thing (one group per line)</Label>
+      <Textarea id="aliases" value={aliases} placeholder={"PO = purchase order\nQBR = quarterly business review"}
+        onChange={(e) => setAliases(e.target.value)} />
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <Button size="sm" variant={changed ? "primary" : "outline"} disabled={!changed}
+          onClick={() => void save({ search_aliases: aliases.split("\n").map((x) => x.trim()).filter(Boolean) }, "Search words saved.")}>Save</Button>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={m.search.aliases_builtin} onChange={(e) => void save({ search_aliases_builtin: e.target.checked })} />
+          Also use the built-in marketing and analytics terms</label>
+      </div>
+      {m.search.aliases_builtin && <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Built-in terms</summary>
+        <ul className="mt-1 space-y-0.5">{m.search.builtin_groups.map((g) => <li key={g}>{g}</li>)}</ul></details>}
+      {v && <div className="mt-3">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={v.enabled} onChange={(e) => void save({ search_vectors: e.target.checked })} />
+          Search by meaning too (finds "spend" when people said "budget")</label>
+        <p className="mt-1 text-xs text-muted">{!v.enabled ? "Off: questions match words only."
+          : v.ready ? `Ready with ${v.model}: ${v.meetings} meeting(s) indexed (${v.passages} passages). New meetings are indexed when the PC is idle.`
+          : `Needs the small ${v.model} model (about 270 MB) in Ollama. Everything stays on this PC.`}</p>
+        {v.enabled && !v.ready && <Button size="sm" className="mt-1.5" onClick={async () => {
+          if (await run(() => api.pullLocalModel(v.model, false))) window.setTimeout(onPulled, 4000); }}>
+          Download {v.model}</Button>}
+      </div>}
+    </div>
   );
 }

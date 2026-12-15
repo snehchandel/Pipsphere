@@ -9,9 +9,14 @@ an unfinished recording is picked up at the next start.
 Transcription runs on the light voice model (faster-whisper, speech/stt.py) in 2-minute pieces cut at the quietest
 moment, so a voice command spoken meanwhile waits at most one piece and the meeting model is never loaded for this.
 The words then become a note (notes/voice.py: the local AI tidies them part by part, each part checked against what
-was said). The WAV is kept beside the note as `<note id>.wav`."""
+was said). The WAV is kept beside the note as `<note id>.wav`.
+
+An audio file uploaded in Notes (`import_file`: wav, mp3, m4a, ogg... through the meetings' decoder) is turned into
+the same 16 kHz WAV and goes the same way, plus a summary on top. Its options ride in a `<stem>.json` beside the WAV,
+so an upload the PC stopped in the middle of is still finished the same way at the next start."""
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -22,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-from ..meetings.service import _Recording, wav_header
+from ..meetings.service import _Recording, decode_to_pcm16, wav_header
 from ..speech import spoken_activity
 
 log = logging.getLogger("pip.notes")
@@ -55,13 +60,13 @@ def seconds(path: Path) -> float:
 
 
 class NoteRecorder:
-    def __init__(self, folder: Path, stt: Any, make: Callable[[str, Callable[[str, float], None]], dict[str, Any]],
+    def __init__(self, folder: Path, stt: Any, make: Callable[..., dict[str, Any]],
                  notify: Notify, on_saved: Callable[[dict[str, Any]], None] | None = None,
                  on_error: Callable[[str, Exception], None] | None = None,
                  append: Callable[[str, str], dict[str, Any] | None] | None = None) -> None:
         self.folder = folder
         self.stt = stt  # SpeechToText: transcribe_segments(float32 audio) -> [(start, end, text)]
-        self.make = make  # (words as heard, progress(stage, 0..1)) -> the saved note (VoiceNotes.make)
+        self.make = make  # (words as heard, progress(stage, 0..1), **upload options) -> the saved note (VoiceNotes.make)
         self.append = append  # (page id, words as heard) -> the page with them added, None when it is gone
         self.notify = notify
         self.on_saved = on_saved
@@ -142,6 +147,34 @@ class NoteRecorder:
             log.info("recovering an unfinished note recording: %s", path.name)
             threading.Thread(target=self._finish, args=(path,), daemon=True, name="pip-note-recover").start()
 
+    def busy(self) -> bool:
+        """A note is recording or being made (one at a time: the status shows one)."""
+        return bool(self._recs) or self.status.get("state") in ("transcribing", "tidying", "summarizing")
+
+    def import_file(self, src: Path, name: str = "", folder_id: str | None = None,
+                    summarize: bool = True) -> dict[str, Any]:
+        """An uploaded audio file becomes a note: decoded here (ValueError and the like when it isn't audio), then
+        transcribed, tidied and summarised in the background like a recording. Returns the status."""
+        pcm = decode_to_pcm16(src)
+        if len(pcm) < SR * 2 // 2:  # under half a second
+            raise ValueError("the file has no sound in it")
+        self.folder.mkdir(parents=True, exist_ok=True)
+        path = self.folder / f"rec-{datetime.now():%Y%m%d-%H%M%S}-upload.wav"
+        n = 1
+        while path.exists():
+            path = self.folder / f"rec-{datetime.now():%Y%m%d-%H%M%S}-upload{n}.wav"
+            n += 1
+        opts = {"source": "upload", "folder_id": folder_id, "summarize": summarize, "name": name[:120]}
+        path.with_suffix(".json").write_text(json.dumps(opts), encoding="utf-8")
+        with path.open("wb") as f:
+            f.write(wav_header(len(pcm)))
+            f.write(pcm)
+        log.info("note from an uploaded file: %.1f s", len(pcm) / (SR * 2))
+        self._set({"state": "transcribing", "progress": 0.0, "seconds": round(len(pcm) / (SR * 2), 1),
+                   "source": "upload", "name": opts["name"]})
+        threading.Thread(target=self._finish, args=(path,), daemon=True, name="pip-note-upload").start()
+        return dict(self.status)
+
     # ---- recording -> note ----------------------------------------------------------------------------------
     def _set(self, status: dict[str, Any]) -> None:
         self.status = status
@@ -167,16 +200,24 @@ class NoteRecorder:
         with self._work:
             secs = seconds(path)
             into = path.stem.partition("@")[2] or None
+            side = path.with_suffix(".json")  # an upload's options (import_file)
             try:
-                self._set({"state": "transcribing", "progress": 0.0, "seconds": round(secs, 1), "into": into})
+                opts: dict[str, Any] = json.loads(side.read_text(encoding="utf-8")) if side.exists() else {}
+            except ValueError:
+                opts = {}
+            name = str(opts.pop("name", "") or "")
+            extra = {"source": "upload", "name": name} if opts.get("source") == "upload" else {}
+            try:
+                self._set({"state": "transcribing", "progress": 0.0, "seconds": round(secs, 1), "into": into, **extra})
                 text = self.transcribe(path, lambda p: self._set({"state": "transcribing", "progress": round(p, 3),
-                                                                  "seconds": round(secs, 1), "into": into}))
+                                                                  "seconds": round(secs, 1), "into": into, **extra}))
                 named, rest = spoken_activity.parse(text)
                 if named == "NOTE" and rest:  # "Note: ..." - the name is not part of the note
                     text = rest
                 if not text:
                     path.unlink(missing_ok=True)
-                    self._set({"state": "empty", "seconds": round(secs, 1), "into": into})
+                    side.unlink(missing_ok=True)
+                    self._set({"state": "empty", "seconds": round(secs, 1), "into": into, **extra})
                     return
                 page = self.append(into, text) if into and self.append else None
                 if page is not None:  # dictation: the words went into the open page; no new note, no WAV kept
@@ -189,17 +230,20 @@ class NoteRecorder:
                         self.on_saved(page)
                     return
                 # not dictation, or the page was deleted meanwhile: the words become a note of their own
-                note = self.make(text, lambda stage, p: self._set({"state": stage, "progress": round(p, 3),
-                                                                   "seconds": round(secs, 1)}))
+                def progress(stage: str, p: float) -> None:
+                    self._set({"state": stage, "progress": round(p, 3), "seconds": round(secs, 1), **extra})
+                note = self.make(text, progress, **opts) if opts else self.make(text, progress)
                 keep = path.with_name(f"{note['id']}.wav")
                 path.replace(keep)
+                side.unlink(missing_ok=True)
                 self._set({"state": "saved", "note_id": note["id"], "title": note.get("title", ""),
-                           "seconds": round(secs, 1), "engine": note.get("engine", "")})
-                self.notify("notes_updated", {"id": note["id"], "source": "pip"})
+                           "seconds": round(secs, 1), "engine": note.get("engine", ""),
+                           "engine_note": note.get("engine_note", ""), **extra})
+                self.notify("notes_updated", {"id": note["id"], "source": str(opts.get("source") or "pip")})
                 if self.on_saved:
                     self.on_saved(note)
             except Exception as e:  # the WAV stays in the folder: the next start tries again
                 log.exception("note recording failed")
-                self._set({"state": "failed", "error": str(e)[:200], "seconds": round(secs, 1)})
+                self._set({"state": "failed", "error": str(e)[:200], "seconds": round(secs, 1), **extra})
                 if self.on_error:
                     self.on_error(str(e), e)

@@ -147,6 +147,7 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
             <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ok-soft px-3 font-semibold text-ok">
               <Mic size={13} aria-hidden />from PIP</span>)}
           {note.source === "dictation" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">dictated</span>}
+          {note.source === "upload" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">from an audio file</span>}
           <button type="button" aria-pressed={note.starred === 1} onClick={() => void patch({ starred: !note.starred })}
             className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong px-2.5 hover:bg-paper-2", note.starred ? "text-today" : "text-ink-2")}>
             <Star size={13} aria-hidden fill={note.starred ? "currentColor" : "none"} />{note.starred ? "Favourite" : "Add to favourites"}</button>
@@ -430,7 +431,7 @@ export default function NotesView() {
 
   return (
     <>
-      <PageHeader title="Notes" subtitle="Pages in Markdown. Type / for blocks, [[ to link a page, @ for a task. Record for a voice note, or say “Note” to PIP." />
+      <PageHeader title="Notes" subtitle="Pages in Markdown. Type / for blocks, [[ to link a page, @ for a task. Record for a voice note, upload an audio file, or say “Note” to PIP." />
       <div className="grid items-start gap-0 lg:grid-cols-[250px_minmax(0,1fr)]">
         {/* the sidebar stays where it is while the page scrolls; a long list scrolls on its own */}
         <aside aria-label="Pages and folders" className="space-y-5 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-line lg:pb-6 lg:pr-4">
@@ -438,7 +439,7 @@ export default function NotesView() {
             title={newPageFolder ? `A new page in ${folderNames.get(newPageFolder) ?? "this folder"}` : "A new page"}
             onClick={() => void notesApi.create({ title: "Untitled", folder_id: newPageFolder }).then((n) => openPage(n.id))}>
             <Plus size={15} aria-hidden />New page</Button>
-          <PipRecorder onOpen={openPage} />
+          <PipRecorder onOpen={openPage} folderId={newPageFolder} />
           <label className="relative block">
             <Search size={14} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <Input aria-label="Search notes" type="search" value={query} onChange={(e) => setQuery(e.target.value)}

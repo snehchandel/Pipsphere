@@ -1284,3 +1284,77 @@ only when the same letters were heard (`speech/cleanup.py`). `MeetingRepo.segmen
 read that re-detection rewrites the transcript from - includes `raw_text`, so re-detection keeps it.
 Phrase boosting was suspected first and ruled out: on the affected audio, decoding with and without its acronym
 spellings gave the same words.
+
+## ADR-064 — Ask AI finds meanings and links, and meetings keep a change log
+
+**Context.** Ask AI (ADR-053) routed questions by exact words (SQLite FTS5). A question in other words than the talk
+("spend" for "budget"), or in shorthand ("DE" for "data extension", "JB" for "Journey Builder"), found nothing, and
+with nothing matched it answered "not found" without asking the model. Meetings were scored one by one, although the
+vault and the graph already link them through people, topics and recurring series. In reporting and
+marketing-operations meetings the details that break a send or a report (a field added to a data extension, a
+suppression rule, a moved schedule, a changed metric formula) were lost among the decisions, and a decision from
+three weeks ago read the same as the one that replaced it last week.
+
+**Decision.**
+- **Alias groups** (`meetings/aliases.py`): built-in marketing-automation and analytics groups plus the user's own
+  (prefs `search_aliases`, "PO = purchase order"; built-ins can be turned off). A question naming any form
+  searches for all of them (`("data extension" OR "de")`); passages sent to the embedding model get the full name
+  next to the short one. Forms that are everyday words ("AS", "OR") are read in a question only in capitals and
+  never searched for alone. CTR and CTOR stay apart: different metrics are not aliases.
+- **Never a dead end:** a question no word of which matches reads the 5 newest summarised meetings' notes, with a
+  note telling the model so; it still answers "not in the material" when it isn't.
+- **Search by meaning** (`meetings/vectors.py`, migration 022): passages of a few speaker turns plus each meeting's
+  notes get vectors from `nomic-embed-text` in Ollama on this PC (prefs `embed_model`, `search_vectors`, default
+  on once the model is downloaded). The question's nearest passages are a second ranking, fused with FTS5's by
+  Reciprocal Rank Fusion (k = 60) for meetings and for passages. Embedding runs in the meetings worker after every
+  transcription and summary, in batches that stop for anything more urgent; without Ollama or the model, FTS5 works
+  alone. **Not sqlite-vec:** a native extension per platform for PIP.exe and the Mac app; float32 BLOBs and one
+  numpy product are exact and take milliseconds at this size. The 0.45 cosine floor is not tuned on real meetings.
+- **Links** (`meetings/links.py`): series (titles equal but for dates and numbers, two or more meetings), subjects
+  (topics joined as the graph joins them, ADR-037), neighbours one link away (same series 3, shared subject 1) and
+  replaced items (an older decision or change restated by a newer meeting on the same subject or series, by word
+  overlap). Ask AI adds up to 2 neighbours after the meetings that matched (notes only), marks replaced items
+  "(replaced later: ...)" and is told the newest meeting is the current state. `POST /meetings/ask` and the MCP tool
+  take `topic`, `person` or `series` to read only those meetings; the graph's topic and person panels open such a
+  conversation ("Ask about these meetings").
+- **Series context:** a summary of a series meeting gets the previous one's outcome, decisions, changes and open
+  action items as background; the prompts still take items from this transcript only and the check drops copies.
+- **Change log:** the careful scan and the notes of each part of a long meeting list `changes` {area: data |
+  tracking | audience | schedule | metric | other, change, said_at}; the check keeps only those the transcript shows
+  as agreed or made. Shown in the app, the Obsidian note, search and Ask AI. Fast one-pass summaries and Kimi
+  summaries have none.
+- **Vault hubs:** `Topics/<topic>.md` and `Series/<name> (series).md`, newest state first: current decisions and
+  changes, then replaced ones struck through (`#superseded`, pointing at the newer meeting), open action items, the
+  meetings. Meeting notes gain `series`, `projects` (the user's vocabulary terms the meeting mentions), `status` and
+  `changes` in their frontmatter, and topic links use the joined subject name so they all reach one hub.
+
+**Consequences.** Questions in other words, shorthand or with no matching word now get material. Replaced-item
+detection is a heuristic: hubs say so, and the newest meeting is always available to the model. People hubs are
+not written (a person's name too often is the user's own note). Hubs for topics that disappear are left in place.
+Not yet checked on real meetings: the cosine floor, how often word overlap marks a replacement wrongly, and how
+often the small model reports changes that were only discussed (the check pass is the guard).
+
+## ADR-065 — PIP relay: PIP and the PC meet at a server the user hosts
+- **Why:** the user now runs an always-on home server and wants PIP on a phone hotspot to reach the PC app through
+  it instead of Tailscale Funnel. ADR-035 option (3), "a relay server the user hosts", is now available.
+- **Options weighed (user chose 2):** (1) the server forwards TCP to the PC's listener (no code, but the PC must be
+  at home); (2) a rendezvous relay both sides dial out to (the PC can be anywhere, needs no open port).
+- **How:** `tools/pip_relay.py` (stdlib asyncio, one port). First bytes tell the sides apart: PIP's frame sync
+  `AA 55` vs the PC's `PIPRELAY1`. The PC proves a separate *relay key* (nonce + HMAC-SHA256, label
+  `PIP-RELAY-PC`), gets `0x02` and stays parked (relay pings `0x00` every 20 s; the PC redials after 60 s of
+  silence). PIP's dial takes the newest parked connection: the relay sends `0x01` + PIP's first bytes, then copies
+  bytes both ways. The PC (`AwayListener` relay mode, `_relay_cycle`) hands that socket to the unchanged ADR-035
+  handshake and parks a new connection at once. Relay hosts are tried in order (home address first, then the public
+  name, so it works without NAT loopback and with the PC away). No firmware change: PIP dials the relay as it would
+  the PC, `tls` forced off in relay mode.
+- **Security:** the away-link token proof and AES-GCM records run end to end, so the relay sees neither content nor
+  keys and cannot pose as either side. The relay key only keeps strangers from parking fake "PC" connections that
+  would swallow PIP's dial (a denial of service, not a disclosure). Wrong keys from one address 5 times in 10 min are
+  ignored; at most 16 half-open connections, 4 parked, 4 sessions; idle sessions close after 180 s. The key lives in
+  the OS keyring (`PIP_RELAY_KEY`) and is scrubbed from error reports along with the relay hosts.
+- **Settings:** prefs `away_mode` (`listen`|`relay`), `away_relay_hosts`, `away_relay_port`; `PUT /device/away`
+  takes `mode`, `relay_hosts`, `relay_port`, `relay_key` (omitted = keep, "" = delete) and never returns the key.
+- **Verified:** unit tests (join, re-park + PIP redial moves the transport in place, wrong relay key, wrong link
+  token end to end, host order, strangers, ban, API), and this PC through a real relay on a home server over the
+  LAN (sealed frames both ways in ~1 s, parked again after). **Not verified:** PIP itself through the relay from a
+  real phone hotspot (needs the router's port forward), the PC parked from outside the home network.

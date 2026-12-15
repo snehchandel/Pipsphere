@@ -4,8 +4,8 @@ import { NavLink } from "react-router-dom";
 import { useLive } from "../api/live";
 import { dismissPlanJob, usePlanJob } from "../lib/planning";
 
-/** "PIP is planning" while Kimi works (typed dumps, Move to today, or a voice dump from the board), then what it did.
- *  Sticky at the top of every view, so it is seen even when the request came from further down the page. */
+/** "PIP is planning" while Kimi works (typed dumps, Move to today, or a voice dump from the board), then what it did;
+ *  "Tidying your note" while the local AI cleans a voice note. Sticky at the top of every view, so it is seen even when the request came from further down the page. */
 export function PlanningNotice() {
   const job = usePlanJob();
   const { state } = useLive();
@@ -31,12 +31,18 @@ export function PlanningNotice() {
   }
   if (!running) return null;
   const transcribing = !job && state?.ui_state === "TRANSCRIBING";
-  const label = job?.label ?? (transcribing ? "PIP heard you: transcribing…" : "Planning what you told PIP…");
+  // a voice note is tidied by the local AI on this PC, never planned by Kimi (host stage "Tidying your note...")
+  const note = !job && !transcribing && /\bnote\b/i.test(state?.thinking_stage ?? "");
+  const label = job?.label ?? (transcribing ? "PIP heard you: transcribing…"
+    : note ? "Tidying your note…" : "Planning what you told PIP…");
+  const detail = transcribing ? "Turning your words into text on this PC."
+    : note ? "The AI on this PC is cleaning up your words. It goes into Notes when it's done; you can carry on meanwhile."
+    : "Kimi is breaking it into small steps. It usually takes 20–40 seconds; you can carry on meanwhile.";
   // keyed: a new request starts its own clock at 0 s
-  return <Running key={job?.id ?? (transcribing ? "stt" : "host")} label={label} transcribing={transcribing} />;
+  return <Running key={job?.id ?? (transcribing ? "stt" : note ? "note" : "host")} label={label} detail={detail} />;
 }
 
-function Running({ label, transcribing }: { label: string; transcribing: boolean }) {
+function Running({ label, detail }: { label: string; detail: string }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
     const t0 = Date.now();
@@ -51,8 +57,7 @@ function Running({ label, transcribing }: { label: string; transcribing: boolean
           <Sparkles size={16} aria-hidden className="motion-safe:animate-pulse" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{label}</p>
-          <p className="text-xs text-muted">{transcribing ? "Turning your words into text on this PC."
-            : "Kimi is breaking it into small steps. It usually takes 20–40 seconds; you can carry on meanwhile."}</p>
+          <p className="text-xs text-muted">{detail}</p>
         </div>
         <span className="tabular shrink-0 text-sm font-semibold text-ink-2" aria-hidden>{secs} s</span>
       </div>

@@ -15,7 +15,7 @@ from . import markdown as md
 COVERS = ("none", "red", "ink", "mint", "sky", "sun")
 ICONS = ("note", "star", "pin", "book", "bulb", "flag", "heart", "home", "work", "mic", "calendar", "check", "leaf",
          "music", "people", "idea")
-SOURCES = ("app", "pip", "dictation", "import")
+SOURCES = ("app", "pip", "dictation", "import", "upload")  # upload: an audio file made into a note
 BRIEF_COLS = ("id, title, folder_id, parent_id, icon, cover, starred, source, created_at, updated_at, viewed_at")
 TITLE_MAX = 120
 

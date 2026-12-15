@@ -1,14 +1,14 @@
 import { ExternalLink, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { openChat, useChats } from "../lib/chats";
+import { openChat } from "../lib/chats";
 import { AskChat } from "./AskChat";
 import { AskDay } from "./AskDay";
 import { PipMark } from "./PipMark";
 
 /* Ask PIP on every page: a button at the bottom right (or "/") opens a chat panel. The first answer saves the chat
-   under Recent in the sidebar, where it opens on its own page (/chat/<id>). On Today the panel is the day chat
-   (AskDay: questions about the day + "Read your day"), and a chat picked under Recent opens it. */
+   under Recent in the sidebar, where it opens on its own page (/chat/<id>, day readouts too). On Today the panel is
+   the day chat (AskDay: questions about the day + "Read your day"). Hidden on chat pages, which have their own field. */
 
 export function AskPipDock() {
   const loc = useLocation();
@@ -17,9 +17,9 @@ export function AskPipDock() {
   const [round, setRound] = useState(0);   // "New chat" starts a clean conversation
   const [saved, setSaved] = useState<string | null>(null);
   const today = loc.pathname === "/";
-  const { openId } = useChats();
-  const hidden = loc.pathname.startsWith("/chat/");
-  const shown = open || (today && !!openId);   // a chat picked under Recent opens the panel on Today
+  // a chat page has its own question field: no second "Ask PIP" over it
+  const hidden = loc.pathname.startsWith("/chat/") || loc.pathname.startsWith("/meetings/ask");
+  const shown = open;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -58,7 +58,7 @@ export function AskPipDock() {
               <ExternalLink size={13} aria-hidden />Open as page</button>}
             <button type="button" onClick={() => { setRound((r) => r + 1); setSaved(null); }}
               className="h-8 cursor-pointer rounded-[10px] border border-line-strong px-3 text-xs font-semibold text-ink-2 hover:bg-paper-2">New chat</button>
-            <button type="button" aria-label="Close" onClick={() => setOpen(false)}
+            <button type="button" aria-label="Close" onClick={() => { setOpen(false); openChat(null); }}
               className="grid h-8 w-8 cursor-pointer place-items-center rounded-[10px] text-muted hover:bg-paper-2 hover:text-ink"><X size={16} aria-hidden /></button>
           </header>
           <AskChat key={round} chatId={null} onSaved={(id) => setSaved(id)} />

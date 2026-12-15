@@ -150,6 +150,8 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
    and it's a brain dump. Say nothing for 3 s and you get the menu instead; from the menu, the wake word again
    talks about the highlighted option. Hands-free (wake word) messages end after a **3.5 s pause** (5 s once
    you've talked for 20 s), so thinking pauses don't cut you off; **click KEY** to send straight away.
+   *"Hi ESP… Note"* is the exception: like a meeting it keeps recording through any pause, with no time limit,
+   until you **hold KEY** (or press Stop in the app) - PIP shows **"Got it: recording a note"** (firmware 1.15.0+).
    (You can also type it in the app's **Brain Dump** page and
    pick the same four topics there.)
    - *Brain dump:* everything on your mind — PIP picks one task to do now and parks the rest.
@@ -232,6 +234,12 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   done. The PC writes down what you said and tidies it (the page shows how far it has got; a long recording takes a
   while, less with a graphics card), then opens the new page. The recording is kept on the PC; if the PC stops mid-way, the note is made
   at the next start. Needs PIP firmware 1.13.0 or newer (Device → Firmware → Update PIP).
+  **Upload audio** (under Record) makes a note from an audio file you already have - a voice memo from your phone,
+  a lecture, a call (wav, mp3, m4a, ogg, flac, webm...; up to 1 GB). The PC writes it down and tidies it like a
+  recording, then puts a **Summary** of the main points on top, above a line; the whole recording follows below. The
+  summary is checked like the tidy-up (nothing that wasn't said) and is made by the local AI on this PC only: with
+  local AI off or not running you get the page without a summary. The page lands in the folder you have open, shows
+  a **from an audio file** pill, and the audio is kept on the PC.
 - **Focus:** the full focus timer — Start/Pause (or **Space**), **+5 min** (more time for the step, running or
   paused), **Complete step**, **Cut in half** (**S**), **Park for later** — and every step of the task (Alt+↑/↓ to
   reorder). When a step is done, the finished step is one quiet line and the step **Up next** is shown large, with
@@ -264,6 +272,13 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   conversation and carry on; **New conversation** starts another one, and the × under Recent deletes it.
   *Ask* answers on this PC: it reads each meeting's notes and the passages that match your question (never whole
   transcripts, so it always fits the local model). *Kimi* reads the relevant meetings whole (uses your AI budget).
+  Questions find more than exact words: short forms and full names count as one (*"DE"* finds *"data extension"*,
+  *"JB"* finds *"Journey Builder"*; add your own in **Settings → Meetings → Ask AI search**), and once the small
+  *nomic-embed-text* model is downloaded there, questions also match by meaning (*"spend"* finds talk about the
+  *budget*). If nothing matches at all, PIP reads your newest meetings' notes instead of giving up. It also reads the
+  other meetings of the same series or topic, and when a later meeting changed a decision it says so - the newest
+  meeting counts as the current state. In **Graph**, a topic's or person's panel has **Ask about these meetings**:
+  questions in that conversation read only those meetings.
   **Graph** (the tab beside **List**) draws your meetings like Obsidian's graph view: each meeting is a dark dot
   (dashed while it is still being transcribed), its summary an orange diamond beside it, people green rings and
   topics violet dots — a person or topic shared by several meetings links them. A dashed line from a summary to a
@@ -373,7 +388,17 @@ Archive, delete and the graph are under **⋯**.
   as `[[links]]`, topics, summary, decisions, action items as checkboxes, a link to the full transcript), the
   transcript in `Transcripts/`, a **Meetings index** and a list of all **Action items**. Write your own thoughts
   under **My notes** in a meeting's note — PIP keeps them when it updates the note, and an action item you tick in
-  Obsidian shows as done in PIP. Deleting a meeting in PIP leaves its note in the vault.
+  Obsidian shows as done in PIP. Deleting a meeting in PIP leaves its note in the vault. Each topic gets a hub note
+  in `Topics/` and each recurring meeting series one in `Series/` (meetings whose titles differ only by a date or a
+  number): the current decisions and changes first, newest first, then the ones a later meeting replaced (struck
+  through, tagged `#superseded`, with a link to the newer meeting), open action items and every meeting. A meeting
+  note's frontmatter also has `series`, `projects` (your own words from **Words PIP should know** that came up),
+  `status` (open, done, archived) and `changes`.
+- **Change log.** Careful summaries (and long meetings) list **Data, tracking and report changes** separately from
+  decisions: a field added to a data extension, a suppression or exclusion rule, a filter, a schedule that moved, a
+  tracking tag, how a metric is counted - each with the moment it was said. Only changes the transcript shows as
+  agreed or made are kept. The next meeting of a series is summarised with the previous one's decisions and open
+  items as background, so it can tell what changed.
 - **Summarise with another AI.** In a meeting's **Summary** card, press **Another AI**. (1) **Transcript for AI
   (.md)** downloads the transcript with instructions for the AI at the top. (2) Give that file to any AI assistant
   (Claude, ChatGPT, ...). If it ignores the instructions, **Copy prompt** and paste that too; the prompt also works
@@ -480,7 +505,7 @@ At home the app finds PIP on your Wi-Fi by itself. On another network (the offic
 PC cannot see PIP, so **PIP calls the PC over the internet** instead. You set this up once, at home:
 
 1. Save the other Wi-Fi networks on PIP (**A**).
-2. Make this PC reachable from the internet (**B** or **C**).
+2. Make this PC reachable from the internet (**B**, **C** or **C2**).
 3. Turn on **Away from home** in the app (**D**).
 
 **This PC must stay on, with PIP Companion running and connected to the internet.** PIP only calls *this* PC (the
@@ -489,7 +514,8 @@ one it was paired with over USB).
 ### A. Save the networks PIP will use
 Do this at home, with PIP on the USB cable or on the home Wi-Fi:
 1. Open **Device → Connection**.
-2. Type the network's **Wi-Fi name** and **Password** and press **Add network**. PIP saves it and stays on the
+2. Pick the network under **Nearby networks** (what this PC's Wi-Fi sees; 5 GHz-only ones are greyed out because
+   PIP uses 2.4 GHz), or type its **Wi-Fi name**, then its **Password**, and press **Save on PIP**. PIP saves it and stays on the
    network it is on now, so you add networks before you get there.
 3. Repeat for each place, up to **5 networks** in all. They appear under *Saved networks*.
 
@@ -540,9 +566,25 @@ Use this only if you cannot use Tailscale and you know your way around your rout
 > If the WAN address shown in your router differs from the address a "what is my IP" website shows, your provider
 > shares one public address among many customers (CGNAT) and a port forward **cannot** work. Use Tailscale (**B**).
 
+### C2. A relay on your own home server (if you run one)
+If you have an always-on server at home (a small Linux box), it can run the **PIP relay** instead. PIP and this PC
+then both call the relay, and the relay joins the two calls. The PC needs no open port, no Funnel, and keeps working
+when it is away from home too (a laptop at the office).
+1. On the server, run `tools/pip_relay.py` as a service (Python 3.11+, nothing to install) with a **relay key**: a
+   file holding 64 hex characters, for example from `python3 -c "import secrets; print(secrets.token_hex(32))"`.
+2. In the router, forward **TCP 18423** to the server (not to this PC), and give your connection a dynamic-DNS name
+   (for example a subdomain of a domain you own, kept up to date by the server).
+3. In **D**, pick *A PIP relay on my home server*, enter the public name and port, paste the relay key, and under
+   **This PC reaches the relay at** list the server's home address first, then the public name (for example
+   `192.168.1.10, pip.example.org`). At home the PC uses the first; away, the second.
+
+The relay only passes bytes along: it cannot read or change anything, because the link is still encrypted with the
+key PIP shares only with this PC. The relay key just stops strangers from posing as your PC at the relay.
+
 ### D. Turn it on in the app
 1. With PIP connected (cable or home Wi-Fi), open **Device → Away from home**.
-2. **How this PC is reachable:** pick *Tailscale Funnel* (for **B**) or *Port forward on my router* (for **C**).
+2. **How PIP reaches this PC:** pick *Tailscale Funnel* (for **B**), *Port forward on my router* (for **C**) or *A
+   PIP relay on my home server* (for **C2**, with its own fields: see there).
 3. **Public address:** the `….ts.net` name (B) or your public IP / dynamic-DNS name (C). Only the name, without
    `https://`. (Pasting `my-pc.tail1234.ts.net:10000` into this field also works: the app splits off the port.)
 4. **Public port:** 10000 (B), or the port you forwarded on the router (C).
@@ -559,6 +601,7 @@ other network, the **Connection** badge in the app reads **Away link**.
 | Connection badge | **USB cable** / **Wi-Fi** | PIP is at home; the away link is not used. |
 | Connection badge | **Away link** | PIP is linked over the internet. Everything works as at home. |
 | Away card, *This PC* | *Listening on port 18423* | The PC is ready for PIP's call. |
+| Away card, *This PC* | *Waiting at the relay (…)* | Relay mode: the PC is parked at the relay, ready for PIP's call. |
 | Away card, *PIP* | *Standing by* | PIP has the address and is on the cable or home Wi-Fi: it does not need to call. *Off* means PIP has no address yet. |
 | Away card, *PIP* | *Connected over the internet* | Linked over the internet. |
 | Away card, *Last call* | date and time | When PIP last got through. |
@@ -603,6 +646,10 @@ After 15 idle minutes offline PIP rests (sleep screen); press any button to wake
   4. *This PC: cannot listen on port 18423* in the card: another program uses that port. Pick another **Local port**
      in the app and use the same number in the Funnel command or port forward.
   5. The Away card's *PIP* line says *Off*: PIP never received the address (it only learns it while connected).
+  6. Relay (**6c C2**): the card should say *Waiting at the relay*. *cannot reach the relay … is the relay key the
+     same on both sides?* means the key in the app differs from the server's key file. If the PC waits at the relay
+     but PIP never gets through, check the router's forward to the server and that the public name points at your
+     current public IP.
      Connect PIP at home, press **Turn on** again and check that the line changes to *Standing by*.
 - **Logs:** `data/logs/pip.log` (everything) and `data/logs/errors.log` (only problems). Installed app: the `logs`
   folder in `%LOCALAPPDATA%\PIP` (Windows) or `~/Library/Application Support/PIP` (Mac).

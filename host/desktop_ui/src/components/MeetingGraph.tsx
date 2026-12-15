@@ -1,4 +1,4 @@
-import { ExternalLink, FileText, Loader2, Maximize2, Search, Sparkles, StickyNote, Tag, User, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
+import { ExternalLink, FileText, Loader2, Maximize2, MessageCircleQuestion, Search, Sparkles, StickyNote, Tag, User, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -535,6 +535,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
 }
 
 function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
+  const nav = useNavigate();
   const meetings = (node.meetings ?? []).map((mid) => graph.byId.get(`meeting:${mid}`)).filter((n): n is GraphNode => !!n)
     .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
   // what else these meetings link to: topics for a person, people for a topic (most shared first)
@@ -559,6 +560,11 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
       <PanelHeader node={node} title={node.label} onClose={onClose}
         sub={`In ${node.meetings?.length ?? 0} meeting${node.meetings?.length === 1 ? "" : "s"}${meetings.length < (node.meetings?.length ?? 0) ? " (some hidden)" : ""}`
           + (node.mentioned?.length ? ` · mentioned in ${node.mentioned.length}` : "")} />
+      <div className="flex flex-wrap gap-2 pt-3">
+        <Button size="sm" variant="primary" title="Questions read only the meetings of this topic or person"
+          onClick={() => nav(`/meetings/ask?${node.kind === "person" ? "person" : "topic"}=${encodeURIComponent(node.label)}`)}>
+          <MessageCircleQuestion size={14} aria-hidden /> Ask about these meetings</Button>
+      </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1">
         <section>
           <Label>Meetings</Label>

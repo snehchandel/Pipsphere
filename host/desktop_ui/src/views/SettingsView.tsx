@@ -34,9 +34,9 @@ const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] =
   { id: "meetings", label: "Meetings", icon: Users, hint: "Summaries, formats, where recordings go" },
   { id: "speech", label: "Voice & speech", icon: Mic, hint: "Speech-to-text, voices, your words" },
   { id: "ai", label: "AI planning", icon: Bot, hint: "Kimi key, usage and budget" },
-  { id: "connections", label: "Connections", icon: Link2, hint: "Phones, apps, AI assistants" },
+  { id: "connections", label: "Apps & phones", icon: Link2, hint: "Record from a phone, connect apps and AI assistants" },
   { id: "calendars", label: "Calendars", icon: CalendarDays, hint: "Google and iCloud, both ways" },
-  { id: "pip", label: "PIP device", icon: Cpu, hint: "Wi-Fi, firmware, wake word" },
+  { id: "pip", label: "PIP device", icon: Cpu, hint: "Wi-Fi, away from home, firmware, wake word" },
   { id: "weather", label: "Weather", icon: CloudSun, hint: "Your location" },
   { id: "updates", label: "Updates & help", icon: RefreshCw, hint: "New versions of PIP, error reports" },
 ];
@@ -153,19 +153,15 @@ export default function SettingsView() {
           {sec === "calendars" && <CalendarAccountsCard onConnect={() => setWiz("cal")} reloadKey={calKey} />}
           {sec === "pip" && (pip.known ? <>
             <ConnectionCard />
-            <Card aria-label="Use PIP away from home">
-              <CardTitle>Use PIP away from home</CardTitle>
-              <p className="text-sm text-muted">On another Wi-Fi (office, phone hotspot) PIP can still reach this PC over the internet, encrypted end to end.</p>
-              <Button className="mt-3" onClick={() => setWiz("away")}>Set it up</Button>
-            </Card>
-            <AwayCard />
+            <AwayCard onGuide={() => setWiz("away")} />
             <FirmwareCard />
             <WakeWordCard />
             <Card aria-label="Device diagnostics">
               <CardTitle aside={<Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export JSON</Button>}>
                 Device report</CardTitle>
-              <pre className="max-h-80 overflow-auto rounded-xl bg-ink p-3 text-xs leading-relaxed text-paper">
-                {diag ? JSON.stringify(diag, null, 2) : "No device report yet — PIP is not connected."}</pre>
+              <details className="text-sm"><summary className="cursor-pointer text-muted">For troubleshooting: everything PIP reports</summary>
+                <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-ink p-3 text-xs leading-relaxed text-paper">
+                  {diag ? JSON.stringify(diag, null, 2) : "No device report yet — PIP is not connected."}</pre></details>
             </Card>
           </> : (
             <Card aria-label="Connect a PIP" className="xl:col-span-2">

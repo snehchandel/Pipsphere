@@ -12,7 +12,7 @@ from service.main import create_app
 from service.notes import markdown as md
 from service.notes.store import NoteStore
 from service.notes.tagging import suggest_tags
-from service.notes.voice import VoiceNotes, faithful, rules_note
+from service.notes.voice import VoiceNotes, faithful, rules_note, stem
 from service.protocol.frames import Activity
 from service.speech import spoken_activity
 from service.speech.pipeline import ACTIVITIES, VoicePipeline
@@ -153,6 +153,15 @@ def test_faithfulness_check() -> None:
                           "maybe 3 days ago.")[0]
     assert not faithful(said, "Call the plumber at 555 0100 about the leak.")[0]  # a number nobody said
     assert not faithful(said, "Call the plumber.")[0]  # half of it gone
+    # tense and plural fixes are not new words (a real note fell back to rules over "attending" -> "attended")
+    spoken = ("I was attending a talk where the speaker was laughing about the claims and he said every prompt "
+              "they require is stopping nothing, the companies are mentioning security a lot")
+    tidied = ("I attended a talk where the speaker laughed about the claim. He said all the prompts they required "
+              "stopped nothing; the company mentions security a lot.")
+    assert faithful(spoken, tidied)[0]
+    assert not faithful(spoken, "Quantum lattice orchard telescope violin harbour cinnamon glacier.")[0]
+    assert stem("attending") == stem("attended") == "attend" and stem("required") == stem("require")
+    assert stem("stopped") == stem("stopping") == "stop" and stem("companies") == stem("company")
     assert rules_note("Pick up the parcel. Then the bank. Then lunch. Then home.") == \
         ("Pick up the parcel", "Pick up the parcel. Then the bank. Then lunch.\n\nThen home.\n")
 

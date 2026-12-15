@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import struct
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -301,6 +303,42 @@ async def note_record_stop(req: Request) -> dict[str, Any]:
     if status != AckStatus.OK:
         raise HTTPException(502, f"PIP couldn't stop (status {int(status)}). Hold KEY on PIP to stop it.")
     return s.note_recorder.recording()
+
+
+MAX_NOTE_IMPORT_BYTES = 1024 * 1024 * 1024
+
+
+@router.post("/notes/import")
+async def import_note_audio(req: Request, filename: str = "audio", folder_id: str | None = None,
+                            summarize: bool = True) -> dict[str, Any]:
+    """An audio file (wav, mp3, m4a, ogg...; the raw request body) -> a note: transcribed, tidied and summarised on
+    this PC in the background, like a recording (note_recording events; the page is made when it is ready)."""
+    s = svc(req)
+    if s.note_recorder.busy():
+        raise HTTPException(409, "A voice note is being recorded or made. Try again when it's done.")
+    if folder_id and folder_id not in {f["id"] for f in s.notes.folders()}:
+        raise HTTPException(404, "folder not found")
+    suffix = "".join(c for c in Path(filename).suffix[:8] if c.isalnum() or c == ".") or ".bin"
+    size = 0
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp_path = Path(tmp.name)
+        async for chunk in req.stream():
+            size += len(chunk)
+            if size > MAX_NOTE_IMPORT_BYTES:
+                tmp.close()
+                tmp_path.unlink(missing_ok=True)
+                raise HTTPException(413, "That audio file is too large (1 GB at most).")
+            tmp.write(chunk)
+    if size == 0:
+        tmp_path.unlink(missing_ok=True)
+        raise HTTPException(422, "The file is empty.")
+    try:
+        return await asyncio.to_thread(s.note_recorder.import_file, tmp_path, Path(filename).stem, folder_id,
+                                       summarize)
+    except Exception as e:
+        raise HTTPException(422, f"Couldn't read that audio file: {str(e)[:160]}") from e
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 @router.get("/notes/{nid}")

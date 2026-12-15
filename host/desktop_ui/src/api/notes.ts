@@ -33,9 +33,11 @@ export type NotePatch = {
 /** A long voice note (GET /notes/record): idle, recording, transcribing, tidying, saved, empty, failed. `mic` is
     what a new one records on (the app's default microphone: PIP, or this PC's); `source` what this one records on. */
 export type NoteRecording = {
-  state: "idle" | "recording" | "transcribing" | "tidying" | "saved" | "empty" | "failed";
+  state: "idle" | "recording" | "transcribing" | "tidying" | "summarizing" | "saved" | "empty" | "failed";
   can_start: boolean; why: string; firmware?: string | null;
-  mic?: { kind: "pip" | "pc" | "none"; id?: string; name: string }; pip_why?: string; source?: "pip" | "pc";
+  mic?: { kind: "pip" | "pc" | "none"; id?: string; name: string }; pip_why?: string;
+  /** "upload": an audio file uploaded in Notes (`name` = the file's name), made into a note with a summary */
+  source?: "pip" | "pc" | "upload"; name?: string; engine_note?: string;
   started?: number; seconds?: number; progress?: number; note_id?: string; title?: string; error?: string;
   /** dictation: the page the words go into, and (once saved) the words added to it */
   into?: string | null; text?: string;
@@ -62,4 +64,15 @@ export const notesApi = {
   /** `into` = a page id: dictation, the words are added to that page instead of making a new note */
   recordStart: (into?: string) => req<NoteRecording>("POST", `/record/start${into ? `?into=${encodeURIComponent(into)}` : ""}`),
   recordStop: () => req<NoteRecording>("POST", "/record/stop"),
+  /** An audio file -> a note (transcribed, tidied, summarised on this PC); progress comes as note_recording events. */
+  importAudio: async (file: File, folderId?: string | null): Promise<NoteRecording> => {
+    const q = `filename=${encodeURIComponent(file.name)}${folderId ? `&folder_id=${encodeURIComponent(folderId)}` : ""}`;
+    const res = await fetch(`${BASE}/import?${q}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = (await res.json()).detail; } catch { /* non-JSON */ }
+      throw new ApiError(res.status, String(detail));
+    }
+    return (await res.json()) as NoteRecording;
+  },
 };

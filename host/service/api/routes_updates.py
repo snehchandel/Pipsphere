@@ -123,6 +123,12 @@ def _secrets(s: Any) -> list[str]:
             out.append(tok.hex())
     except Exception:
         pass
+    try:
+        rk = s.settings.relay_key()
+        if rk:
+            out.append(rk.hex())
+    except Exception:
+        pass
     return [x for x in out if x]
 
 

@@ -6,7 +6,8 @@ import type { ChatThread } from "../api/types";
 import { AskChat } from "../components/AskChat";
 import { openChat, useChats } from "../lib/chats";
 
-/* A kept Ask PIP chat on its own page (/chat/<id>), opened from Recent in the sidebar. Questions continue it. */
+/* A kept chat on its own page (/chat/<id>), opened from Recent in the sidebar: an Ask PIP conversation or a spoken day
+   readout (kind "day"). Questions continue it (the readout is the context of the first one). */
 
 export default function ChatView() {
   const { id = "" } = useParams();
@@ -20,6 +21,7 @@ export default function ChatView() {
     api.chat(id).then((c) => { if (alive) setChat(c); }).catch(() => { if (alive) nav("/", { replace: true }); });
     return () => { alive = false; };
   }, [id, nav]);
+  useEffect(() => () => openChat(null), []);  // left the page: nothing stays "open" (Today's panel would show it)
   // deleted under Recent while open: back to Today
   useEffect(() => {
     if (threads.some((t) => t.id === id)) seen.current = true;
@@ -32,7 +34,7 @@ export default function ChatView() {
         <MessagesSquare size={18} aria-hidden className="shrink-0 text-muted" />
         <div className="min-w-0">
           <h1 className="page-title truncate" title={chat.title}>{chat.title}</h1>
-          <p className="text-xs text-muted">Ask PIP · kept under Recent</p>
+          <p className="text-xs text-muted">{chat.kind === "day" ? "Your day, as PIP read it" : "Ask PIP"} · kept under Recent · questions continue it</p>
         </div>
       </header>
       <AskChat key={chat.id} chatId={chat.id} initial={chat.lines} big />

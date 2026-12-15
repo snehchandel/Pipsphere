@@ -1,4 +1,4 @@
-import { Bot, Cable, Check, Copy, Globe, KeyRound, Laptop, Loader2, Router, Smartphone, Wifi } from "lucide-react";
+import { Bot, Cable, Check, Copy, Globe, KeyRound, Laptop, Loader2, Router, Server, Smartphone, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
@@ -246,7 +246,7 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
         <Choice selected={how === "usb"} onClick={() => setHow("usb")} icon={<Cable size={20} />} title="USB cable" badge="Easiest"
           hint="Plug PIP into this PC. Then you can give it your Wi-Fi from here." />
         <Choice selected={how === "phone"} onClick={() => setHow("phone")} icon={<Smartphone size={20} />} title="Wi-Fi with my phone"
-          hint="No cable: PIP shows a QR code, your phone tells it your Wi-Fi." />
+          hint="No cable: PIP shows a QR code, your phone tells it your home Wi-Fi. (Not for the phone's own hotspot: add that from this app.)" />
         <Choice selected={how === "wps"} onClick={() => setHow("wps")} icon={<Router size={20} />} title="My router's WPS button"
           hint="If your router has a WPS button." />
         <Choice selected={how === "pair"} onClick={() => setHow("pair")} icon={<Wifi size={20} />} title="PIP is already on my Wi-Fi"
@@ -262,8 +262,9 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
     ] as WizardStep[] : how === "phone" ? [
       { title: "Start Wi-Fi setup on PIP", body: onPip([<>On PIP's home screen, hold <b>BOOT</b> for a second.</>,
         <><b>Wi-Fi with my phone</b> is highlighted - hold <b>KEY</b>.</>, "PIP shows a QR code."]) },
-      { title: "Use your phone", body: onPip(["Scan PIP's QR code with the phone's camera and join PIP's Wi-Fi.",
-        "A page opens: pick your Wi-Fi and type its password.", "PIP's screen shows On Wi-Fi when it's online."]) },
+      { title: "Use your phone", why: "PIP's own Wi-Fi (PIP-…) is only for this setup page: it has no internet.",
+        body: onPip(["Scan PIP's QR code with the phone's camera and join PIP's Wi-Fi.",
+        "A page opens: pick your home Wi-Fi and type its password.", "PIP's screen shows On Wi-Fi when it's online."]) },
       pairStep,
     ] : how === "wps" ? [
       { title: "Start WPS on PIP", body: onPip([<>On PIP's home screen, hold <b>BOOT</b> for a second.</>,
@@ -278,7 +279,7 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
 /* ---- PIP away from home ------------------------------------------------------------------------------------------ */
 export function AwayWizard({ open, onOpenChange, onDone }: Open) {
   const [i, setI] = useState(0);
-  const [how, setHow] = useState<"tailscale" | "router">("tailscale");
+  const [how, setHow] = useState<"tailscale" | "router" | "relay">("tailscale");
   const steps: WizardStep[] = [
     { title: "Use PIP on another Wi-Fi", why: "At the office or on your phone's hotspot, PIP calls this PC over the internet - encrypted end to end. This PC has to be on.",
       body: <div role="radiogroup" className="space-y-2">
@@ -286,14 +287,19 @@ export function AwayWizard({ open, onOpenChange, onDone }: Open) {
           hint="A free app gives this PC a secure public address. No router settings." />
         <Choice selected={how === "router"} onClick={() => setHow("router")} icon={<Router size={20} />} title="A port on my router"
           hint="For people who manage their router." />
+        <Choice selected={how === "relay"} onClick={() => setHow("relay")} icon={<Server size={20} />} title="My home server"
+          hint="An always-on server runs the PIP relay. This PC can be anywhere too." />
       </div> },
-    { title: how === "tailscale" ? "Set up Tailscale" : "Open a port on your router",
+    { title: how === "tailscale" ? "Set up Tailscale" : how === "relay" ? "Set up the relay" : "Open a port on your router",
       body: how === "tailscale" ? <Steps items={[<>Install Tailscale from <a className="underline" href="https://tailscale.com/download" target="_blank" rel="noreferrer">tailscale.com/download</a> and sign in.</>,
         <>Open a terminal and run: <code>tailscale funnel --bg --tcp 443 tcp://localhost:18423</code></>,
         <>Run <code>tailscale funnel status</code> and copy the address (like <code>my-pc.tail1234.ts.net</code>).</>]} />
+        : how === "relay" ? <Steps items={[<>On the server, run <code>tools/pip_relay.py</code> as a service (it needs a key file of 64 hex characters).</>,
+          "In your router's settings, forward an outside port (e.g. 18423) to the server, port 18423.",
+          "Give the server a public name (dynamic DNS), then choose \"A PIP relay on my home server\" in the next step and paste the key."]} />
         : <Steps items={["In your router's settings, forward an outside port (e.g. 18423) to this PC, port 18423.",
           "Find your public address (search 'what is my IP').", "Use port 18423 and turn TLS off in the next step."]} /> },
-    { title: "Tell PIP the address", why: "PIP learns it the next time it's plugged into this PC.", body: <AwayCard /> },
+    { title: "Tell PIP the address", why: "PIP learns it the next time it's linked to this PC.", body: <AwayCard /> },
   ];
   return <Wizard open={open} onOpenChange={onOpenChange} title="Away from home" steps={steps} step={i} onStep={setI} onFinish={onDone} />;
 }

@@ -1,10 +1,9 @@
-import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, Folder as FolderIcon, FolderPlus, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, NotebookTabs, Search, Settings, Sun, Sunrise, Users, X } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, NotebookTabs, Search, Settings, Sun, Sunrise, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useLive, usePip } from "../api/live";
-import type { Folder } from "../api/types";
 import { deleteChat, openChat, useChats } from "../lib/chats";
 import { useTheme } from "../lib/theme";
 import { usePlanJob } from "../lib/planning";
@@ -45,46 +44,18 @@ function NoteRail() {
   const { threads, openId } = useChats();
   const { state } = useLive();
   const [notes, setNotes] = useState<{ id: string; title: string; starred?: number; folder?: string | null }[]>([]);
-  const [folders, setFolders] = useState<Folder[]>([]);
   const rev = state?.revision;
   useEffect(() => {
     let alive = true;
     api.notes().then((r) => { if (alive) setNotes(r.notes.slice(0, 8)); }).catch((e: unknown) => {
       if (!(e instanceof ApiError)) return;
     });
-    api.folders().then((r) => { if (alive) setFolders(r.folders); }).catch(() => undefined);
     return () => { alive = false; };
   }, [loc.pathname, rev]);
-  const newFolder = async () => {
-    const name = window.prompt("Name of the new folder")?.trim();
-    if (!name) return;
-    const f = await api.newFolder(name);
-    nav(`/folders/${f.id}`);
-  };
   const fav = notes.filter((n) => n.starred);
   const recent = notes.filter((n) => !n.starred).slice(0, 4);
   return (
     <div className="mt-4 hidden min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t border-side-line pt-3 lg:flex">
-      <div>
-        <div className="flex items-center justify-between pr-1">
-          <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Folders</p>
-          <button type="button" aria-label="New folder" title="New folder" onClick={() => void newFolder()}
-            className="grid h-6 w-6 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink">
-            <FolderPlus size={13} aria-hidden /></button>
-        </div>
-        {folders.length === 0 && <p className="px-3 text-xs text-side-muted">Group notes, tasks and reminders.</p>}
-        {folders.map((f) => {
-          const n = f.counts.notes + f.counts.tasks + f.counts.reminders;
-          return (
-            <NavLink key={f.id} to={`/folders/${f.id}`} title={`${f.name}: ${f.counts.tasks} open tasks, ${f.counts.notes} notes, ${f.counts.reminders} reminders`}
-              className={({ isActive }) => cn("flex items-center gap-2 rounded-[10px] px-3 py-1 text-xs hover:bg-side-hover hover:text-side-ink",
-                isActive ? "bg-side-active font-semibold text-side-ink" : "text-side-ink-2")}>
-              <FolderIcon size={13} aria-hidden className="shrink-0 text-side-muted" />
-              <span className="min-w-0 flex-1 truncate">{f.name}</span>
-              {n > 0 && <span className="tabular text-xs text-side-muted">{n}</span>}
-            </NavLink>);
-        })}
-      </div>
       {fav.length > 0 && <div>
         <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Favorites</p>
         {fav.map((n) => (
@@ -96,13 +67,14 @@ function NoteRail() {
         <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Recent</p>
         {threads.slice(0, 8).map((t) => (
           <div key={t.id} className="flex items-center gap-0.5 pr-1">
-            {/* a question about meetings opens on its own page; Ask PIP chats open on their own page, day readouts on Today */}
+            {/* every chat opens on a page of its own: questions about meetings under Meetings, Ask PIP chats and day readouts on /chat */}
             <button type="button" title={t.kind === "meeting" ? `Meetings · ${t.title}` : t.title}
-              onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : t.kind === "ask" ? `/chat/${encodeURIComponent(t.id)}` : "/"); }}
+              onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : `/chat/${encodeURIComponent(t.id)}`); }}
               className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-3 py-1 text-left text-xs hover:bg-side-hover hover:text-side-ink",
                 openId === t.id ? "font-semibold text-side-today" : "text-side-ink-2")}>
               {t.kind === "meeting" && <Users size={12} aria-hidden className="shrink-0 text-side-muted" />}
               {t.kind === "ask" && <MessagesSquare size={12} aria-hidden className="shrink-0 text-side-muted" />}
+              {t.kind === "day" && <Sun size={12} aria-hidden className="shrink-0 text-side-muted" />}
               <span className="truncate">{t.title}</span></button>
             <button type="button" aria-label={`Delete ${t.title}`} title="Delete this chat"
               className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink"

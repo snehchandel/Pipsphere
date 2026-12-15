@@ -16,14 +16,19 @@ Quality target: as good as Kimi's. What that took (ADR-031, tuned on real meetin
   is what closes most of the remaining gap to Kimi; "fast" skips it. Default model: gemma4:e4b (ADR-041).
 - Filler words ("um", "uh", stutters) are removed before sending (~5-10 % fewer tokens, less noise).
 - Code, not the model, cleans up: empty placeholders ("not specified", "TBD"), owners matched to speaker
-  names, decisions that only repeat an action item, duplicates."""
+  names, decisions that only repeat an action item, duplicates.
+- A change log (ADR-064): in reporting and marketing-operations meetings the small technical details decide whether
+  a send or a report breaks - a field added to a data extension, a suppression rule, a schedule moved, a filter or
+  a metric formula changed. The careful scan (and the notes of each part of a long meeting) lists them as `changes`
+  {area, change, said_at}; the check keeps only those the transcript shows as agreed or made. Fast one-pass
+  summaries skip them (one call, no scan)."""
 from __future__ import annotations
 
 import re
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from ..planner.schema import MeetingSummary
+from ..planner.schema import CHANGE_AREAS, MeetingSummary
 from ..speech.cleanup import clean_text
 from .export import clock, speaker_turns
 
@@ -52,14 +57,17 @@ _ACTIONS = {"type": "array", "items": {"type": "object", "properties": {
 _LIST = {"type": "array", "items": _STR}
 _DECISIONS = {"type": "array", "items": {"type": "object", "properties": {"said_at": _STR, "decision": _STR},
                                          "required": ["said_at", "decision"]}}
+_CHANGES = {"type": "array", "items": {"type": "object", "properties": {
+    "said_at": _STR, "area": {"type": "string", "enum": list(CHANGE_AREAS)}, "change": _STR},
+    "required": ["said_at", "area", "change"]}}
 # Field order = the order the model writes them: outline first, the summary last (written from the outline).
 SUMMARY_SCHEMA = {"type": "object", "properties": {"key_points": _LIST, "topics": _LIST, "decisions": _DECISIONS,
                                                    "action_items": _ACTIONS, "outcome": _STR, "summary": _STR,
                                                    "title": _STR},
                   "required": ["key_points", "topics", "decisions", "action_items", "outcome", "summary", "title"]}
 NOTES_SCHEMA = {"type": "object", "properties": {"key_points": _LIST, "decisions": _DECISIONS, "action_items": _ACTIONS,
-                                                 "topics": _LIST},
-                "required": ["key_points", "decisions", "action_items", "topics"]}
+                                                 "topics": _LIST, "changes": _CHANGES},
+                "required": ["key_points", "decisions", "action_items", "topics", "changes"]}
 
 DEFINITIONS = """Definitions (follow them strictly):
 - DECISION ("said_at" = the [mm:ss] where it was agreed): something the speakers agreed, concluded or ruled
@@ -75,6 +83,12 @@ DEFINITIONS = """Definitions (follow them strictly):
   null if nobody took it on. "due" = the deadline words exactly as said (a weekday, a date, "end of week",
   "by noon tomorrow"), else null. General advice or wishes ("try harder", "learn more about it") are not action
   items unless someone committed to a concrete step.
+- CHANGE ("area" = data | tracking | audience | schedule | metric | other): a concrete technical change to how
+  data, sends or reports work that was agreed or made - a field added to or removed from a data extension or table,
+  a suppression or exclusion rule, a filter or segment criterion, a send or automation schedule moved, a tracking
+  tag or UTM change, how a metric or report is calculated. "change" says what changed, from what to what when said
+  ("Add a Region field to the Leads data extension"; "CTR now counts unique clicks only"). Not a change: a wish, a
+  question, an idea still being discussed, or a task with no technical detail (that is an action item).
 - TOPICS: 3-7 short noun phrases (2-5 words) naming the main subjects of the WHOLE meeting - not people. When
   "Topics already used in earlier meetings" are listed, reuse one of those names exactly for the same subject.
 Only use what is in THIS transcript. The transcript comes from speech recognition: words may be mis-heard. Use the
@@ -98,12 +112,14 @@ MAIN_TASK = """TASK - fill the JSON fields IN THIS ORDER:
    and the outcome.
 7. title: what the meeting was about, at most 60 characters."""
 
-SCAN_TASK = """TASK - list every decision and every action item in the transcript (see the definitions). Go section by
-section and look for the cue words ("I'll", "let me", "can you", "we need to", "next step", "send", "share",
-"check", "talk to", "agreed", "let's", "hold off"). List only items where such words were actually said - not
+SCAN_TASK = """TASK - list every decision, every action item and every change in the transcript (see the definitions).
+Go section by section and look for the cue words ("I'll", "let me", "can you", "we need to", "next step", "send", "share",
+"check", "talk to", "agreed", "let's", "hold off", "add a field", "exclude", "suppress", "filter", "move the send",
+"schedule", "formula", "count", "track"). List only items where such words were actually said - not
 things that were merely discussed, explained or wished for. Write each action item as a task starting with a
 verb ("Send ...", "Check ...") - never copy the spoken sentence ("I'll submit a few" -> task "Submit a few test
-leads and share screenshots", owner = that speaker). Give each its said_at [mm:ss]."""
+leads and share screenshots", owner = that speaker). Give each its said_at [mm:ss]. Empty lists when there are
+none - most meetings have no changes."""
 
 WRITER_PROMPT = """You write the final summary of a meeting for {who}, from checked notes and the end of the
 transcript (lines are "[mm:ss] Speaker: words"). Fill IN THIS ORDER:
@@ -115,14 +131,14 @@ transcript (lines are "[mm:ss] Speaker: words"). Fill IN THIS ORDER:
 Use the speaker names as written. No markdown, no emojis."""
 WRITER_SCHEMA = {"type": "object", "properties": {"outcome": _STR, "summary": _STR, "title": _STR},
                  "required": ["outcome", "summary", "title"]}
-SCAN_SCHEMA = {"type": "object", "properties": {"decisions": _DECISIONS, "action_items": _ACTIONS},
-               "required": ["decisions", "action_items"]}
+SCAN_SCHEMA = {"type": "object", "properties": {"decisions": _DECISIONS, "action_items": _ACTIONS, "changes": _CHANGES},
+               "required": ["decisions", "action_items", "changes"]}
 
 PART_PROMPT = """You take notes on part {i} of {n} of a long meeting transcript (lines are "[mm:ss] Speaker:
 words"). Another step will merge the notes of all parts, so be complete and specific:
 - key_points: up to 10 short sentences spread over the whole part, each starting with its [mm:ss], saying who said
   or concluded what, with specifics (systems, numbers, dates, names);
-- decisions, action_items, topics for THIS part only (see definitions); empty lists when there are none.
+- decisions, action_items, changes, topics for THIS part only (see definitions); empty lists when there are none.
 """ + DEFINITIONS
 
 MERGE_PROMPT = """You get the notes of every part of one meeting, in order, and write the final notes {who} would
@@ -150,6 +166,9 @@ VERIFY_PROMPT = """You check candidate notes from a meeting against the transcri
   from A to B ("you should talk to Jordan") is B's step only if it is clearly theirs to do - never A's. Fix "text"
   to say exactly what (verb + object + any person involved). "due" = the deadline words as said, or null.
 - For kept decisions, "text" states the decision in one plain sentence; owner and due are null.
+  A CHANGE must be a concrete technical change to data, tracking, audiences, schedules or metric/report definitions
+  that the excerpt shows as agreed or made. keep=false for ideas still open, wishes and questions. For kept changes,
+  "text" says what changed (from what to what when said); owner and due are null.
 Return every candidate once, with its id. No markdown."""
 VERIFY_SCHEMA = {"type": "object", "properties": {"checks": {"type": "array", "items": {"type": "object", "properties": {
     "id": {"type": "integer"}, "keep": {"type": "boolean"}, "text": _STR, "owner": {"type": ["string", "null"]},
@@ -312,8 +331,25 @@ def clean(data: dict[str, Any], fallback_title: str, speakers: list[str] | None 
            "summary": summary if len(summary) >= 2 else "No summary could be made from this transcript.",
            "decisions": decisions, "action_items": actions[:30], "topics": topics,
            "key_points": uniq([_point(k) for k in data.get("key_points") or [] if k], 300, 16),
-           "outcome": " ".join(str(data.get("outcome") or "").split())[:600]}
+           "outcome": " ".join(str(data.get("outcome") or "").split())[:600],
+           "changes": clean_changes(data.get("changes") or [])}
     return MeetingSummary.model_validate(out).model_dump()
+
+
+def clean_changes(items: list[Any]) -> list[dict[str, Any]]:
+    """Changes from the model -> {area, change, said_at}: known areas only, no placeholders or duplicates."""
+    out: list[dict[str, Any]] = []
+    for c in items:
+        if not isinstance(c, dict):
+            continue
+        text = _s(c.get("change"), 300)
+        if len(text) < 3 or _empty(text) or any(_similar(text, o["change"]) for o in out):
+            continue
+        area = str(c.get("area") or "other").strip().lower()
+        at = re.search(r"\d{1,2}:\d{2}(?::\d{2})?", str(c.get("said_at") or ""))
+        out.append({"area": area if area in CHANGE_AREAS else "other", "change": text[0].upper() + text[1:],
+                    "said_at": at.group(0) if at else None})
+    return out[:MAX_CHANGES]
 
 
 def _cut(s: str, n: int) -> str:
@@ -351,6 +387,7 @@ def _secs(stamp: Any) -> float | None:
 
 VERIFY_BATCH = 8           # candidates per check call (a long answer gets cut off and loses checks)
 MAX_ACTIONS, MAX_DECISIONS = 12, 8   # an ADHD-friendly list: the main pass's items first, then the scan's
+MAX_CHANGES = 10
 
 
 def verify(llm: JsonLLM, lines: list[str], data: dict[str, Any]) -> dict[str, Any]:
@@ -365,6 +402,9 @@ def verify(llm: JsonLLM, lines: list[str], data: dict[str, Any]) -> dict[str, An
     for a in data.get("action_items") or []:
         if isinstance(a, dict) and _secs(a.get("said_at")) is not None and not _empty(a.get("task")):
             cands.append(("action", a))
+    for ch in data.get("changes") or []:
+        if isinstance(ch, dict) and _secs(ch.get("said_at")) is not None and not _empty(ch.get("change")):
+            cands.append(("change", ch))
     checks: dict[int, dict[str, Any]] = {}
     for start in range(0, len(cands), VERIFY_BATCH):
         blocks = []
@@ -372,7 +412,7 @@ def verify(llm: JsonLLM, lines: list[str], data: dict[str, Any]) -> dict[str, An
             kind, c = cands[i]
             t = _secs(c.get("said_at")) or 0.0
             ex = "\n".join(ln for ts, ln in timed if ts is not None and t - EXCERPT_BEFORE_S <= ts <= t + EXCERPT_AFTER_S)
-            what = c.get("decision") if kind == "decision" else (
+            what = c.get("decision") if kind == "decision" else f"[{c.get('area')}] {c.get('change')}" if kind == "change" else (
                 f"{c.get('task')} | owner: {c.get('owner')} | due: {c.get('due')}")
             blocks.append(f"Candidate {i} ({kind}): {what}\nExcerpt:\n{ex[:1500]}")
         body = "\n\n".join(blocks)
@@ -383,12 +423,14 @@ def verify(llm: JsonLLM, lines: list[str], data: dict[str, Any]) -> dict[str, An
             checks.update({int(c["id"]): c for c in out.get("checks") or [] if isinstance(c, dict) and "id" in c})
         except Exception:  # unchecked: main-pass items stay, scan-only items go
             continue
-    keep_dec, keep_act = [], []
+    keep_dec, keep_act, keep_chg = [], [], []
     for i, (kind, c) in enumerate(cands):
         chk = checks.get(i)
         if (chk is not None and chk.get("keep") is False) or (chk is None and c.get("_scan")):
             continue
-        if kind == "decision":
+        if kind == "change":
+            keep_chg.append({**c, "change": chk.get("text") or c["change"]} if chk else c)
+        elif kind == "decision":
             keep_dec.append({**c, "decision": chk.get("text") or c["decision"]} if chk else c)
         else:
             keep_act.append({**c, "task": chk.get("text") or c["task"], "owner": chk.get("owner"),
@@ -403,7 +445,9 @@ def verify(llm: JsonLLM, lines: list[str], data: dict[str, Any]) -> dict[str, An
     untimed_act = [a for a in data.get("action_items") or [] if untimed(a) and not scan_only(a)]
     dec = sorted(keep_dec + untimed_dec, key=scan_only)[:MAX_DECISIONS]
     act = sorted(keep_act + untimed_act, key=scan_only)[:MAX_ACTIONS]
-    return {**data, "decisions": dec, "action_items": act}
+    untimed_chg = [c for c in data.get("changes") or [] if untimed(c) and not scan_only(c)]
+    chg = sorted(keep_chg + untimed_chg, key=scan_only)[:MAX_CHANGES]
+    return {**data, "decisions": dec, "action_items": act, "changes": chg}
 
 
 def _ctx(prompt_tokens: int, out_tokens: int) -> int:
@@ -493,6 +537,7 @@ def summarize(llm: JsonLLM, meeting: dict[str, Any], segments: list[dict[str, An
                     notes["scan"] = {}
             data["decisions"] = _union(data.get("decisions") or [], notes["scan"].get("decisions") or [], "decision")
             data["action_items"] = _union(data.get("action_items") or [], notes["scan"].get("action_items") or [], "task")
+            data["changes"] = _union([], notes["scan"].get("changes") or [], "change")  # scan-only: checked next
     else:
         parts = chunks(lines, int(CHUNK_TOKENS * CHARS_PER_TOKEN))
         total = len(parts) + (3 if careful else 1)
@@ -513,6 +558,8 @@ def summarize(llm: JsonLLM, meeting: dict[str, Any], segments: list[dict[str, An
                                            num_ctx=_ctx(est_tokens(prompt + body) + SYSTEM_TOKENS, out_budget),
                                            think=careful)
         data = dict(notes["merge"])
+        # changes come from the part notes as they are (the merge call does not rewrite them)
+        data["changes"] = [c for i in range(len(parts)) for c in notes[i].get("changes") or [] if isinstance(c, dict)]
     if careful:
         step(total - 2, total)
         data = verify(llm, lines, data)

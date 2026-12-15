@@ -321,7 +321,7 @@ def test_app_summarises_on_this_pc_writes_obsidian_and_answers(tmp_path) -> None
         assert m["summary_status"] == "READY" and m["summary_engine"] == "local/gemma4:e4b"
         assert m["summary"]["topics"] == ["Q3 budget", "Client deck"]
         main = next(c for c in ollama.chats if "key_points" in c["format"]["properties"])
-        scan = next(c for c in ollama.chats if set(c["format"]["properties"]) == {"decisions", "action_items"})
+        scan = next(c for c in ollama.chats if set(c["format"]["properties"]) == {"decisions", "action_items", "changes"})
         assert main["think"] is True and scan["think"] is False  # careful: thinks once, the scan is quick
         assert main["options"]["num_ctx"] <= 16384 and main["options"]["temperature"] == 0.6
         assert (vault / m["vault_note"]).exists() and (vault / "PIP Meetings/Meetings index.md").exists()

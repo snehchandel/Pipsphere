@@ -74,9 +74,12 @@ export interface ActionItem {
   due_date?: string | null; due_time?: string | null; due_exact?: boolean; due_user?: boolean;
   status?: ActionStatus; ref_id?: string | null; mine?: boolean;
 }
+export type ChangeArea = "data" | "tracking" | "audience" | "schedule" | "metric" | "other";
+/** A data / tracking / report change agreed or made in the meeting (careful summaries and long meetings). */
+export interface MeetingChange { area: ChangeArea; change: string; said_at: string | null }
 export interface MeetingSummary {
   title: string; summary: string; decisions: string[]; action_items: ActionItem[]; topics?: string[];
-  key_points?: string[]; outcome?: string;
+  key_points?: string[]; outcome?: string; changes?: MeetingChange[];
   template?: string; template_name?: string; sections?: SummarySection[]; template_error?: string;
 }
 export type SummaryStatus = "NONE" | "QUEUED" | "SUMMARIZING" | "READY" | "FAILED";
@@ -109,7 +112,11 @@ export interface MeetingAnswer {
   answer: string; engine: string; context_chars: number; prompt_tokens?: number; meetings_read?: number;
   sources: MeetingSource[];
   chat_id?: string;  // the chat under Recent this question was saved in
+  fallback?: boolean;  // no word matched: the answer comes from the newest meetings' notes
+  related?: number;    // meetings read because they are one link away (same series, shared topic)
 }
+/** Only the meetings of one topic, person or recurring series (picked in Meetings -> Graph). */
+export interface AskScope { topic?: string; person?: string; series?: string }
 export type GraphNodeKind = "meeting" | "summary" | "person" | "topic" | "note";
 export interface GraphNode {
   id: string; kind: GraphNodeKind; label: string;
@@ -149,6 +156,8 @@ export interface MeetingSettings {
   speech_model: string; speech_model_active: string; speech_models: string[]; gpu_speech: boolean;
   transcript_cleanup: boolean; summary_template: string;
   recordings_dir: string; recordings_dir_default: string; recordings_dir_custom: boolean; can_pick_folder: boolean;
+  search: { aliases: string[]; aliases_builtin: boolean; builtin_groups: string[];
+    vectors: { enabled: boolean; model: string; ready: boolean; meetings: number; passages: number } | null };
 }
 export interface VoiceProfile { id: string; name: string; samples: number; updated_at: string }
 export interface Reminder { id: string; title: string; due_utc: string; timezone: string; done: number; if_then_cue?: string | null; folder_id?: string | null;
@@ -239,10 +248,21 @@ export interface AiUsage {
   prices: Record<string, { input: number; cached: number; output: number }>;
 }
 
+export type AwayMode = "listen" | "relay";
 export interface AwayInfo {
   enabled: boolean; host: string; port: number; listen_port: number; tls: boolean; available: boolean;
-  listener: { listening?: boolean; port?: number; links?: number; rejected?: number; last_link_at?: number | null; last_peer?: string; error?: string };
+  mode: AwayMode; relay_hosts: string[]; relay_port: number; relay_key_set: boolean;
+  listener: { listening?: boolean; port?: number; links?: number; rejected?: number; last_link_at?: number | null; last_peer?: string; error?: string;
+    mode?: AwayMode; relay_connected?: boolean; relay_host?: string };
   device: { host?: string; port?: number; tls?: boolean; state?: string; dials?: number; links?: number };
+}
+/** GET /device/wifi/scan: networks this PC's Wi-Fi adapter sees (pick one instead of typing its name). */
+export interface NearbyNetwork { ssid: string; signal: number; bands: string[]; secured: boolean; pip_ok: boolean }
+export interface WifiScan { available: boolean; networks: NearbyNetwork[]; error: string }
+/** PUT /device/away. relay_key: undefined keeps the stored key (ADR-065). */
+export interface AwaySave {
+  enabled: boolean; host: string; port: number; listen_port: number; tls: boolean;
+  mode: AwayMode; relay_hosts: string[]; relay_port: number; relay_key?: string;
 }
 export interface NetworkInfo {
   linked: boolean; via: string; paired_on_pc: boolean; known_hosts: string[]; away: AwayInfo;

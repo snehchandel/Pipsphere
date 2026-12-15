@@ -1,11 +1,12 @@
-import { Square } from "lucide-react";
+import { Square, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type NoteRecording, notesApi } from "../../api/notes";
 import { Button } from "../ui/button";
 
 /* The Notes "Record" button: a long voice note on the app's default microphone (ADR-054) - PIP when it is connected
    and the default (Meetings > New recording sets it), else this PC's. No time limit until Stop (or a KEY hold on
-   PIP); the PC then transcribes it and tidies it into a page, which opens. */
+   PIP); the PC then transcribes it and tidies it into a page, which opens. "Upload audio" does the same with an
+   audio file (wav, mp3, m4a...) and puts a summary of it on top of the page. */
 
 function clock(s: number): string {
   const t = Math.max(0, Math.floor(s));
@@ -13,12 +14,13 @@ function clock(s: number): string {
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(sec).padStart(2, "0")}`;
 }
 
-export function PipRecorder({ onOpen }: { onOpen: (id: string) => void }) {
+export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void; folderId?: string | null }) {
   const [rec, setRec] = useState<NoteRecording>({ state: "idle", can_start: false, why: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const mine = useRef(false); // started here: open the page when it is saved
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => notesApi.recording().then(setRec).catch(() => undefined), []);
   useEffect(() => {
@@ -55,6 +57,12 @@ export function PipRecorder({ onOpen }: { onOpen: (id: string) => void }) {
     }
   };
 
+  const upload = (file: File | undefined) => {
+    if (fileInput.current) fileInput.current.value = ""; // the same file can be picked again
+    if (file) void act(() => notesApi.importAudio(file, folderId), true);
+  };
+  const working = rec.state === "transcribing" || rec.state === "tidying" || rec.state === "summarizing";
+  const uploaded = rec.source === "upload";
   const secs = rec.state === "recording" && rec.started ? now / 1000 - rec.started : rec.seconds ?? 0;
   const pct = Math.round((rec.progress ?? 0) * 100);
   const where = rec.mic?.kind === "pip" ? "PIP's microphone" : rec.mic?.name || "this PC's microphone";
@@ -66,10 +74,12 @@ export function PipRecorder({ onOpen }: { onOpen: (id: string) => void }) {
           <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
           <span role="status" className="tabular">{clock(secs)}</span>
           <Square size={13} aria-hidden className="ml-1" />Stop</Button>
-      ) : rec.state === "transcribing" || rec.state === "tidying" ? (
+      ) : working ? (
         <p role="status" className="px-1 text-ink-2">
-          {rec.state === "transcribing" ? "Writing down what you said" : "Tidying the note"}… {pct}%
-          <span className="block text-xs text-muted">{clock(rec.seconds ?? 0)} recorded. The page opens when it's ready.</span>
+          {rec.state === "transcribing" ? (uploaded ? "Writing down the recording" : "Writing down what you said")
+            : rec.state === "summarizing" ? "Summarising" : "Tidying the note"}… {pct}%
+          <span className="block truncate text-xs text-muted">
+            {uploaded ? `${rec.name || "Audio file"} · ${clock(rec.seconds ?? 0)}` : `${clock(rec.seconds ?? 0)} recorded`}. The page opens when it's ready.</span>
         </p>
       ) : (
         <>
@@ -77,13 +87,21 @@ export function PipRecorder({ onOpen }: { onOpen: (id: string) => void }) {
             onClick={() => void act(notesApi.recordStart, true)}>
             <span className="h-3 w-3 rounded-full bg-danger" aria-hidden />Record</Button>
           {!rec.can_start && rec.why && <p className="px-1 text-xs text-muted">{rec.why}</p>}
+          <input ref={fileInput} type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,.webm,.mp4" className="hidden"
+            aria-label="Audio file to make a note from" onChange={(e) => upload(e.target.files?.[0])} />
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
+            title="Transcribe an audio file on this PC and make a note with a summary"
+            className="flex items-center gap-1.5 px-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50">
+            <Upload size={13} aria-hidden />{busy ? "Uploading…" : "Upload audio"}</button>
           {/* a dictation's outcome shows on its page (DictatePill), not here */}
           {!rec.into && rec.state === "saved" && rec.note_id && (
             <button type="button" className="px-1 text-xs font-semibold text-accent-ink hover:underline" onClick={() => onOpen(rec.note_id!)}>
               Saved: {rec.title || "your note"}</button>
           )}
-          {rec.state === "empty" && <p className="px-1 text-xs text-muted">Nothing was said, so no page was made.</p>}
-          {rec.state === "failed" && <p className="px-1 text-xs text-danger">Couldn't make the note: {rec.error}. The recording is kept and tried again at the next start.</p>}
+          {rec.state === "saved" && uploaded && rec.engine_note?.includes("no summary") && (
+            <p className="px-1 text-xs text-muted">Made without a summary: the local AI {rec.engine_note.includes("off") ? "is off for voice notes" : "wasn't available"}.</p>)}
+          {rec.state === "empty" && <p className="px-1 text-xs text-muted">{uploaded ? "No speech was found in that file" : "Nothing was said"}, so no page was made.</p>}
+          {rec.state === "failed" && <p className="px-1 text-xs text-danger">Couldn't make the note: {rec.error}. The {uploaded ? "audio" : "recording"} is kept and tried again at the next start.</p>}
         </>
       )}
       {error && <p role="alert" className="px-1 text-xs text-danger">{error}</p>}

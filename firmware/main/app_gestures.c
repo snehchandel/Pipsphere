@@ -391,6 +391,15 @@ void app_voice_auto_decided(app_t *a, uint32_t stream, const char *activity)
     if (c == UI_VOICE_MEETING) {
         begin_meeting(a); /* the stream keeps going; the PC already records it as a meeting */
         app_toast_for(a, "Got it: recording meeting", 4000);
+    } else if (c == UI_VOICE_NOTE) {
+        /* 1.15: a spoken note records like one started from the app (LISTEN activity 7): the meeting screen labelled
+         * Note, no pause cut-off and no time limit, until KEY hold or RECORD_STOP. The PC already writes this stream
+         * to disk as a note (speech/pipeline.py). Before, a 5 s thinking pause ended the note mid-sentence. */
+        begin_meeting(a);
+        a->m.rec_note = true;
+        a->note_max_s = 0;
+        a->m.listen_max_s = 0;
+        app_toast_for(a, "Got it: recording a note", 4000);
     } else {
         char msg[40];
         snprintf(msg, sizeof msg, "Got it: %s - go ahead", ui_voice_choice_label((uint8_t)c));

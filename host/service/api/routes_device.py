@@ -57,6 +57,14 @@ async def _config(s: Any, cfg: dict[str, Any]) -> None:
         raise HTTPException(502, f"PIP did not accept the settings (status {st})")
 
 
+@router.get("/device/wifi/scan")
+async def wifi_scan(rescan: bool = True) -> dict[str, Any]:
+    """Nearby networks as this PC's Wi-Fi adapter sees them, to pick PIP's network instead of typing its name."""
+    from ..device.wifi_scan import scan
+
+    return await asyncio.to_thread(scan, rescan)
+
+
 @router.put("/device/wifi")
 async def set_wifi(body: WifiIn, req: Request) -> dict[str, Any]:
     """Save a network on PIP (up to 5 are remembered; PIP joins the strongest one in range)."""
@@ -133,6 +141,10 @@ class AwayIn(BaseModel):
     port: int = Field(default=0, ge=0, le=65535)
     listen_port: int = Field(default=18423, ge=1024, le=65535)
     tls: bool = True  # Tailscale Funnel (--tls-terminated-tcp); False for a plain router port forward
+    mode: str = Field(default="listen", pattern="^(listen|relay)$")  # relay: both sides dial a relay (ADR-065)
+    relay_hosts: list[str] = Field(default_factory=list, max_length=4)  # where this PC dials the relay, in order
+    relay_port: int = Field(default=0, ge=0, le=65535)
+    relay_key: str | None = Field(default=None, max_length=128)  # hex; None keeps the stored key, "" deletes it
 
 
 @router.get("/device/away")
@@ -157,8 +169,19 @@ async def set_away(body: AwayIn, req: Request) -> dict[str, Any]:
             raise HTTPException(422, "enter the public port (1-65535)")
         if s.settings.link_token() is None:
             raise HTTPException(409, "connect PIP with the USB cable once to pair it with this PC")
+    relay_hosts = [re.sub(r"^[a-z]+://", "", h.strip()).strip("/") for h in body.relay_hosts if h.strip()]
+    if any(not HOST_RE.match(h) for h in relay_hosts):
+        raise HTTPException(422, "enter each relay address as a name or IP address only, e.g. 192.168.1.10")
+    if body.relay_key is not None:
+        key_hex = body.relay_key.strip().lower()
+        if key_hex and (len(key_hex) < 32 or not re.fullmatch(r"[0-9a-f]+", key_hex) or len(key_hex) % 2):
+            raise HTTPException(422, "the relay key is the hex text from the relay's key file (at least 32 characters)")
+        s.settings.set_relay_key(bytes.fromhex(key_hex) if key_hex else None)
+    if body.enabled and body.mode == "relay" and s.settings.relay_key() is None:
+        raise HTTPException(422, "enter the relay key from the relay's key file")
     s.settings.save_prefs(away_enabled=body.enabled, away_host=host, away_port=port, away_listen_port=body.listen_port,
-                          away_tls=body.tls)
+                          away_tls=body.tls, away_mode=body.mode, away_relay_hosts=relay_hosts,
+                          away_relay_port=body.relay_port)
     if s.link.linked:
         await _config(s, {"remote": s.device_config(include_token=False)["remote"]})
         await s.link.diagnostics(timeout=2.0)

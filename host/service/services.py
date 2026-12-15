@@ -31,10 +31,12 @@ from .device.firmware import FirmwareUpdater
 from .device.link import DeviceLink, make_transport
 from .device.voice_out import speak_on_device, speech_turn
 from .library import Library
+from .meetings.aliases import Aliases
 from .meetings.local_ai import DEFAULT_MODEL as LOCAL_AI_MODEL
 from .meetings.local_ai import LocalAI
 from .meetings.obsidian import DEFAULT_FOLDER, ObsidianVault
 from .meetings.service import MeetingService
+from .meetings.vectors import EMBED_MODEL, VectorIndex
 from .meetings.voice_embed import MODELS as SPEAKER_MODELS
 from .meetings.voice_embed import embedder as speaker_embedder
 from .notes.recording import NoteRecorder
@@ -83,7 +85,7 @@ class Services:
         self.away: AwayListener | None = None
         if transport == "config":
             if settings.pip_transport == "auto":
-                self.away = AwayListener(self._away_config)
+                self.away = AwayListener(self._away_config, self._away_relay)
             transport = make_transport(settings.pip_transport, settings.pip_sim_addr, settings.pip_serial_port,
                                        wifi_target=lambda: (settings.wifi_hosts(), settings.link_token()),
                                        away=self.away)
@@ -113,7 +115,11 @@ class Services:
                                        if self.settings.pip_speaker_model in SPEAKER_MODELS else None,
                                        whisper_model=self.meeting_whisper_model,
                                        parakeet_dir=Path(settings.pip_parakeet_dir) if settings.pip_parakeet_dir else None,
-                                       default_template=lambda: str(self.settings.prefs().get("summary_template") or "pip"))
+                                       default_template=lambda: str(self.settings.prefs().get("summary_template") or "pip"),
+                                       aliases=self.search_aliases,
+                                       vectors=VectorIndex(self.db, self.local_ai, model=self.embed_model,
+                                                           aliases=self.search_aliases,
+                                                           enabled=self.search_vectors))
         self.stt.cleanup = self.transcript_cleanup()
         rec_dir = str(self.settings.prefs().get("recordings_dir") or "")
         if rec_dir:
@@ -141,7 +147,8 @@ class Services:
         self.voice.note_hook = self.voice_notes.make
         # long notes on PIP's mic (ADR-054): to disk, no limit, started from the app or PIP's picker
         self.note_recorder = NoteRecorder(data_dir / "notes_audio", self.stt,
-                                          lambda text, progress: self.voice_notes.make(text, "pip", progress=progress),
+                                          lambda text, progress, source="pip", **kw: self.voice_notes.make(
+                                              text, source, progress=progress, **kw),
                                           self.hub.publish, on_saved=self._note_saved, on_error=self._note_failed,
                                           append=self._dictated)
         self.voice.note_recorder = self.note_recorder
@@ -197,6 +204,18 @@ class Services:
     # ---- meetings: local AI summaries + Obsidian vault ----------------------------------------------
     def local_ai_model(self) -> str:
         return str(self.settings.prefs().get("local_ai_model") or LOCAL_AI_MODEL)
+
+    def search_aliases(self) -> Aliases:
+        """Alias groups for meeting search: the built-in ones (unless turned off) + the user's (ADR-064)."""
+        p = self.settings.prefs()
+        return Aliases.with_user(p.get("search_aliases") or [], bool(p.get("search_aliases_builtin", True)))
+
+    def embed_model(self) -> str:
+        return str(self.settings.prefs().get("embed_model") or EMBED_MODEL)
+
+    def search_vectors(self) -> bool:
+        """Search meetings by meaning too, once the embedding model is downloaded (default on)."""
+        return bool(self.settings.prefs().get("search_vectors", True))
 
     def transcript_cleanup(self) -> bool:
         """Drop "um"/"uh" and stutters from transcripts and voice commands (Settings; default on)."""
@@ -311,12 +330,28 @@ class Services:
         host = str(p.get("away_host") or "")
         # tls: PIP wraps the link in TLS for TLS-routed tunnels (Tailscale Funnel --tls-terminated-tcp);
         # off for a plain router port forward straight to the listener
+        mode = "relay" if p.get("away_mode") == "relay" else "listen"
+        # relay mode (ADR-065): this PC dials the relay too; at home its LAN address, away the public name
+        relay_hosts = [h for h in (p.get("away_relay_hosts") or []) if isinstance(h, str) and h] or ([host] if host else [])
+        try:
+            relay_port = int(p.get("away_relay_port") or 0) or port
+        except (TypeError, ValueError):
+            relay_port = port
         return {"enabled": bool(p.get("away_enabled")) and bool(host) and port > 0, "host": host, "port": port,
-                "listen_port": listen, "tls": bool(p.get("away_tls", True))}
+                "listen_port": listen, "tls": bool(p.get("away_tls", True)) and mode != "relay", "mode": mode,
+                "relay_hosts": relay_hosts, "relay_port": relay_port,
+                "relay_key_set": mode == "relay" and self.settings.relay_key() is not None}
 
     def _away_config(self) -> tuple[bool, int, bytes | None]:
         a = self.away_settings()
         return a["enabled"], a["listen_port"], self.settings.link_token()
+
+    def _away_relay(self) -> tuple[list[str], int, bytes] | None:
+        a = self.away_settings()
+        key = self.settings.relay_key() if a["mode"] == "relay" else None
+        if not (a["enabled"] and key and a["relay_hosts"] and a["relay_port"]):
+            return None
+        return a["relay_hosts"], a["relay_port"], key
 
     def device_config(self, include_token: bool) -> dict[str, Any]:
         away = self.away_settings()
