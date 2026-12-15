@@ -1403,6 +1403,23 @@ class MeetingService:
     def search(self, q: str, meeting_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
         return ask_mod.search(self.repo, q, limit, meeting_id, self.aliases())
 
+    def mention_list(self) -> dict[str, Any]:
+        """What a question may @mention (ADR-067): people (speakers, most meetings first), meetings (newest first,
+        each by title + date) and series (a title shared by several meetings). Archived meetings are left out, as
+        questions leave them out."""
+        pool = [m for m in self.repo.list() if not m.get("archived")]
+        seen: dict[str, list[dict[str, Any]]] = {}
+        for m in pool:
+            seen.setdefault(" ".join(str(m.get("title") or "").split()), []).append(m)
+        count = {n: sum(1 for m in pool if n in (m.get("speaker_names") or [])) for n in ask_mod.mention_people(pool)}
+        return {
+            "people": [{"name": n, "meetings": c} for n, c in count.items()],
+            "meetings": [{"id": m["id"], "title": m["title"], "date": ask_mod._date_of(m),
+                          "label": ask_mod.mention_label(m)} for m in pool],
+            "series": [{"title": t, "meetings": len(ms), "last": ask_mod._date_of(ms[0])}
+                       for t, ms in seen.items() if len(ms) > 1 and t],
+        }
+
     def ai_busy(self) -> bool:
         """A local AI model is working right now (Parakeet/Whisper transcription, Ollama summary or question,
         voiceprints): speech uses the light voice meanwhile (speech/light.py)."""

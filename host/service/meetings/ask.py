@@ -278,6 +278,62 @@ def people_asked(question: str, pool: list[dict[str, Any]], not_names: set[str] 
     return out
 
 
+# ---- @mentions: a person or a meeting picked from the list the app shows after "@" (ADR-067) ------------------
+def mention_people(pool: list[dict[str, Any]]) -> list[str]:
+    """Every speaker name a question may @mention (not the "Speaker 2" placeholders), most meetings first."""
+    count: dict[str, int] = {}
+    for m in pool:
+        for name in dict.fromkeys(str(n) for n in m.get("speaker_names") or []):
+            if name.strip() and not re.fullmatch(r"speaker \d+", name.strip().lower()):
+                count[name] = count.get(name, 0) + 1
+    return sorted(count, key=lambda n: (-count[n], n.lower()))
+
+
+def mention_label(m: dict[str, Any]) -> str:
+    """How one meeting is @mentioned: its title and recorded date ("Weekly sync (2026-11-24)")."""
+    return f"{' '.join(str(m.get('title') or 'Meeting').split())} ({_date_of(m)})"
+
+
+def mentions_in(question: str, pool: list[dict[str, Any]]) -> tuple[list[str], list[str], list[tuple[int, int]]]:
+    """The @mentions a question holds, matched exactly (case aside) against the speakers and meeting titles in
+    reach, the longest name first: (people, meeting ids, where each mention sits). "@Title (date)" is that day's
+    meeting(s) with that title; "@Title" alone is every meeting with that title (a series). Deterministic: no
+    model and no guessing; an "@" followed by nothing known is left as text."""
+    low = question.lower()
+    names = [(n.lower(), "person", n) for n in mention_people(pool)]
+    titles = {" ".join(str(m.get("title") or "").split()).lower() for m in pool}
+    names += [(t, "meeting", t) for t in titles if t]
+    names.sort(key=lambda x: -len(x[0]))
+    people: list[str] = []
+    meetings: list[str] = []
+    spans: list[tuple[int, int]] = []
+    for at in [i for i, ch in enumerate(question) if ch == "@"]:
+        rest = low[at + 1:]
+        for key, kind, value in names:
+            end = at + 1 + len(key)
+            if not rest.startswith(key) or (end < len(low) and (low[end].isalnum() or low[end] == "_")):
+                continue
+            if kind == "person":
+                if value not in people:
+                    people.append(value)
+            else:
+                same = [m for m in pool if " ".join(str(m.get("title") or "").split()).lower() == key]
+                if d := re.match(r"\s*\((\d{4}-\d{2}-\d{2})\)", question[end:]):
+                    on_day = [m for m in same if _date_of(m) == d.group(1)]
+                    if on_day:
+                        same, end = on_day, end + d.end()
+                meetings += [m["id"] for m in same if m["id"] not in meetings]
+            spans.append((at, end))
+            break
+    return people, meetings, spans
+
+
+def strip_mentions(question: str, spans: list[tuple[int, int]]) -> str:
+    for a, b in sorted(spans, reverse=True):
+        question = question[:a] + " " + question[b:]
+    return question
+
+
 def _speaks(m: dict[str, Any], people: list[str]) -> bool:
     names = m.get("speaker_names")
     if names is None:
@@ -525,26 +581,35 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
         return r
     tz = pool[0].get("timezone") or "UTC"
     today = today or datetime.now(ZoneInfo(tz)).date()
-    span = dates_asked(question, today)
+    earlier = [h for h in (history or []) if str(h.get("question") or "").strip()]
+    leans = bool(earlier) and follow_up(question)
+    # @mentions picked from the app's list are exact: they decide the people and meetings, and a follow-up without
+    # its own keeps the ones before (ADR-067). The rest of the question is read without them.
+    m_people, m_meetings, m_spans = mentions_in(question, pool)
+    plain = strip_mentions(question, m_spans)
+    if leans and not (m_people or m_meetings):
+        m_people, m_meetings, _ = mentions_in(str(earlier[-1]["question"]), pool)
+    span = dates_asked(plain, today)
     in_span = {m["id"] for m in pool if span and (d := _meeting_date(m)) and span[0] <= d <= span[1]}
     allowed = in_span if span else {m["id"] for m in pool}
 
     # settled before any search (ADR-066): "the last meeting" pins the meetings it means, and a named speaker's
     # lines are found by speaker, not by their name in the text; a follow-up keeps both from the question before
-    earlier = [h for h in (history or []) if str(h.get("question") or "").strip()]
-    leans = bool(earlier) and follow_up(question)
     def not_names(q: str, f: Focus | None, t: list[str]) -> set[str]:
         return set(f.qualifiers if f else []) | {w for m in pool if m["id"] in t for w in _title_words(str(m["title"]))}
 
-    focus = focus_asked(question)
-    titled = titles_asked(question, pool)
-    r.people = people_asked(question, pool, not_names(question, focus, titled))
+    focus = focus_asked(plain)
+    titled = m_meetings or titles_asked(plain, pool)
+    r.people = list(dict.fromkeys(m_people + people_asked(plain, pool, not_names(plain, focus, titled))))
     if leans:
         before = str(earlier[-1]["question"])
         f_before, t_before = focus_asked(before), titles_asked(before, pool)
         focus = focus or (f_before if not span else None)
         r.people = r.people or people_asked(before, pool, not_names(before, f_before, t_before))
         titled = titled or t_before
+    if m_people and not titled and focus is None:  # "@Sam": only the meetings Sam spoke in (when there are any)
+        spoke = {m["id"] for m in pool if m["id"] in allowed and _speaks(m, m_people)}
+        allowed = spoke or allowed
     r.span = span
     if titled:  # a named title beats a date that disagrees with it (the date may be the day in another zone)
         r.titled = [mid for mid in titled if mid in allowed] or titled
@@ -558,6 +623,7 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
     drop = sorted({w for mid in r.titled for m in pool if m["id"] == mid for w in _title_words(str(m["title"]))})
 
     def cleaned(q: str) -> str:
+        q = strip_mentions(q, mentions_in(q, pool)[2])
         return search_text(repo, q, r.people, focus_asked(q), aliases, drop, dated=dates_asked(q, today) is not None)
 
     asked = [(cleaned(question), 1.0)]

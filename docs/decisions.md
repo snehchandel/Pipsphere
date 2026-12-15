@@ -1395,3 +1395,25 @@ often the small model reports changes that were only discussed (the check pass i
   copy of the user's database with the real `gemma4:e4b`: the right meeting, the right passage, a correct cited
   answer. **Limits:** a word misspelled in its first letter is not corrected; first names that are also common words
   (Will, Mark) may be read as a speaker when such a speaker exists; "12/10" is read month first.
+
+## ADR-067 — @mentions in Ask: people and meetings picked from a list
+- **Why:** guessing which person or meeting a question means (ADR-066) can still miss; the user wants to name them
+  exactly by typing "@" and picking from a list that narrows as they type.
+- **How:** the mention is plain text in the question - `@Sam Lee` (a speaker), `@Orbit Weekly Sync (2026-11-24)` (one
+  meeting: title + recorded date), `@Orbit Weekly Sync` (every meeting with that title, a series). Plain text means
+  no new request field: it works in follow-ups (the earlier question's mentions are re-read), saved chats under
+  Recent, Kimi, connected apps and MCP alike. `ask.mentions_in` matches "@" + a known speaker name or title (case
+  aside, longest first, then an optional " (date)") and nothing else: an e-mail address or a half-typed name stays
+  text. Mentions decide: a meeting mention limits the search to those meetings (as a named title does), a person
+  mention makes them the speaker whose lines rank first and limits the search to meetings they spoke in (unless a
+  meeting, title or "last meeting" also names one). Mentions are cut from the search words and the date in a
+  meeting mention is not read as a date range. A follow-up without its own mention keeps the previous question's.
+- **List:** `GET /meetings/mentions` (scope `meetings:read`): people (speakers but not "Speaker N" placeholders, most
+  meetings first), meetings (newest first, with `label` = the text to insert), series (titles shared by 2+
+  meetings); archived meetings are left out. The app (`components/MentionMenu.tsx`, `lib/mentions.ts`) opens it after
+  an "@" at a word start in the Ask conversation box and the Meetings page's search box: every typed word must start a
+  word of the item (or be inside it, from 3 letters), names starting with the query first, up to 4 people, 3 series
+  and 6 meetings; arrows move, Enter/Tab pick (Enter no longer sends while the list is open), Esc closes for that
+  "@". The list is fetched at most every 30 s.
+- **Verified:** unit tests (dated meeting, series, two-word names, follow-up, e-mail addresses, the list over HTTP)
+  and the app against a test host with fictional meetings (open, narrow, keyboard pick, both boxes).

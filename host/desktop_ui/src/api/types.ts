@@ -134,6 +134,12 @@ export interface GraphNode {
 export type GraphEdgeKind = "summary" | "attended" | "topic" | "mentioned" | "related";
 export interface MeetingGraph {
   nodes: GraphNode[]; edges: { source: string; target: string; kind: GraphEdgeKind }[];
+/** What a question may @mention (GET /meetings/mentions, ADR-067). */
+export interface MentionList {
+  people: { name: string; meetings: number }[];
+  meetings: { id: string; title: string; date: string; label: string }[];
+  series: { title: string; meetings: number; last: string }[];
+}
   counts: Partial<Record<GraphNodeKind, number>>;
 }
 export interface MeetingActionRow extends ActionItem { index: number; meeting_id: string; meeting: string; started_at: string }

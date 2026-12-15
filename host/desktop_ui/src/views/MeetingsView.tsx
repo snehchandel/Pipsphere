@@ -8,6 +8,7 @@ import type { MeetingHit, MeetingList, MeetingListItem } from "../api/types";
 import type { AskEngine } from "../components/AskPanel";
 import { MeetingGraphView, meetingOf } from "../components/MeetingGraph";
 import { MeetingReview, StatusBadge } from "../components/MeetingReview";
+import { useMentionMenu } from "../components/MentionMenu";
 import { NewRecordingDialog, RecordingStrip } from "../components/RecordPanel";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
@@ -34,6 +35,8 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [hits, setHits] = useState<MeetingHit[] | null>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const mention = useMentionMenu({ value: q, setValue: setQ, field: box, placement: "below" });
   const ok = q.trim().length >= 2;
   const find = async () => {
     if (!ok) return;
@@ -51,9 +54,15 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
     <div className="space-y-2">
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <Input aria-label="Search all meetings or ask a question" className="h-9 pl-8 pr-7 text-sm" value={q}
-          placeholder="Search or ask your meetings…" onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void find(); if (e.key === "Escape") clear(); }} />
+        <Input ref={box} aria-label="Search all meetings or ask a question" className="h-9 pl-8 pr-7 text-sm" value={q}
+          placeholder="Search or ask your meetings…  (@ for a person or meeting)" {...mention.fieldProps}
+          onChange={(e) => { setQ(e.target.value); mention.track(); }}
+          onKeyDown={(e) => {
+            if (mention.onKeyDown(e)) return;
+            if (e.key === "Enter") void find();
+            if (e.key === "Escape") clear();
+          }} />
+        {mention.menu}
         {q && <button aria-label="Clear the search" onClick={clear} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-paper-2">
           <X size={13} /></button>}
       </div>

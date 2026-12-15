@@ -1,4 +1,4 @@
-import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, AwaySave, WifiScan, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder, AskScope } from "./types";
+import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, AwaySave, WifiScan, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder, AskScope, MentionList } from "./types";
 
 const BASE = "/api/v1";
 
@@ -185,6 +185,8 @@ export const api = {
    *  as a chat under Recent (`chatId` continues one). */
   askMeetings: (question: string, engine: "local" | "kimi", chatId: string | null = null, scope: AskScope = {}) =>
     req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, save: true, chat_id: chatId, ...scope }),
+  /** People, meetings and series a question may @mention (ADR-067). */
+  meetingMentions: () => req<MentionList>("GET", "/meetings/mentions"),
   meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),

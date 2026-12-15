@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatLine, MeetingSource } from "../api/types";
 import { copyText } from "../lib/copy";
 import { Button } from "./ui/button";
+import { useMentionMenu } from "./MentionMenu";
 import { Textarea } from "./ui/primitives";
 
 /* A conversation about the meetings (every question searches all of them, ADR-053). It is kept as a chat under
@@ -48,6 +49,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionMenu({ value: q, setValue: setQ, field: box });
   const n = lines.length;
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [n, busy, error]);
   useEffect(() => { if (!busy) box.current?.focus(); }, [busy]);
@@ -108,10 +110,18 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
 
       <footer className="border-t border-line p-3">
         <div className="flex items-end gap-2">
-          <Textarea ref={box} rows={2} aria-label={n ? "Ask a follow-up question" : "Ask a question"} value={q} disabled={busy}
-            placeholder={n ? "Ask a follow-up…  (Enter to send, Shift+Enter for a new line)" : "Ask about your meetings…"}
-            className="min-h-[44px] flex-1 resize-none text-sm" onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send("local"); } }} />
+          <div className="relative min-w-0 flex-1">
+            {mention.menu}
+            <Textarea ref={box} rows={2} aria-label={n ? "Ask a follow-up question" : "Ask a question"} value={q} disabled={busy}
+              placeholder={n ? "Ask a follow-up…  (@ for a person or meeting · Enter to send, Shift+Enter for a new line)"
+                : "Ask about your meetings…  (@ for a person or meeting)"}
+              className="min-h-[44px] w-full resize-none text-sm" {...mention.fieldProps}
+              onChange={(e) => { setQ(e.target.value); mention.track(); }}
+              onKeyDown={(e) => {
+                if (mention.onKeyDown(e)) return;
+                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send("local"); }
+              }} />
+          </div>
           <div className="flex flex-col gap-1">
             <Button size="sm" variant="primary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title="Answer on this PC">
               <Cpu size={12} aria-hidden /> Ask</Button>

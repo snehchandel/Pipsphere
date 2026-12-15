@@ -76,7 +76,8 @@ limited to private addresses and `.local` names, so it can't vouch for any web s
 | `GET /meetings/{id}/audio` | the recording (WAV) |
 | `GET /meetings/{id}/export?format=md\|txt\|srt\|json` | transcript and summary as a file |
 | `GET /meetings/search?q=budget` | full-text search, best passages first |
-| `POST /meetings/ask` `{"question": "..."}` | an answer from the matching passages (AI on the PC) with sources; optional `"topic"`, `"person"` or `"series"` reads only those meetings (`fallback: true` = nothing matched, the newest notes were read) |
+| `POST /meetings/ask` `{"question": "..."}` | an answer from the matching passages (AI on the PC) with sources; optional `"topic"`, `"person"` or `"series"` reads only those meetings (`fallback: true` = nothing matched, the newest notes were read); `@Name`, `@Title` (a series) or `@Title (YYYY-MM-DD)` in the question picks those people and meetings exactly |
+| `GET /meetings/mentions` | what a question may @mention: `people` (name, meetings), `meetings` (id, title, date, `label` to put after "@"), `series` (title, meetings, last) |
 | `GET /meetings/actions` | action items from every meeting |
 | `PATCH /meetings/{id}/actions/{i}` | change an action item's `status`, `owner`, `due_date` |
 | `POST /meetings/import?filename=call.m4a&title=Call` | upload a recording (the request body is the file) |

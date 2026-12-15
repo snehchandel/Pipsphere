@@ -298,3 +298,48 @@ def test_long_turns_are_cut_around_the_question_words() -> None:
     assert "Vermont" in cut and len(cut) <= ask_mod.TURN_CHARS + 6 and cut.startswith("… ")
     assert ask_mod._cut("short turn", ["vermo"]) == "short turn"
     assert ask_mod._cut(text, ["absent"]).endswith(" …")
+
+
+# ---- @mentions picked from the Ask box's list (ADR-067) ----------------------------------------------------------
+def test_mentions_pick_people_and_meetings_exactly(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    s1 = _meeting(svc, "Orbit Weekly Sync", [("Ana", "Launch slipped a week."), ("Sam Lee", "Budget is fine.")],
+                  day="2026-11-17")
+    s2 = _meeting(svc, "Orbit Weekly Sync", [("Ana", "Launch is on track."), ("Bo", "The budget grew.")],
+                  day="2026-11-24")
+    other = _meeting(svc, "Garden club", [("Sam Lee", "The budget for seeds."), ("Bo", "Tomatoes.")], day="2026-11-25")
+    # one dated meeting: only it, whatever the other words say
+    q = "what did @Ana say about the launch in @Orbit Weekly Sync (2026-11-17)?"
+    r = ask_mod.retrieve(svc.repo, q, today=TODAY)
+    assert [m["id"] for m in r.meetings] == [s1] and r.titled == [s1] and r.people == ["Ana"]
+    user, _, _ = ask_mod.build_prompt(r, q, None)
+    assert '(The question names this meeting: "Orbit Weekly Sync" recorded 2026-11-17.' in user
+    # a title alone: the whole series; case does not matter
+    r = ask_mod.retrieve(svc.repo, "budget in @orbit weekly sync", today=TODAY)
+    assert sorted(r.titled) == sorted([s1, s2]) and other not in {m["id"] for m in r.meetings}
+    # a person with a two-word name: only the meetings they spoke in
+    r = ask_mod.retrieve(svc.repo, "what did @Sam Lee say about the budget?", today=TODAY)
+    assert {m["id"] for m in r.meetings} <= {s1, other} and r.people == ["Sam Lee"] and s2
+    # a follow-up without a mention keeps the one before
+    r = ask_mod.retrieve(svc.repo, "and what else?", today=TODAY,
+                         history=[{"question": q, "answer": "It slipped [Orbit Weekly Sync @ 00:00]."}])
+    assert [m["id"] for m in r.meetings] == [s1] and r.people == ["Ana"]
+    # an "@" before nothing known (an e-mail address, a half-typed name) is just text
+    people, meetings, spans = ask_mod.mentions_in("mail @nobody or ana@example.com and @Anabel", svc.repo.list())
+    assert people == [] and meetings == [] and spans == []
+
+
+def test_the_mention_list_over_http(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                 pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"))
+    with TestClient(create_app(s)) as c:
+        svcs = c.app.state.services  # type: ignore[attr-defined]
+        a = _meeting(svcs.meetings, "Orbit Weekly Sync", [("Ana", "Hi."), ("Speaker 2", "Hello.")], day="2026-11-17")
+        _meeting(svcs.meetings, "Orbit Weekly Sync", [("Ana", "Hi."), ("Bo", "Yes.")], day="2026-11-24")
+        gone = _meeting(svcs.meetings, "Old plans", [("Cy", "Bye.")], day="2026-11-10")
+        svcs.meetings.repo.update(gone, archived=1)
+        out = c.get("/api/v1/meetings/mentions").json()
+        assert out["people"] == [{"name": "Ana", "meetings": 2}, {"name": "Bo", "meetings": 1}]  # no Speaker 2, no Cy
+        assert [m["label"] for m in out["meetings"]] == ["Orbit Weekly Sync (2026-11-24)", "Orbit Weekly Sync (2026-11-17)"]
+        assert out["meetings"][1]["id"] == a
+        assert out["series"] == [{"title": "Orbit Weekly Sync", "meetings": 2, "last": "2026-11-24"}]

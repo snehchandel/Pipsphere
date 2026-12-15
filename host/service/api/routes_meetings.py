@@ -107,6 +107,12 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
     return out
 
 
+@router.get("/meetings/mentions")
+def meeting_mentions(req: Request) -> dict[str, Any]:
+    """People, meetings and series a question may @mention: the list the Ask box shows after "@" (ADR-067)."""
+    return svc(req).meetings.mention_list()
+
+
 @router.get("/meetings/actions")
 def meeting_actions(req: Request, archived: bool = False) -> dict[str, Any]:
     """Every action item from every summarised meeting: undecided first, mine first."""
