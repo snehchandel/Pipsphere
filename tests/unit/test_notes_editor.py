@@ -70,7 +70,7 @@ def test_markdown_round_trip_keeps_every_block_kind() -> None:
 
 
 def test_blocks_from_the_editor_are_checked() -> None:
-    out = md.to_markdown([{"kind": "heading", "body": "Old kind"}, {"kind": "task", "body": "old to-do"},
+    out = md.to_markdown([{"kind": "heading", "body": "Old kind"}, {"kind": "todo", "body": "old to-do"},
                           {"kind": "numbered", "body": "a", "indent": 9}, {"kind": "numbered", "body": "b"},
                           {"kind": "nonsense", "body": "kept as text"}, {"kind": "paragraph", "body": "   "}])
     assert out == "## Old kind\n\n- [ ] old to-do\n      1. a\n1. b\n\nkept as text\n"

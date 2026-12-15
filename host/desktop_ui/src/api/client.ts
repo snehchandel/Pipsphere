@@ -106,6 +106,13 @@ export const api = {
   dismissParked: (id: string) => req<unknown>("DELETE", `/parked/${id}`),
   confirm: () => req<unknown>("POST", "/confirmation/confirm", {}),
   dismissConfirm: () => req<unknown>("POST", "/confirmation/dismiss"),
+  /** Events made in the app (they go to the phone with the calendar export). time "" = all day. */
+  createEvent: (body: { title: string; date: string; time?: string; minutes?: number; location?: string; note?: string; tags?: string[] }) =>
+    req<import("./types").LocalEvent>("POST", "/events", body),
+  event: (id: string) => req<import("./types").LocalEvent>("GET", `/events/${id}`),
+  patchEvent: (id: string, body: { title?: string; date?: string; time?: string; minutes?: number; location?: string; note?: string }) =>
+    req<import("./types").LocalEvent>("PATCH", `/events/${id}`, body),
+  deleteEvent: (id: string) => req<unknown>("DELETE", `/events/${id}`),
   calendar: (start: string, days: number, others = false) =>
     req<DayItems[]>("GET", `/calendar?start=${start}&days=${days}${others ? "&others=true" : ""}`),
   simulateButton: (button: "KEY" | "BOOT", gesture: "SHORT" | "DOUBLE" | "HOLD", hold_ms = 0) =>

@@ -4,12 +4,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { Folder, Reminder, Tag } from "../api/types";
+import { CreateBar } from "../components/CalendarCreate";
 import { FolderSelect, TagEditor } from "../components/TaskPanel";
 import { Button } from "../components/ui/button";
 import { EditableText } from "../components/ui/editable";
 import { Pill } from "../components/ui/pill";
 import { Empty, FocusReadout, Input, Label, PageHeader, SectionTitle, Sheet, Textarea } from "../components/ui/primitives";
-import { untilText } from "../lib/links";
+import { meetingHref, untilText } from "../lib/links";
 import { shortDay } from "../lib/taskView";
 import { cn, todayIso } from "../lib/utils";
 import { TagChips } from "./TasksView";
@@ -80,7 +81,7 @@ function ReminderRow({ r, picked, folder, onOpen, showDay }: {
           done && "text-done line-through")}>{r.title}</button>
         <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted", done && "opacity-60")}>
           <span className="tabular mr-0.5">{showDay ? `${shortDay(localDate(r.due_utc))} · ` : ""}{clock(r.due_utc)}</span>
-          {meeting && <Pill kind="meeting" title={`From the meeting ${meeting}`} className="max-w-[16rem]">{meeting}</Pill>}
+          {meeting && <Pill kind="meeting" title={`Open the meeting ${meeting}`} to={meetingHref(null, meeting)} className="max-w-[16rem]">{meeting}</Pill>}
           {folder && <Pill kind="neutral" icon={false} className="max-w-[12rem]"><FolderIcon size={12} aria-hidden className="mr-1 inline" />{folder}</Pill>}
           <TagChips tags={r.tags} />
         </div>
@@ -156,7 +157,7 @@ function ReminderEditor({ r, folders, allTags, onClose }: { r: Reminder; folders
       </div>
       <div className="-mt-2 flex flex-wrap items-center gap-1.5 px-1">
         <Pill kind="reminder" />
-        {meeting && <Pill kind="meeting" className="max-w-[16rem]" title={`From the meeting ${meeting}`}>{meeting}</Pill>}
+        {meeting && <Pill kind="meeting" className="max-w-[16rem]" title={`Open the meeting ${meeting}`} to={meetingHref(null, meeting)}>{meeting}</Pill>}
         {done && <Pill kind="neutral" icon={false}>Done</Pill>}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -203,6 +204,7 @@ export default function RemindersView() {
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);  // "Hide done" pressed while this done reminder was open
   const [formKey, setFormKey] = useState(0);  // a new key = a fresh, empty New reminder form
   const [now, setNow] = useState(() => Date.now());
+  const nav = useNavigate();
   const openId = params.get("open");
   const open = useCallback((id: string | null) => setParams(id ? { open: id } : {}, { replace: true }), [setParams]);
   const load = useCallback(() => {
@@ -226,8 +228,10 @@ export default function RemindersView() {
   return (
     <>
       <PageHeader title="Reminders" subtitle={list ? `${openCount} open · ${done.length} done` : undefined}
-        actions={<Button variant="primary" onClick={() => { open("new"); document.getElementById("nr-title")?.focus(); }}><Plus size={16} aria-hidden /> New reminder</Button>} />
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+ />
+      {/* the right panel opens only for a reminder picked or a new one asked for (the bar at the bottom) */}
+      <div className={cn("grid items-start gap-3", openId && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
+        <div className="min-w-0">
         <Sheet aria-label="Reminder list" className="gap-6">
           {next && <FocusReadout label="Next reminder" hero={clock(next.due_utc)} title={next.title} onOpen={() => open(next.id)}
             caption={`${localDate(next.due_utc) === today ? "Today" : shortDay(localDate(next.due_utc))} · ${untilText(until)}`}
@@ -251,16 +255,19 @@ export default function RemindersView() {
                   showDay onOpen={() => open(r.id)} />)}</ul>}
             </section>)}
         </Sheet>
-        <Sheet aria-label="Reminder details" className="xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+        <CreateBar kinds={["reminder", "event", "task", "alarm"]} active={openId === "new" ? "reminder" : null}
+          onPick={(k) => { if (k === "reminder") { open("new"); window.setTimeout(() => document.getElementById("nr-title")?.focus(), 20); } else nav(`/calendar?new=${k}`); }} />
+        </div>
+        {openId && <Sheet aria-label="Reminder details" className="scroll-soft xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
           {picked ? <ReminderEditor key={picked.id} r={picked} folders={folders} allTags={allTags} onClose={() => open(null)} />
             : openId && openId !== "new" && list ? <div className="space-y-3"><Empty>That reminder is gone.</Empty>
               <Button size="sm" onClick={() => open(null)}>New reminder</Button></div>
             : <NewReminder key={formKey} folders={folders} allTags={allTags}
                 onMade={(id) => { setFormKey((k) => k + 1); load(); open(id); }}
-                onCancel={openId === "new" ? () => { setFormKey((k) => k + 1); open(null); } : undefined} />}
-          {!picked && !openId && <p className="mt-4 flex items-center gap-1.5 text-xs text-muted"><Bell size={12} aria-hidden />
+                onCancel={() => { setFormKey((k) => k + 1); open(null); }} />}
+          {!picked && <p className="mt-4 flex items-center gap-1.5 text-xs text-muted"><Bell size={12} aria-hidden />
             PIP says each reminder out loud when it is due.</p>}
-        </Sheet>
+        </Sheet>}
       </div>
     </>
   );

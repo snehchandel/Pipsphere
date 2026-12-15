@@ -152,6 +152,7 @@ class Services:
                                           self.hub.publish, on_saved=self._note_saved, on_error=self._note_failed,
                                           append=self._dictated)
         self.voice.note_recorder = self.note_recorder
+        self.note_images = data_dir / "note_images"  # pictures in notes (image blocks)
         self.library = Library(self.db)  # folders for notes, tasks and reminders, links, related items
         self.calendar = CalendarSync(self.db, settings, self.manager)
         self.manager.subscribe(self.calendar.on_change)

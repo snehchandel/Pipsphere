@@ -1,11 +1,11 @@
-import { Square, Upload } from "lucide-react";
+import { ChevronDown, Square, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type NoteRecording, notesApi } from "../../api/notes";
 import { Button } from "../ui/button";
 
 /* The Notes "Record" button: a long voice note on the app's default microphone (ADR-054) - PIP when it is connected
    and the default (Meetings > New recording sets it), else this PC's. No time limit until Stop (or a KEY hold on
-   PIP); the PC then transcribes it and tidies it into a page, which opens. "Upload audio" does the same with an
+   PIP); the PC then transcribes it and tidies it into a page, which opens. The arrow beside it offers "Upload audio": the same with an
    audio file (wav, mp3, m4a...) and puts a summary of it on top of the page. */
 
 function clock(s: number): string {
@@ -21,6 +21,16 @@ export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void
   const [now, setNow] = useState(() => Date.now());
   const mine = useRef(false); // started here: open the page when it is saved
   const fileInput = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { // the arrow's menu closes on a click outside it or Esc
+    if (!menu) return;
+    const out = (e: PointerEvent) => { if (!menuBox.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    window.addEventListener("pointerdown", out);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("pointerdown", out); window.removeEventListener("keydown", esc); };
+  }, [menu]);
 
   const load = useCallback(() => notesApi.recording().then(setRec).catch(() => undefined), []);
   useEffect(() => {
@@ -83,16 +93,27 @@ export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void
         </p>
       ) : (
         <>
-          <Button className="h-11 w-full rounded-[12px]" disabled={busy || !rec.can_start} title={rec.can_start ? `Records on ${where}` : rec.why}
-            onClick={() => void act(notesApi.recordStart, true)}>
-            <span className="h-3 w-3 rounded-full bg-danger" aria-hidden />Record</Button>
+          {/* one control: Record, and beside it an arrow for the other way in (an audio file) */}
+          <div ref={menuBox} className="relative flex">
+            <Button className="h-11 min-w-0 flex-1 rounded-l-[12px] rounded-r-none" disabled={busy || !rec.can_start}
+              title={rec.can_start ? `Records on ${where}` : rec.why} onClick={() => void act(notesApi.recordStart, true)}>
+              <span className="h-3 w-3 rounded-full bg-danger" aria-hidden />{busy ? "Working…" : "Record"}</Button>
+            <Button className="h-11 w-10 rounded-l-none rounded-r-[12px] border-l-0 px-0" disabled={busy} aria-haspopup="menu"
+              aria-expanded={menu} aria-label="More ways to make a voice note" title="Upload audio instead"
+              onClick={() => setMenu((v) => !v)}><ChevronDown size={16} aria-hidden className={menu ? "rotate-180 transition-transform" : "transition-transform"} /></Button>
+            {menu && (
+              <div role="menu" aria-label="More ways to make a voice note"
+                className="absolute inset-x-0 top-12 z-40 rounded-[12px] bg-surface p-1 shadow-raised ring-1 ring-line">
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); fileInput.current?.click(); }}
+                  className="flex w-full items-start gap-2.5 rounded-[8px] px-2.5 py-2 text-left hover:bg-paper-2">
+                  <Upload size={16} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
+                  <span><span className="block text-sm font-semibold text-ink">Upload audio</span>
+                    <span className="block text-xs text-muted">Transcribed on this PC, with a summary</span></span></button>
+              </div>)}
+          </div>
           {!rec.can_start && rec.why && <p className="px-1 text-xs text-muted">{rec.why}</p>}
           <input ref={fileInput} type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,.webm,.mp4" className="hidden"
             aria-label="Audio file to make a note from" onChange={(e) => upload(e.target.files?.[0])} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
-            title="Transcribe an audio file on this PC and make a note with a summary"
-            className="flex items-center gap-1.5 px-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50">
-            <Upload size={13} aria-hidden />{busy ? "Uploading…" : "Upload audio"}</button>
           {/* a dictation's outcome shows on its page (DictatePill), not here */}
           {!rec.into && rec.state === "saved" && rec.note_id && (
             <button type="button" className="px-1 text-xs font-semibold text-accent-ink hover:underline" onClick={() => onOpen(rec.note_id!)}>

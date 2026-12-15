@@ -74,8 +74,10 @@ export function setStage(t: Task, s: Stage) {
   return api.patchTask(t.id, { board: s, ...(t.status === "COMPLETED" ? { status: "SCHEDULED" } : {}) });
 }
 
-export function NewTaskForm({ folders, allTags, defaults, onMade, onCancel }: {
+export function NewTaskForm({ folders, allTags, defaults, onMade, onCancel, wide = false }: {
   folders: Folder[]; allTags: Tag[]; defaults?: { folder_id?: string; date?: string }; onMade: (id: string) => void; onCancel?: () => void;
+  /** wide: laid out across the top of the Tasks page (name and description left, the details right) */
+  wide?: boolean;
 }) {
   const { run } = useLive();
   const [title, setTitle] = useState("");
@@ -106,37 +108,45 @@ export function NewTaskForm({ folders, allTags, defaults, onMade, onCancel }: {
   return (
     <form aria-label="New task" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void create(); }}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-bold">New task</h2>
+        <h2 className="text-lg font-bold text-ink">New task</h2>
         {onCancel && <Button size="sm" variant="ghost" type="button" onClick={onCancel}>Cancel</Button>}
       </div>
-      <div><Label htmlFor="nt-title">Name</Label>
-        <Input id="nt-title" autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="What needs doing?" /></div>
-      <div><Label htmlFor="nt-note">Description</Label>
-        <Textarea id="nt-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} className="min-h-20"
-          placeholder="Details, links, what done looks like…" /></div>
-      <div><Label>Status</Label><StageSwitch value={stage} onChange={setStageV} /></div>
-      <div className="grid grid-cols-2 gap-2">
-        <div><Label htmlFor="nt-date">Date</Label><Input id="nt-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-        <div><Label htmlFor="nt-time">Time</Label><Input id="nt-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+      <div className={wide ? "grid gap-x-5 gap-y-3 lg:grid-cols-2" : "space-y-3"}>
+        <div className="space-y-3">
+          <div><Label htmlFor="nt-title">Name</Label>
+            <Input id="nt-title" autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="What needs doing?" /></div>
+          <div><Label htmlFor="nt-note">Description</Label>
+            <Textarea id="nt-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} className={wide ? "min-h-32" : "min-h-20"}
+              placeholder="Details, links, what done looks like…" /></div>
+        </div>
+        <div className="space-y-3">
+          <div><Label>Status</Label><StageSwitch value={stage} onChange={setStageV} /></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><Label htmlFor="nt-date">Date</Label><Input id="nt-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div><Label htmlFor="nt-time">Time</Label><Input id="nt-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><Label htmlFor="nt-prio">Importance</Label>
+              <Select id="nt-prio" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
+                {PRIORITIES.map((p, i) => <option key={p} value={i}>{p}</option>)}</Select></div>
+            <div><Label htmlFor="nt-folder">Folder</Label><FolderSelect id="nt-folder" value={folder} folders={folders} onChange={setFolder} /></div>
+          </div>
+          <div><Label htmlFor="nt-tags">Tags</Label><TagEditor id="nt-tags" value={tags} onChange={setTags} all={allTags} /></div>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div><Label htmlFor="nt-prio">Importance</Label>
-          <Select id="nt-prio" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
-            {PRIORITIES.map((p, i) => <option key={p} value={i}>{p}</option>)}</Select></div>
-        <div><Label htmlFor="nt-folder">Folder</Label><FolderSelect id="nt-folder" value={folder} folders={folders} onChange={setFolder} /></div>
+      <div className={wide ? "flex flex-wrap items-center gap-3" : "space-y-3"}>
+        <fieldset className={cn("rounded-[10px] bg-paper-2 px-3 py-2", wide && "min-w-0 flex-1")}>
+          <legend className="sr-only">Steps</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" aria-label="Break into steps with AI" checked={ai} onChange={(e) => setAi(e.target.checked)} />
+            <span><Sparkles size={13} className="mr-1 inline text-muted" aria-hidden />Break into steps with AI</span></label>
+          {!ai && <label className="mt-2 flex items-center gap-2 text-xs text-muted">One step of
+            <input type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes"
+              className="tabular h-7 w-14 rounded-[8px] border border-line-strong bg-surface px-1 text-right font-mono text-xs text-ink" />
+            min (add your own steps after)</label>}
+        </fieldset>
+        <Button type="submit" variant="primary" className={wide ? "min-w-44" : "w-full"} disabled={!title.trim()}><Plus size={16} aria-hidden /> Create task</Button>
       </div>
-      <div><Label htmlFor="nt-tags">Tags</Label><TagEditor id="nt-tags" value={tags} onChange={setTags} all={allTags} /></div>
-      <fieldset className="rounded-[10px] bg-paper-2 px-3 py-2">
-        <legend className="sr-only">Steps</legend>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" aria-label="Break into steps with AI" checked={ai} onChange={(e) => setAi(e.target.checked)} />
-          <span><Sparkles size={13} className="mr-1 inline text-muted" aria-hidden />Break into steps with AI</span></label>
-        {!ai && <label className="mt-2 flex items-center gap-2 text-xs text-muted">One step of
-          <input type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes"
-            className="tabular h-7 w-14 rounded-[8px] border border-line-strong bg-surface px-1 text-right font-mono text-xs text-ink" />
-          min (add your own steps after)</label>}
-      </fieldset>
-      <Button type="submit" variant="primary" className="w-full" disabled={!title.trim()}><Plus size={16} aria-hidden /> Create task</Button>
     </form>
   );
 }

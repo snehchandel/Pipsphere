@@ -83,7 +83,9 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     log.append("desktop->device: brain dump parsed (steps/starter/parked/alarm) and accepted")
     page.goto(base + "/focus")  # Focus owns the step list and tools; Today shows the step in focus with its dial
     just = page.get_by_role("button", name="Just start: 2 min")
-    just.wait_for()  # offered while the task has not begun...
+    offered = not (steps[0]["is_starter"] and steps[0]["duration_min"] <= 2)  # a 2-min starter needs no 2-min start
+    if offered:
+        just.wait_for()  # offered while the task has not begun...
     page.get_by_role("button", name="Start", exact=True).click()
     just.wait_for(state="detached")  # ...and gone once its timer has run
     stack.wait(lambda: stack.http.get("/api/v1/device/diagnostics").json()["diag"]["ui_state"] == "RUNNING", 6,

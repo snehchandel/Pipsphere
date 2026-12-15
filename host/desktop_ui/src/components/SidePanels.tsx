@@ -1,13 +1,13 @@
-import { AlarmClock, ArrowRight, Bell, CalendarArrowDown, CalendarArrowUp, CalendarDays, Check, CircleParking,
+import { AlarmClock, ArrowRight, Bell, CalendarArrowDown, CalendarArrowUp, CalendarDays, Check, ChevronDown, CircleParking,
   GripVertical, ListPlus, Loader2, Play, Sparkles, Users, X } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { DragEvent } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { CalItem, FullState } from "../api/types";
 import { KIND_NAME, type KindName, useAgenda } from "../lib/agenda";
-import { homeOf, hrefOf } from "../lib/links";
+import { homeOf, hrefOf, meetingHref } from "../lib/links";
 import { shortTitle, trackPlanning } from "../lib/planning";
 import { cn, todayIso } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -196,11 +196,13 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
                   {/* what it is, at a glance: time, then one coloured pill per fact (kind, repeats, important, focus, meeting) */}
                   <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted", r.done && "opacity-60")}>
                     {r.when && <span className="tabular mr-0.5">{r.when}</span>}
-                    <Pill kind={r.kind}>{r.kind === "meeting" ? "To decide" : undefined}</Pill>
+                    <Pill kind={r.kind} to={hrefOf({ kind: r.kind, id: r.id, meeting_id: r.meetingId }, day)}
+                      title={`Open in ${homeOf(r.kind)}`}>{r.kind === "meeting" ? "To decide" : undefined}</Pill>
                     {r.recurring && <Pill kind="repeat" />}
                     {r.important && !r.done && <Pill kind="important" />}
                     {inFocus && <Pill kind="focus" />}
-                    {r.meeting && <Pill kind="meeting" icon={r.kind !== "meeting"} title={`From the meeting ${r.meeting}`}
+                    {r.meeting && <Pill kind="meeting" icon={r.kind !== "meeting"} title={`Open the meeting ${r.meeting}`}
+                      to={meetingHref(r.meetingId, r.meeting)}
                       className="max-w-[16rem]">{r.meeting}</Pill>}
                     {r.owner && <span>{r.owner}'s</span>}
                     {r.kind === "event" && r.source && <span className="capitalize">{r.source}</span>}
@@ -257,15 +259,19 @@ function ParkedSource({ id, text, open, onToggle }: { id: string; text: string |
   return (
     <>
       {m && <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-2">
-          <Users size={11} aria-hidden /> from meeting · {m[1]}</span>
+        <Link to={meetingHref(null, m[1])} title={`Open the meeting ${m[1]}`}
+          className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-2
+            ring-line-strong hover:underline hover:ring-1">
+          <Users size={11} aria-hidden /> from meeting · {m[1]}</Link>
         {m[2] && <span>{m[2].trim().replaceAll(") (", " · ").replace(/^\(|\)$/g, "")}</span>}</p>}
       {(!m || open) && <p id={`src-${id}`} className={cn("mt-1 text-xs leading-snug text-muted [overflow-wrap:anywhere]",
         !open && "line-clamp-2")}>“{body}”</p>}
       {(m || long) && (
-        <button type="button" className="mt-0.5 text-xs font-semibold text-accent-ink hover:underline"
-          aria-expanded={open} aria-controls={`src-${id}`} onClick={onToggle}>
-          {open ? "Show less" : m ? "Show the full item" : "Show all"}</button>
+        <button type="button" aria-expanded={open} aria-controls={`src-${id}`} onClick={onToggle}
+          className="mt-2 inline-flex h-7 items-center gap-1 rounded-[8px] border border-line-strong bg-surface px-2.5 text-xs font-semibold
+            text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:border-ink hover:bg-paper-2">
+          {open ? "Show less" : m ? "Show the full item" : "Show all"}
+          <ChevronDown size={13} aria-hidden className={cn("transition-transform", open && "rotate-180")} /></button>
       )}
     </>
   );

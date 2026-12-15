@@ -348,7 +348,7 @@ def calendar(req: Request, start: date, days: int = 7, others: bool = False) -> 
     from ..tags import TagRepo
     repo = TagRepo(s.db)
     by_kind = {k: repo.for_items(name, [i["id"] for d in out for i in d["items"] if i["kind"] == k])
-               for k, name in ((0, "task"), (1, "reminder"))}
+               for k, name in ((0, "task"), (1, "reminder"), (4, "event"))}
     for d in out:
         for i in d["items"]:
             if i["kind"] in by_kind:

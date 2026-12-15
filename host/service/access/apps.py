@@ -42,7 +42,7 @@ RULES: list[tuple[str, str, str]] = [
     ("POST|PATCH|PUT|DELETE", r"/api/v1/meetings(/.*)?", "meetings:write"),
     ("GET|POST", r"/api/v1/recording(/.*)?", "record"),
     ("GET", r"/api/v1/(state|calendar|reminders|alarms|parked)(/.*)?", "tasks"),
-    ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(tasks|steps|timer|calendar|reminders|alarms|parked)(/.*)?", "tasks"),
+    ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(tasks|steps|timer|calendar|events|reminders|alarms|parked)(/.*)?", "tasks"),
     ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(notes|tags|agenda)(/.*)?", "tasks"),
     ("GET", r"/ws/events", "events"),
     ("GET", r"/ws/record", "record"),

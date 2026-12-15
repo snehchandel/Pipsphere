@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import secrets
 import struct
 import tempfile
 from datetime import UTC, datetime
@@ -9,12 +11,15 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..calendar.agenda import logical_today, upcoming_feed
 from ..calendar.ask import ask as ask_day
 from ..capture.pc import choose_mic, list_sources
 from ..meetings.local_ai import LocalAIError
+from ..notes.items import KINDS as ITEM_KINDS
+from ..notes.items import NoteItems
 from ..notes.recording import seconds
 from ..notes.store import NoteStore
 from ..planner import PlannerError
@@ -341,6 +346,95 @@ async def import_note_audio(req: Request, filename: str = "audio", folder_id: st
         tmp_path.unlink(missing_ok=True)
 
 
+# ---- pictures in notes (image blocks) -----------------------------------------------------------------------
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
+IMAGE_TYPES = {b"\x89PNG": ("png", "image/png"), b"\xff\xd8\xff": ("jpg", "image/jpeg"), b"GIF8": ("gif", "image/gif"),
+               b"RIFF": ("webp", "image/webp")}
+IMAGE_NAME = re.compile(r"^img_[0-9a-f]{16}\.(png|jpg|gif|webp)$")
+
+
+@router.post("/notes/images")
+async def upload_note_image(req: Request) -> dict[str, Any]:
+    """A picture for a note (the raw request body: PNG, JPEG, GIF or WebP, 15 MB at most). Kept in
+    <data>/note_images; the image block links to /api/v1/notes/images/<name>."""
+    data = b""
+    async for chunk in req.stream():
+        data += chunk
+        if len(data) > MAX_IMAGE_BYTES:
+            raise HTTPException(413, "That picture is too large (15 MB at most).")
+    kind = next((v for k, v in IMAGE_TYPES.items() if data.startswith(k)), None)
+    if kind is None or (kind[0] == "webp" and data[8:12] != b"WEBP"):
+        raise HTTPException(415, "Only PNG, JPEG, GIF or WebP pictures.")
+    folder: Path = svc(req).note_images
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"img_{secrets.token_hex(8)}.{kind[0]}"
+    await asyncio.to_thread((folder / name).write_bytes, data)
+    return {"name": name, "src": f"/api/v1/notes/images/{name}", "bytes": len(data)}
+
+
+@router.get("/notes/images/{name}")
+def note_image(name: str, req: Request) -> FileResponse:
+    path = svc(req).note_images / name
+    if not IMAGE_NAME.match(name) or not path.is_file():
+        raise HTTPException(404, "picture not found")
+    media = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}[name.rsplit(".", 1)[1]]
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
+# ---- tasks, subtasks, reminders and events made inside a note (notes/items.py) -----------------------------------
+class NoteItemIn(BaseModel):
+    kind: Literal["task", "subtask", "reminder", "event"]
+    title: str = Field(default="", max_length=200)
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+    parent: str | None = Field(default=None, max_length=40)  # a subtask's task
+
+
+class NoteItemPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time: str | None = Field(default=None, pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+    done: bool | None = None
+
+
+@router.get("/notes/items")
+def note_items(req: Request, refs: str = "") -> dict[str, Any]:
+    """What item blocks show now: refs = "task:<id>,subtask:<id>,reminder:<id>,event:<id>" (at most 200)."""
+    items = NoteItems(svc(req))
+    out: dict[str, Any] = {}
+    for ref in [r for r in refs.split(",") if ":" in r][:200]:
+        kind, iid = ref.split(":", 1)
+        if kind in ITEM_KINDS and re.fullmatch(r"[\w-]{1,40}", iid):
+            out[ref] = items.describe(kind, iid)
+    return {"items": out}
+
+
+@router.post("/notes/{nid}/items")
+def make_note_item(nid: str, body: NoteItemIn, req: Request) -> dict[str, Any]:
+    """The user makes a task, a subtask (a step of the task above), a reminder or an event from a note's block."""
+    if _notes(req).get(nid) is None:
+        raise HTTPException(404, "note not found")
+    try:
+        return NoteItems(svc(req)).create(nid, body.kind, body.title, body.date, body.time, body.minutes, body.parent)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@router.patch("/notes/items/{kind}/{iid}")
+def change_note_item(kind: Literal["task", "subtask", "reminder", "event"], iid: str, body: NoteItemPatch,
+                     req: Request) -> dict[str, Any]:
+    try:
+        return NoteItems(svc(req)).update(kind, iid, body.title, body.date, body.time, body.minutes, body.done)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @router.get("/notes/{nid}")
 def get_note(nid: str, req: Request) -> dict[str, Any]:
     note = _notes(req).get(nid)
@@ -438,12 +532,17 @@ def promote_note(nid: str, body: PromoteIn, req: Request) -> dict[str, Any]:
             TagRepo(s.db).apply_suggestions("task", tid, title, s.vocabulary())
         s.manager.changed()
         return {"as": "task", "id": tid, "title": title}
+    if body.as_kind == "event":
+        e = s.calendar.events.create(title, day, body.time or "", 60, source="note", source_ref=nid)
+        s.library.link("event", e["id"], "note", nid)
+        s.manager.changed()
+        return {"as": "event", "id": e["id"], "title": title}
     when = body.time or "09:00"
     local = datetime.strptime(f"{day}T{when}", "%Y-%m-%dT%H:%M").replace(tzinfo=s.manager.tz)
     due = local.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     rid = s.manager.tasks.add_reminder(title, due, s.manager.tz.key)
     s.manager.changed()
-    return {"as": "reminder" if body.as_kind == "reminder" else "event", "id": rid, "title": title}
+    return {"as": "reminder", "id": rid, "title": title}
 
 
 @router.get("/folders")
@@ -730,3 +829,72 @@ def sync_disconnect(aid: str, req: Request) -> dict[str, bool]:
 @router.post("/sync/calendars/run")
 async def sync_now(req: Request) -> dict[str, Any]:
     return await asyncio.to_thread(svc(req).calendar.sync_all)
+
+
+# ---- events made in the app (calendar/events.py) -------------------------------------------------------------
+class EventIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")  # "" = all day
+    minutes: int = Field(default=60, ge=5, le=24 * 60)
+    location: str = Field(default="", max_length=200)
+    note: str = Field(default="", max_length=2000)
+    tags: list[str] | None = Field(default=None, max_length=8)
+
+
+class EventPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time: str | None = Field(default=None, pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
+    minutes: int | None = Field(default=None, ge=5, le=24 * 60)
+    location: str | None = Field(default=None, max_length=200)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+def _event_out(s: Any, e: dict[str, Any]) -> dict[str, Any]:
+    return {**e, "tags": TagRepo(s.db).for_items("event", [e["id"]]).get(e["id"], [])}
+
+
+@router.post("/events")
+def create_event(body: EventIn, req: Request) -> dict[str, Any]:
+    """A calendar event made in the app. It goes to the phone with the next export (PIP's own calendar)."""
+    s = svc(req)
+    e = s.calendar.events.create(body.title, body.date, body.time, body.minutes, body.location, body.note)
+    if body.tags:
+        TagRepo(s.db).set_item("event", e["id"], body.tags)
+    s.manager.changed()
+    return _event_out(s, e)
+
+
+@router.get("/events/{eid}")
+def get_event(eid: str, req: Request) -> dict[str, Any]:
+    s = svc(req)
+    e = s.calendar.events.get(eid)
+    if e is None:
+        raise HTTPException(404, "event not found")
+    return _event_out(s, e)
+
+
+@router.patch("/events/{eid}")
+def patch_event(eid: str, body: EventPatch, req: Request) -> dict[str, Any]:
+    s = svc(req)
+    try:
+        e = s.calendar.events.update(eid, title=body.title, date=body.date, hhmm=body.time, duration_min=body.minutes,
+                                     location=body.location, note=body.note)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from None
+    if e is None:
+        raise HTTPException(404, "event not found")
+    s.manager.changed()
+    return _event_out(s, e)
+
+
+@router.delete("/events/{eid}")
+def delete_event(eid: str, req: Request) -> dict[str, bool]:
+    s = svc(req)
+    if not s.calendar.events.delete(eid):
+        raise HTTPException(404, "event not found")
+    TagRepo(s.db).set_item("event", eid, [])
+    s.library.forget("event", eid)
+    s.manager.changed()
+    return {"deleted": True}

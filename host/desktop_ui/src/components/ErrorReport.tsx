@@ -83,7 +83,7 @@ export function ErrorReportDialog() {
                 {f.name}</button>))}
           </div>
           <pre aria-label={`Contents of ${file}`} tabIndex={0}
-            className="max-h-72 overflow-auto whitespace-pre rounded-xl bg-paper-2 p-3 text-[11px] leading-relaxed text-ink">{shown?.text}</pre>
+            className="max-h-72 overflow-auto whitespace-pre rounded-xl bg-paper-2 p-3 text-xs leading-relaxed text-ink">{shown?.text}</pre>
           <p className="text-xs text-muted">GitHub issues are public: anyone can read the issue and the attached report.</p>
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
           <div className="flex flex-wrap justify-end gap-2">

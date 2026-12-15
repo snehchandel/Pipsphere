@@ -288,7 +288,7 @@ class NoteStore:
         except Exception:  # migration 020 not applied (should not happen): leave the old shape alone
             return
         for r in rows:
-            blocks = [{"kind": b["kind"], "body": b["body"]} for b in self.db.query(
+            blocks = [{"kind": md.LEGACY.get(b["kind"], b["kind"]), "body": b["body"]} for b in self.db.query(
                 "SELECT kind, body FROM note_blocks WHERE note_id=? ORDER BY position, id", (r["id"],))]
             with self.db.tx() as c:
                 c.execute("UPDATE notes SET body_md=? WHERE id=?", (md.to_markdown(blocks), r["id"]))

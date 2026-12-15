@@ -141,6 +141,20 @@ export default function MeetingsView() {
   const ask = (q: string, engine: AskEngine) => nav("/meetings/ask", { state: { q, engine } });
   const pickNode = (id: string | null) => { setNode(id); const mid = meetingOf(id); if (mid) setSel(mid); };
   const [voices, setVoices] = useState<{ id: string; name: string }[]>([]);
+  // ?title=<name> (a meeting pill that only knows the meeting's name): open the newest meeting of that name
+  const wantTitle = params.get("title");
+  const [titled, setTitled] = useState("");
+  if (wantTitle && list && titled !== wantTitle) {
+    setTitled(wantTitle);
+    const t = wantTitle.trim().toLowerCase();
+    const hit = list.meetings.find((m) => m.title.trim().toLowerCase() === t)
+      ?? list.meetings.find((m) => m.title.toLowerCase().includes(t));
+    if (hit) { setSel(hit.id); setNode(`meeting:${hit.id}`); }
+  }
+  if (!wantTitle && titled) setTitled("");
+  useEffect(() => {
+    if (wantTitle && titled === wantTitle) setParams(params.get("view") === "graph" ? { view: "graph" } : {}, { replace: true });
+  }, [wantTitle, titled, params, setParams]);
   const load = useCallback(() => {
     void api.meetings().then((l) => {
       setList(l);
@@ -178,18 +192,19 @@ export default function MeetingsView() {
   return (
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrop(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(false); }} onDrop={onDrop}
-      className="relative -my-1 grid gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
+      className="relative -my-1 grid gap-4 lg:h-[calc(100vh-40px)] lg:grid-cols-[288px_minmax(0,1fr)]">
       {drop && <div className="pointer-events-none fixed inset-4 z-40 flex items-center justify-center rounded-3xl border-4 border-dashed border-accent bg-paper/80 text-xl font-bold">
         Drop the recording to transcribe it</div>}
 
-      <aside aria-label="Meetings" className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-5 lg:h-[calc(100vh-40px)]">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="page-title">Meetings</h1>
-          <div role="tablist" aria-label="Meetings view" className="inline-flex rounded-[10px] border border-line bg-surface/70 p-0.5">
+      {/* two panels: the meetings (making, finding, the list) and the one open; each scrolls on its own */}
+      <aside aria-label="Meetings" className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card max-lg:max-h-[70vh]">
+        <h1 className="page-title">Meetings</h1>
+        <div className="min-w-0">
+          <div role="tablist" aria-label="Meetings view" className="grid grid-cols-2 rounded-[10px] bg-paper-2 p-1">
             {([["list", "List", LayoutList], ["graph", "Graph", Waypoints]] as const).map(([t, name, Icon]) => (
               <button key={t} id={`meetings-tab-${t}`} type="button" role="tab" aria-selected={tab === t} aria-controls={`meetings-panel-${t}`}
                 title={name} onClick={() => setTab(t)}
-                className={cn("inline-flex h-7 items-center gap-1 rounded-[8px] px-2.5 text-xs font-semibold", tab === t ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>
+                className={cn("inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-[8px] px-2 text-xs font-semibold", tab === t ? "bg-surface text-ink shadow-card" : "text-ink-2 hover:text-ink")}>
                 <Icon size={13} aria-hidden /> {name}</button>))}
           </div>
         </div>
@@ -202,7 +217,7 @@ export default function MeetingsView() {
             {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</Button>
         </div>
         <FindBox onOpen={open} onAsk={ask} />
-        <nav aria-label="All meetings" className="min-h-[9rem] flex-1 overflow-y-auto pr-1">
+        <nav aria-label="All meetings" className="scroll-soft -mx-2 min-h-[9rem] min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
               <p className="px-2.5 pb-1 pt-2 text-xs font-semibold text-muted">{g}</p>
@@ -220,7 +235,7 @@ export default function MeetingsView() {
         </div>
       </aside>
 
-      <div className="min-w-0">
+      <div className="scroll-soft min-h-0 min-w-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
         <RecordingStrip onOpen={(id) => { load(); open(id); }} />
         {tab === "graph" ? (
           <div role="tabpanel" id="meetings-panel-graph" aria-labelledby="meetings-tab-graph">

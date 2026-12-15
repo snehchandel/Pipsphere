@@ -1,18 +1,19 @@
 import { ArrowUpDown, BookOpen, Briefcase, Calendar, ChevronDown, ChevronRight, CircleCheck, Copy, FileText, Flag, Folder, Heart, Home,
-  Leaf, Lightbulb, Mic, Music, MoreHorizontal, Pin, Plus, Search, Sparkles, Star, Trash2, Users, type LucideIcon } from "lucide-react";
+  Leaf, Lightbulb, Mic, Music, MoreHorizontal, NotebookPen, Pin, Plus, Search, Sparkles, Star, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import { type NoteList, notesApi } from "../api/notes";
 import type { NoteBrief, NoteHit, NotePage } from "../api/types";
-import { BlockEditor } from "../components/notes/BlockEditor";
+import { BlockEditor, type EditorHandle } from "../components/notes/BlockEditor";
+import { NotesToolbar } from "../components/notes/Toolbar";
 import { TagInput } from "../components/TagInput";
 import { DictatePill } from "../components/notes/DictatePill";
 import { PipRecorder } from "../components/notes/PipRecorder";
 import { type Block, blank, forSave, toMarkdown } from "../components/notes/blocks";
 import { Button } from "../components/ui/button";
-import { Input, PageHeader } from "../components/ui/primitives";
+import { Input } from "../components/ui/primitives";
 import { cn, todayIso } from "../lib/utils";
 
 /* Notes (ADR-054): Markdown pages in a tree (pages inside pages), with folders shared with tasks and reminders,
@@ -124,132 +125,165 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
     setFlash("Added what you said to the end of this page.");
   }, []);
   const mono = "text-xs font-semibold text-muted";
+  const editor = useRef<EditorHandle>(null);
+  const newInside = async (): Promise<string | null> => {
+    const name = window.prompt("Name of the new page", "")?.trim();
+    if (!name) return null;
+    await flush();
+    const made = await notesApi.create({ title: name, parent_id: note.id });
+    onSaved({ ...note, children: [...(note.children ?? []), made] });
+    return made.title;
+  };
+  const copyMd = () => void navigator.clipboard.writeText(`# ${note.title}\n\n${toMarkdown(latest.current)}`)
+    .then(() => setFlash("Copied the page as Markdown.")).catch(() => setFlash("The clipboard is blocked here."));
+  const remove = async () => {
+    if (!window.confirm(`Delete "${note.title}"? Pages inside it move up a level.`)) return;
+    await notesApi.remove(note.id);
+    onDeleted();
+  };
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(""), 4000);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+  const chip = "inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-[8px] bg-paper-2 px-2 text-xs font-semibold text-ink-2";
   return (
-    <article aria-label={`Page ${note.title}`} className="mx-auto min-w-0 max-w-[760px] overflow-visible">
-      {cover && <div className={cn("mb-4 h-24 rounded-[var(--radius-card)]", cover)} />}
-      <div className="pb-24 pt-2">
-        <div className="flex items-center justify-between gap-3">
-          <nav aria-label="Where this page is" className={cn("flex min-w-0 flex-wrap items-center gap-1.5", mono)}>
-            {crumbs.length ? crumbs.map((c, k) => (
-              <span key={`${c}-${k}`} className="flex items-center gap-1.5">{k > 0 && <span aria-hidden>/</span>}{c}</span>)) : <span>No folder</span>}
-            <span aria-hidden>/</span><span>Page</span>
-          </nav>
-          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted" aria-live="polite">
-            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", saved === "error" ? "bg-danger" : "bg-ok")} />
-            {saved === "saving" ? "Saving…" : saved === "error" ? "Not saved. Check PIP is running." : "Saved"}</span>
-        </div>
-        <input aria-label="Page title" value={title} placeholder="Untitled" onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => { if (title.trim() !== note.title) void patch({ title: title.trim() || "Untitled" }); }}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
-          className="mt-4 w-full min-w-0 bg-transparent text-hero font-bold leading-[1.1] text-ink outline-none placeholder:text-muted" />
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
-          {note.source === "pip" && (
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ok-soft px-3 font-semibold text-ok">
-              <Mic size={13} aria-hidden />from PIP</span>)}
-          {note.source === "dictation" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">dictated</span>}
-          {note.source === "upload" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">from an audio file</span>}
-          <button type="button" aria-pressed={note.starred === 1} onClick={() => void patch({ starred: !note.starred })}
-            className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong px-2.5 hover:bg-paper-2", note.starred ? "text-today" : "text-ink-2")}>
-            <Star size={13} aria-hidden fill={note.starred ? "currentColor" : "none"} />{note.starred ? "Favourite" : "Add to favourites"}</button>
-          <label className="relative inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line-strong pl-2.5 pr-7 text-ink-2 hover:bg-paper-2">
-            <Folder size={13} aria-hidden />
-            <select aria-label="Folder" value={note.folder_id ?? ""} className="cursor-pointer appearance-none bg-transparent text-xs outline-none"
-              onChange={(e) => void patch({ folder_id: e.target.value || null })}>
-              <option value="">No folder</option>
-              {list.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-            <ChevronDown size={13} aria-hidden className="pointer-events-none absolute right-2" />
-          </label>
-          <Button size="sm" variant="ghost" className="ml-auto"
-            onClick={() => void navigator.clipboard.writeText(`# ${note.title}\n\n${toMarkdown(latest.current)}`)
-              .then(() => setFlash("Copied the page as Markdown.")).catch(() => setFlash("The clipboard is blocked here."))}>
-            <Copy size={13} aria-hidden />Copy as Markdown</Button>
-          <details ref={options} className="relative">
-            <summary aria-label="Page options" className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-[8px] hover:bg-paper-2 [&::-webkit-details-marker]:hidden">
-              <MoreHorizontal size={16} aria-hidden /></summary>
-            <div className="absolute right-0 top-9 z-30 w-64 rounded-[12px] bg-surface p-2 text-ink shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
-              <p className="px-2 pb-1 text-xs font-semibold text-muted">Icon</p>
-              <div role="group" aria-label="Icon" className="grid grid-cols-8 gap-1">
-                {Object.keys(NOTE_ICONS).map((k) => (
-                  <button key={k} type="button" aria-label={`Icon ${k}`} aria-pressed={note.icon === k}
-                    className={cn("flex h-7 w-7 items-center justify-center rounded-[6px]", note.icon === k ? "bg-today-soft text-today" : "hover:bg-paper-2")}
-                    onClick={() => void patch({ icon: k })}><NoteIcon icon={k} size={15} /></button>))}
-              </div>
-              <p className="px-2 pb-1 pt-2 text-xs font-semibold text-muted">Cover</p>
-              <div role="group" aria-label="Cover" className="flex gap-1 px-1 pb-1">
-                {COVERS.map((c) => (
-                  <button key={c} type="button" aria-label={`Cover ${c}`} title={c}
-                    className={cn("h-5 w-5 rounded-[5px]", c === "none" ? "bg-paper-2" : COVER_CLASS[c], note.cover === c && "ring-2 ring-today ring-offset-1")}
-                    onClick={() => void patch({ cover: c })} />))}
-              </div>
-              <button type="button" className="mt-1 flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-xs text-danger hover:bg-danger-soft"
-                onClick={async () => {
-                  if (!window.confirm(`Delete "${note.title}"? Pages inside it move up a level.`)) return;
-                  await notesApi.remove(note.id);
-                  onDeleted();
-                }}><Trash2 size={13} aria-hidden />Delete page</button>
+    <article aria-label={`Page ${note.title}`} className="flex h-full min-h-0 flex-col">
+      {/* the page's bar: where it is, saved or not, favourite, options */}
+      <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-2.5">
+        <nav aria-label="Where this page is" className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+          <span className={chip}><NotebookPen size={13} aria-hidden />Notes</span>
+          {crumbs.map((c, k) => (
+            <span key={`${c}-${k}`} className="flex min-w-0 items-center gap-1">
+              <ChevronRight size={13} aria-hidden className="shrink-0 text-muted" />
+              <span className={cn(chip, "min-w-0")}>{k === 0 && folder ? <Folder size={13} aria-hidden className="shrink-0" /> : null}
+                <span className="truncate">{c}</span></span></span>))}
+          <ChevronRight size={13} aria-hidden className="shrink-0 text-muted" />
+          <span className={cn(chip, "min-w-0 bg-surface text-ink ring-1 ring-line")}><span className="truncate">{title || "Untitled"}</span></span>
+        </nav>
+        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted" aria-live="polite">
+          <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", saved === "error" ? "bg-danger" : saved === "saving" ? "bg-line-strong" : "bg-ok")} />
+          {saved === "saving" ? "Saving…" : saved === "error" ? "Not saved. Check PIP is running." : "Saved"}</span>
+        <button type="button" aria-pressed={note.starred === 1} aria-label={note.starred ? "Remove from favourites" : "Add to favourites"}
+          title={note.starred ? "Favourite" : "Add to favourites"} onClick={() => void patch({ starred: !note.starred })}
+          className={cn("grid h-8 w-8 place-items-center rounded-[8px] hover:bg-paper-2", note.starred ? "text-today" : "text-muted")}>
+          <Star size={16} aria-hidden fill={note.starred ? "currentColor" : "none"} /></button>
+        <details ref={options} className="relative">
+          <summary aria-label="Page options" className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-[8px] text-muted hover:bg-paper-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+            <MoreHorizontal size={16} aria-hidden /></summary>
+          <div className="absolute right-0 top-9 z-40 w-64 rounded-[12px] bg-surface p-2 text-ink shadow-raised">
+            <p className="px-2 pb-1 text-xs font-semibold text-muted">Icon</p>
+            <div role="group" aria-label="Icon" className="grid grid-cols-8 gap-1">
+              {Object.keys(NOTE_ICONS).map((k) => (
+                <button key={k} type="button" aria-label={`Icon ${k}`} aria-pressed={note.icon === k}
+                  className={cn("flex h-7 w-7 items-center justify-center rounded-[6px]", note.icon === k ? "bg-today-soft text-today" : "hover:bg-paper-2")}
+                  onClick={() => void patch({ icon: k })}><NoteIcon icon={k} size={15} /></button>))}
             </div>
-          </details>
-        </div>
-        <div aria-label="Tags" className="mt-3">
-          <TagInput limit={3} value={(note.tags ?? []).map((t) => t.name)} onChange={(names) => void saveTags(names)} />
-        </div>
-        {suggested.length > 0 && (
-          <div aria-label="Suggested tags" className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-            <span>Suggested tags</span>
-            {suggested.map((s) => (
-              <button key={s.name} type="button" title={s.why} aria-label={`Add tag ${s.name}`}
-                className="rounded-full bg-paper-2 px-2 py-0.5 font-semibold text-ink-2 hover:bg-line"
-                onClick={() => void saveTags([...(note.tags ?? []).map((t) => t.name), s.name])}>+ {s.name}</button>))}
-          </div>)}
-        {flash && <p role="status" className="mt-2 text-sm text-ink-2">{flash}</p>}
-        <div className="mt-8">
-          <BlockEditor blocks={blocks} onChange={change} pages={list.notes} pageId={note.id}
-            onOpenPage={(t) => void flush().then(() => openPage(t))} onMention={(k, id) => void openMention(k, id)}
-            onPromote={(text, as_kind) => void api.promoteNote(note.id, { as_kind, title: text.replace(/\[\[|\]\]/g, "").slice(0, 120), date: todayIso() })
-              .then((r) => setFlash(`Made ${as_kind === "event" ? "a calendar item" : `a ${as_kind}`}: ${r.title}`))
-              .catch((e: unknown) => setFlash(e instanceof Error ? e.message : "Couldn't make that."))} />
-        </div>
-        <section aria-label="Pages inside" className="mt-4">
-          {(note.children ?? []).length > 0 && <h2 className={cn("mb-1", mono)}>Pages inside</h2>}
-          <ul className="space-y-0.5">
-            {(note.children ?? []).map((c) => (
-              <li key={c.id}><button type="button" onClick={() => onOpen(c.id)}
-                className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm font-semibold text-ink hover:bg-paper-2">
-                <NoteIcon icon={c.icon} className="text-muted" />{c.title}</button></li>))}
-          </ul>
-          <button type="button" onClick={() => void notesApi.create({ title: "Untitled", parent_id: note.id }).then((n) => onOpen(n.id))}
-            className="mt-1 flex cursor-pointer items-center gap-2 rounded-[8px] px-1 py-1.5 text-sm text-muted hover:text-ink">
-            <Plus size={14} aria-hidden />Add a page inside</button>
-        </section>
-        {(note.backlinks ?? []).length > 0 && (
-          <section aria-label="Linked from" className="mt-6 rounded-[12px] bg-paper-2 px-4 py-3">
-            <h2 className="mb-1 text-sm font-semibold text-ink">Linked from {note.backlinks?.length} page{note.backlinks?.length === 1 ? "" : "s"}</h2>
-            <ul className="space-y-1">
-              {note.backlinks?.map((b) => (
-                <li key={b.id}><button type="button" onClick={() => onOpen(b.id)} className="w-full rounded-[8px] px-2 py-1 text-left hover:bg-surface">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-ink"><NoteIcon icon={b.icon} size={14} className="text-muted" />{b.title}</span>
-                  {b.context && <span className="block truncate pl-6 text-xs text-muted">{b.context}</span>}
-                </button></li>))}
+            <p className="px-2 pb-1 pt-2 text-xs font-semibold text-muted">Cover</p>
+            <div role="group" aria-label="Cover" className="flex gap-1 px-1 pb-1">
+              {COVERS.map((c) => (
+                <button key={c} type="button" aria-label={`Cover ${c}`} title={c}
+                  className={cn("h-5 w-5 rounded-[5px]", c === "none" ? "bg-paper-2" : COVER_CLASS[c], note.cover === c && "ring-2 ring-today ring-offset-1")}
+                  onClick={() => void patch({ cover: c })} />))}
+            </div>
+            <button type="button" className="mt-1 flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-xs hover:bg-paper-2" onClick={copyMd}>
+              <Copy size={13} aria-hidden />Copy as Markdown</button>
+            <button type="button" className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-xs text-danger hover:bg-danger-soft"
+              onClick={() => void remove()}><Trash2 size={13} aria-hidden />Delete page</button>
+          </div>
+        </details>
+      </header>
+      <div className="scroll-soft min-h-0 flex-1 overflow-y-auto">
+        {cover && <div className={cn("h-28", cover)} />}
+        <div className="mx-auto max-w-[760px] px-6 pb-40 pt-8 lg:px-10">
+          <input aria-label="Page title" value={title} placeholder="Untitled" onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => { if (title.trim() !== note.title) void patch({ title: title.trim() || "Untitled" }); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+            className="doc-title w-full min-w-0 bg-transparent outline-none placeholder:text-muted" />
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
+            {note.source === "pip" && (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ok-soft px-3 font-semibold text-ok">
+                <Mic size={13} aria-hidden />from PIP</span>)}
+            {note.source === "dictation" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">dictated</span>}
+            {note.source === "upload" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">from an audio file</span>}
+            <label className="relative inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line-strong pl-2.5 pr-7 text-ink-2 hover:bg-paper-2">
+              <Folder size={13} aria-hidden />
+              <select aria-label="Folder" value={note.folder_id ?? ""} className="cursor-pointer appearance-none bg-transparent text-xs outline-none"
+                onChange={(e) => void patch({ folder_id: e.target.value || null })}>
+                <option value="">No folder</option>
+                {list.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+              <ChevronDown size={13} aria-hidden className="pointer-events-none absolute right-2" />
+            </label>
+            <div aria-label="Tags" className="min-w-48 flex-1">
+              <TagInput limit={3} value={(note.tags ?? []).map((t) => t.name)} onChange={(names) => void saveTags(names)} />
+            </div>
+          </div>
+          {suggested.length > 0 && (
+            <div aria-label="Suggested tags" className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+              <span>Suggested tags</span>
+              {suggested.map((s) => (
+                <button key={s.name} type="button" title={s.why} aria-label={`Add tag ${s.name}`}
+                  className="rounded-full bg-paper-2 px-2 py-0.5 font-semibold text-ink-2 hover:bg-line"
+                  onClick={() => void saveTags([...(note.tags ?? []).map((t) => t.name), s.name])}>+ {s.name}</button>))}
+            </div>)}
+          <div className="mt-8">
+            <BlockEditor handle={editor} blocks={blocks} onChange={change} pages={list.notes} pageId={note.id} onFlash={setFlash}
+              onNewPage={newInside}
+              onOpenPage={(t) => void flush().then(() => openPage(t))} onMention={(k, id) => void openMention(k, id)}
+              onPromote={(text, as_kind) => void api.promoteNote(note.id, { as_kind, title: text.replace(/\[\[|\]\]/g, "").slice(0, 120), date: todayIso() })
+                .then((r) => setFlash(`Made ${as_kind === "event" ? "an event" : `a ${as_kind}`}: ${r.title}`))
+                .catch((e: unknown) => setFlash(e instanceof Error ? e.message : "Couldn't make that."))} />
+          </div>
+          <section aria-label="Pages inside" className="mt-4">
+            {(note.children ?? []).length > 0 && <h2 className={cn("mb-1", mono)}>Pages inside</h2>}
+            <ul className="space-y-0.5">
+              {(note.children ?? []).map((c) => (
+                <li key={c.id}><button type="button" onClick={() => onOpen(c.id)}
+                  className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm font-semibold text-ink hover:bg-paper-2">
+                  <NoteIcon icon={c.icon} className="text-muted" />{c.title}</button></li>))}
             </ul>
-          </section>)}
-        {note.raw_transcript && (
-          <details className="group mt-6 rounded-[var(--radius-card)] bg-surface shadow-card">
-            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Mic size={16} aria-hidden /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-ink">What you said, word for word</span>
-                <span className="block font-mono text-xs text-muted">
-                  {[note.recording_seconds ? clock(note.recording_seconds) : null, "original recording"].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span className="flex items-center gap-1 text-sm font-semibold text-ok">
-                <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>
-                <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180" /></span>
-            </summary>
-            <p className="select-text whitespace-pre-wrap px-4 pb-4 text-sm leading-relaxed text-ink-2">{note.raw_transcript}</p>
-          </details>)}
-        <div className={cn("mt-5 flex flex-wrap gap-2", !note.raw_transcript && "border-t border-line pt-4")}>
-          <DictatePill noteId={note.id} onWords={dictated} onError={setFlash} />
+          </section>
+          {(note.backlinks ?? []).length > 0 && (
+            <section aria-label="Linked from" className="mt-6 rounded-[12px] bg-paper-2 px-4 py-3">
+              <h2 className="mb-1 text-sm font-semibold text-ink">Linked from {note.backlinks?.length} page{note.backlinks?.length === 1 ? "" : "s"}</h2>
+              <ul className="space-y-1">
+                {note.backlinks?.map((b) => (
+                  <li key={b.id}><button type="button" onClick={() => onOpen(b.id)} className="w-full rounded-[8px] px-2 py-1 text-left hover:bg-surface">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-ink"><NoteIcon icon={b.icon} size={14} className="text-muted" />{b.title}</span>
+                    {b.context && <span className="block truncate pl-6 text-xs text-muted">{b.context}</span>}
+                  </button></li>))}
+              </ul>
+            </section>)}
+          {note.raw_transcript && (
+            <details className="group mt-6 rounded-[var(--radius-card)] bg-paper-2">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Mic size={16} aria-hidden /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-ink">What you said, word for word</span>
+                  <span className="block font-mono text-xs text-muted">
+                    {[note.recording_seconds ? clock(note.recording_seconds) : null, "original recording"].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className="flex items-center gap-1 text-sm font-semibold text-ok">
+                  <span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>
+                  <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180" /></span>
+              </summary>
+              <p className="select-text whitespace-pre-wrap px-4 pb-4 text-sm leading-relaxed text-ink-2">{note.raw_transcript}</p>
+            </details>)}
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
+            <DictatePill noteId={note.id} onWords={dictated} onError={setFlash} />
+          </div>
+        </div>
+      </div>
+      {flash && <p role="status" className="pointer-events-none absolute bottom-24 left-1/2 z-40 max-w-[90%] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-paper shadow-raised">{flash}</p>}
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-4">
+        <div className="pointer-events-auto max-w-full">
+          <NotesToolbar onInsert={(k) => editor.current?.insert(k)} page={[
+            { label: note.starred ? "Remove from favourites" : "Add to favourites", icon: Star, run: () => void patch({ starred: !note.starred }) },
+            { label: "Copy as Markdown", icon: Copy, run: copyMd },
+            { label: "New page inside", icon: Plus, run: () => void notesApi.create({ title: "Untitled", parent_id: note.id }).then((n) => onOpen(n.id)) },
+            { label: "Delete page", icon: Trash2, run: () => void remove(), danger: true },
+          ]} />
         </div>
       </div>
     </article>
@@ -430,11 +464,11 @@ export default function NotesView() {
   }, [reload]);
 
   return (
-    <>
-      <PageHeader title="Notes" subtitle="Pages in Markdown. Type / for blocks, [[ to link a page, @ for a task. Record for a voice note, upload an audio file, or say “Note” to PIP." />
-      <div className="grid items-start gap-0 lg:grid-cols-[250px_minmax(0,1fr)]">
-        {/* the sidebar stays where it is while the page scrolls; a long list scrolls on its own */}
-        <aside aria-label="Pages and folders" className="space-y-5 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-line lg:pb-6 lg:pr-4">
+    <div className="grid gap-4 lg:h-[calc(100vh-3rem)] lg:grid-cols-[288px_minmax(0,1fr)]">
+      {/* two panels: making and finding pages on the left (its lists scroll on their own), the page on the right */}
+      <aside aria-label="Pages and folders" className="flex min-h-0 flex-col rounded-[var(--radius-card)] bg-surface">
+        <div className="shrink-0 space-y-3 border-b border-line p-4">
+          <h1 className="page-title">Notes</h1>
           <Button variant="primary" className="h-11 w-full rounded-[12px]"
             title={newPageFolder ? `A new page in ${folderNames.get(newPageFolder) ?? "this folder"}` : "A new page"}
             onClick={() => void notesApi.create({ title: "Untitled", folder_id: newPageFolder }).then((n) => openPage(n.id))}>
@@ -445,6 +479,8 @@ export default function NotesView() {
             <Input aria-label="Search notes" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search notes" className="rounded-[12px] border border-line-strong bg-surface pl-9" />
           </label>
+        </div>
+        <div className="scroll-soft min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4">
           {query.trim() && hits !== null ? (
             <section aria-label="Search results">
               <h2 className="mb-1 px-2 text-xs font-semibold text-muted">{hits.length ? `${hits.length} found` : "Nothing found. Try fewer words."}</h2>
@@ -518,7 +554,8 @@ export default function NotesView() {
               </section>
             </>
           )}
-          <details className="group border-t border-line pt-3 text-xs text-muted">
+        </div>
+        <details className="group shrink-0 border-t border-line px-4 py-3 text-xs text-muted">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-1 hover:text-ink [&::-webkit-details-marker]:hidden">
               <Mic size={14} aria-hidden />
               <span className="flex-1">{voiceAi === "local" ? "Voice notes tidied on this PC" : "Voice notes kept as spoken"}</span>
@@ -530,18 +567,19 @@ export default function NotesView() {
                 <option value="local">Tidy with the local AI on this PC</option>
                 <option value="off">Keep the words as spoken</option>
               </select>
-            </div>
-          </details>
-        </aside>
+          </div>
+        </details>
+      </aside>
+      <section aria-label="Page" className="relative min-h-[70vh] min-w-0 overflow-hidden rounded-[var(--radius-card)] bg-surface lg:min-h-0">
         {id && page?.id === id ? (
-          <div className="min-w-0 px-4 pt-6 lg:px-10"><Page key={page.id} note={page} list={list} onSaved={onSaved} onOpen={openPage}
-            onDeleted={() => { localStorage.removeItem(LAST_PAGE); void reload().then(() => nav("/notes", { state: { cleared: true } })); }} /></div>
+          <Page key={page.id} note={page} list={list} onSaved={onSaved} onOpen={openPage}
+            onDeleted={() => { localStorage.removeItem(LAST_PAGE); void reload().then(() => nav("/notes", { state: { cleared: true } })); }} />
         ) : (
-          <p className="mx-4 rounded-[var(--radius-card)] bg-surface px-6 py-16 text-center text-sm text-muted">
+          <p className="px-6 py-24 text-center text-sm text-muted">
             {id && missingId === id ? "That page is gone. Pick another, or start a new one."
               : "Pick a page, or start one. Hold KEY on PIP and pick Note, or say “Note” after the wake word, for a voice note."}</p>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

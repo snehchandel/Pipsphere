@@ -1417,3 +1417,34 @@ often the small model reports changes that were only discussed (the check pass i
   "@". The list is fetched at most every 30 s.
 - **Verified:** unit tests (dated meeting, series, two-word names, follow-up, e-mail addresses, the list over HTTP)
   and the app against a test host with fictional meetings (open, narrow, keyboard pick, both boxes).
+
+## ADR-068 — Notes make real items; events made in the app; one "New" bar; panels
+- **Why:** the user wants to write tasks, subtasks, reminders and events straight into a note, add tables and images,
+  pick headings from a toolbar, make calendar events in PIP (not only on the phone), resize the calendar, and make
+  new items the same way on every page. A phone event also showed at the wrong time.
+- **Notes:** new blocks `table`, `image`, and item blocks `task`, `subtask`, `reminder`, `event`. Markdown stays the
+  source of truth: an item is a list line with a hidden link, `- [ ] Call the bank <!--pip:task/<id>-->`, a subtask
+  `<!--pip:step/<id>-->` (a step of the task above it), an event `- Team lunch <!--pip:event/<id>-->`; a line
+  without an id is not made yet (Enter or leaving the line makes it). `notes/items.py` makes and reads them
+  (`POST /notes/{id}/items`, `GET /notes/items?refs=`, `PATCH /notes/items/{kind}/{id}`); the page shows the live
+  day, time, done state and step count, and an item deleted elsewhere offers "Keep as a line". A plain to-do stays
+  `todo` (only on this page). Images: `POST /notes/images` (raw body, PNG/JPEG/GIF/WebP by magic bytes, 15 MB),
+  served from `<data>/note_images`; paste, drop or the toolbar. Tables: pipe tables, up to 60 x 12.
+- **Toolbar:** `components/notes/Toolbar.tsx` floats at the bottom of the page: Task, Event, Reminder, Page inside,
+  Heading (H1-H3), Bullet list, Table, Quote, Image, and ⋯ = every block, links, mentions and the page's actions.
+- **Events made in PIP:** table `local_events` (migration 024), `calendar/events.py`, `/events` CRUD (scope
+  `tasks`). They join synced events in every day list (kind 4, `external: false`), move and resize on the calendar,
+  are edited in the side panel, and go to the phone with the calendar export.
+- **Phone times:** the ICS reader ignored `TZID` and read the local time as UTC; now `Z` = UTC, `TZID` = that zone,
+  floating = the user's zone (`ics._when`). Rows correct themselves on the next sync.
+- **Layout:** Notes = a list panel + the page panel; Meetings = a list panel + the meeting panel, each scrolling on
+  its own; thin rounded scrollbars (`.scroll-soft` shows the thumb only on hover). Calendar: a view menu (Day,
+  Days 2-6, Week, Weeks 2-6, Month), Week N in the subtitle, hour zoom (buttons or Ctrl + wheel, kept), a resizable
+  or hidden side panel, filters in a menu; drag the hour labels to stretch the hours and the bar under the grid to
+  change its height (both kept). The side panel opens only when asked (the bar, an item clicked, the day-list
+  button). One `CreateBar` (Event, Task, Reminder, Alarm) at the bottom of Calendar and Reminders opens the new
+  item in the right panel (`/calendar?new=event` from Reminders). Tasks has no bar: "New task" is a panel across the
+  top that opens into the whole form, and the right panel shows only an open task. Notes: Record is a split button
+  whose arrow offers Upload audio. Text: one page title (34 px), one title for the thing open in a panel
+  (`.doc-title`, 28 px), section headings 18 px, body 15 px, small text 13 px.
+  Pills naming a task, reminder or meeting link to it.

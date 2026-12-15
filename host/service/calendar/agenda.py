@@ -70,9 +70,12 @@ def day_items(tasks: list[dict[str, Any]], reminders: list[dict[str, Any]], alar
     for e in events or []:
         d, hhmm, minutes = _event_when(e, tz)
         if d == day:
-            items.append({"id": e["id"], "title": e["title"], "hhmm": hhmm, "kind": 4, "done": False,
-                          "active": False, "duration_min": minutes, "external": True,
-                          "source": e.get("provider") or ""})
+            item = {"id": e["id"], "title": e["title"], "hhmm": hhmm, "kind": 4, "done": False,
+                    "active": False, "duration_min": minutes, "external": not e.get("local"),
+                    "source": e.get("provider") or ""}
+            if e.get("local"):  # made in the app: editable here (calendar/events.py)
+                item.update(location=e.get("location") or "", note=e.get("note") or "")
+            items.append(item)
     # active first, then timed items by time, then the rest; done items sink
     return sorted(items, key=lambda i: (i["done"], not i["active"], i["hhmm"] or "99:99"))
 

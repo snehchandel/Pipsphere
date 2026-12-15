@@ -1,7 +1,7 @@
 /* Notes as Markdown pages (ADR-054, host/service/notes, /api/v1/notes): the page tree, search, [[links]], @mentions,
    tag suggestions and voice notes. Kept apart from client.ts so the notes feature stays in its own files. */
 import { ApiError } from "./client";
-import type { NoteBlock, NoteBrief, NoteHit, NoteMention, NotePage } from "./types";
+import type { NoteBlock, NoteBrief, NoteHit, NoteItem, NoteMention, NotePage } from "./types";
 
 const BASE = "/api/v1/notes";
 
@@ -43,7 +43,26 @@ export type NoteRecording = {
   into?: string | null; text?: string;
 };
 
+export type ItemKind = NoteItem["kind"];
+
 export const notesApi = {
+  /** A picture for an image block: the file's bytes go up as they are; the answer is where it is served. */
+  uploadImage: async (file: Blob): Promise<{ name: string; src: string }> => {
+    const res = await fetch(`${BASE}/images`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = (await res.json()).detail; } catch { /* non-JSON */ }
+      throw new ApiError(res.status, String(detail));
+    }
+    return (await res.json()) as { name: string; src: string };
+  },
+  /** What the page's item blocks show now; refs like "task:<id>". */
+  items: (refs: string[]) => req<{ items: Record<string, NoteItem> }>("GET", `/items?refs=${encodeURIComponent(refs.join(","))}`),
+  /** Make the task / subtask (a step of `parent`) / reminder / event a block stands for. */
+  makeItem: (noteId: string, body: { kind: ItemKind; title: string; date?: string; time?: string; minutes?: number; parent?: string }) =>
+    req<NoteItem>("POST", `/${noteId}/items`, body),
+  changeItem: (kind: ItemKind, id: string, body: { title?: string; date?: string; time?: string; minutes?: number; done?: boolean }) =>
+    req<NoteItem>("PATCH", `/items/${kind}/${id}`, body),
   list: () => req<NoteList>("GET", ""),
   get: (id: string) => req<NotePage>("GET", `/${id}`),
   create: (body: { title?: string; folder_id?: string | null; parent_id?: string | null; icon?: string }) =>

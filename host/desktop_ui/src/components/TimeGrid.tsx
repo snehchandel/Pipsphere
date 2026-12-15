@@ -10,11 +10,12 @@ import { cn, todayIso } from "../lib/utils";
    cards that would touch sit side by side, so no text is hidden under another card.
    Tasks and reminders can be dragged to another time or day; tasks can be resized from their top or bottom edge.
    Everything snaps to 15 minutes. A press without movement is a click (opens the editor). */
-const HOUR_PX = 76;
+export const HOUR_PX = 76;  // the default; the calendar's zoom changes it (HOUR_MIN..HOUR_MAX)
+export const HOUR_MIN = 44;
+export const HOUR_MAX = 160;
 const SNAP = 15;
 const DRAG_START_PX = 4;
 const MIN_CARD_PX = 60;  // two lines of name + the time, always readable
-const MIN_CARD_MIN = Math.ceil((MIN_CARD_PX / HOUR_PX) * 60);
 const KIND_NAME = ["Task", "Reminder", "Alarm", "From a meeting (not decided yet)", "Event"];
 /** Card fill per kind: tasks, reminders and alarms on the neutral card; meeting items dashed (not decided); events
  *  in their own pastel so a busy day reads at a glance. */
@@ -34,14 +35,15 @@ const fmtTime = (min: number) =>
 
 /** Greedy lane assignment so items that would overlap on screen (their real length or the card's minimum height)
  *  sit side by side instead of on top of each other. */
-function layout(items: CalItem[]): { item: CalItem; lane: number; lanes: number }[] {
+function layout(items: CalItem[], hourPx: number): { item: CalItem; lane: number; lanes: number }[] {
   const timed = items.filter((i) => i.hhmm).sort((a, b) => toMin(a.hhmm) - toMin(b.hhmm));
+  const minCard = Math.ceil((MIN_CARD_PX / hourPx) * 60);
   const laneEnds: number[] = [];
   const placed = timed.map((item) => {
     const start = toMin(item.hhmm);
     let lane = laneEnds.findIndex((end) => end <= start);
     if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = start + Math.max(item.duration_min, MIN_CARD_MIN);
+    laneEnds[lane] = start + Math.max(item.duration_min, minCard);
     return { item, lane };
   });
   return placed.map((p) => ({ ...p, lanes: Math.max(1, laneEnds.length) }));
@@ -118,11 +120,50 @@ type Drag = {
 
 const hhmmOf = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggle }: {
+/** Events made in the app move and resize like tasks; synced ones (from the phone) are read-only here. */
+const ownEvent = (i: CalItem) => i.kind === 4 && i.external === false;
+const canMove = (i: CalItem) => i.kind !== 2 && (i.kind !== 4 || ownEvent(i));
+const canResize = (i: CalItem) => i.kind === 0 || ownEvent(i);
+
+export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggle, hourPx = HOUR_PX, onZoom }: {
   days: DayItems[]; selectedId: string | null; onSelect: (item: CalItem, date: string) => void;
   onSlot: (date: string, hhmm: string) => void; onChange?: (c: CalChange) => void;
   onToggle?: (item: CalItem, date: string) => void;
+  /** pixels an hour (zoom); onZoom gets Ctrl + wheel over the grid */
+  hourPx?: number; onZoom?: (px: number) => void;
 }) {
+  const HOUR = hourPx;
+  // the grid's visible height in px (null = fit the window), kept between visits
+  const [gridH, setGridH] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem("pip.calendar.height"));
+    return Number.isFinite(v) && v >= 240 ? v : null;
+  });
+  const keepH = (h: number | null) => {
+    setGridH(h);
+    try { if (h === null) localStorage.removeItem("pip.calendar.height"); else localStorage.setItem("pip.calendar.height", String(Math.round(h))); }
+    catch { /* not kept */ }
+  };
+  const tallen = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = e.currentTarget, y0 = e.clientY, h0 = scroller.current?.clientHeight ?? 500;
+    el.setPointerCapture(e.pointerId);
+    const h = (ev: PointerEvent) => Math.min(2400, Math.max(240, h0 + ev.clientY - y0));
+    const mv = (ev: PointerEvent) => setGridH(h(ev));
+    const up = (ev: PointerEvent) => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); keepH(h(ev)); };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", up);
+  };
+  // drag on the hour labels: the hour under the pointer stays under it while the hours stretch
+  const stretch = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!onZoom || e.button !== 0) return;
+    const el = e.currentTarget, y0 = e.clientY, px0 = hourPx;
+    const top = el.getBoundingClientRect().top;
+    const hoursAbove = Math.max(0.5, (y0 - top) / px0);
+    el.setPointerCapture(e.pointerId);
+    const mv = (ev: PointerEvent) => onZoom(Math.min(HOUR_MAX, Math.max(HOUR_MIN, Math.round(px0 + (ev.clientY - y0) / hoursAbove))));
+    const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", up);
+  };
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -130,7 +171,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
   const setD = (d: Drag | null) => { dragRef.current = d; setDrag(d); };
 
   const begin = (e: ReactPointerEvent, item: CalItem, date: string, mode: Drag["mode"]) => {
-    if (e.button !== 0 || !onChange || item.kind === 2 || (mode !== "move" && item.kind !== 0)) return;
+    if (e.button !== 0 || !onChange || !canMove(item) || (mode !== "move" && !canResize(item))) return;
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setD({ item, fromDate: date, mode, x0: e.clientX, y0: e.clientY, pointer: e.pointerId, start: toMin(item.hhmm),
@@ -141,7 +182,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
     if (!d || e.pointerId !== d.pointer) return;
     const dy = e.clientY - d.y0;
     if (!d.moved && Math.abs(dy) < DRAG_START_PX && Math.abs(e.clientX - d.x0) < DRAG_START_PX) return;
-    const steps = Math.round((dy / HOUR_PX) * 60 / SNAP) * SNAP;
+    const steps = Math.round((dy / HOUR) * 60 / SNAP) * SNAP;
     const s0 = toMin(d.item.hhmm), d0 = Math.max(SNAP, d.item.duration_min), end0 = s0 + d0;
     let start = d.start, dur = d.dur, date = d.date;
     if (d.mode === "move") {
@@ -182,19 +223,31 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
     return () => window.clearInterval(t);
   }, []);
 
+  useEffect(() => { // Ctrl + wheel zooms the hours (a passive listener cannot stop the page zooming)
+    const el = scroller.current;
+    if (!el || !onZoom) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      onZoom(Math.min(HOUR_MAX, Math.max(HOUR_MIN, Math.round(hourPx * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [hourPx, onZoom]);
+
   useEffect(() => { // open at the current time (or 8 am) instead of midnight
-    const target = Math.max(0, ((days.some((d) => d.date === todayIso()) ? nowMin / 60 - 1.5 : 8) - startH) * HOUR_PX);
+    const target = Math.max(0, ((days.some((d) => d.date === todayIso()) ? nowMin / 60 - 1.5 : 8) - startH) * HOUR);
     scroller.current?.scrollTo({ top: target });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days.length, startH]);
 
   function renderBlock(item: CalItem, date: string, start: number, durMin: number, lane: number, lanes: number,
                        ghost: boolean): ReactNode {
-    const top = (start / 60 - startH) * HOUR_PX + 2;
-    const height = Math.max(MIN_CARD_PX, (durMin / 60) * HOUR_PX - 4);
+    const top = (start / 60 - startH) * HOUR + 2;
+    const height = Math.max(MIN_CARD_PX, (durMin / 60) * HOUR - 4);
     const range = item.kind === 2 || durMin <= 0 ? fmtTime(start) : `${fmtTime(start)} – ${fmtTime(start + durMin)}`;
-    const movable = !!onChange && item.kind !== 2 && item.kind !== 4;
-    const resizable = !!onChange && item.kind === 0;
+    const movable = !!onChange && canMove(item);
+    const resizable = !!onChange && canResize(item);
     const narrow = lanes > 2 || (days.length > 3 && lanes > 1) || days.length > 5;  // no room for the mark: the name gets it
     // title lines that fit above the time line (16 px), at 15 px a line
     const lines = Math.max(1, Math.floor((height - 12 - 16) / 15));
@@ -264,11 +317,14 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
           {days.map((d) => <AllDay key={d.date} day={d} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle}
             narrow={days.length > 5} today={d.date === todayIso()} />)}
         </div>
-        <div ref={scroller} className="relative max-h-[max(380px,calc(100vh-17rem))] overflow-y-auto">
+        <div ref={scroller} className="scroll-soft relative overflow-y-auto"
+          style={{ maxHeight: gridH ? `${gridH}px` : "max(380px, calc(100vh - 17rem))" }}>
           <div className="grid" style={{ gridTemplateColumns: cols }}>
-            <div>
+            {/* the hour labels are a handle: drag down to make hours taller, up to fit more of the day */}
+            <div onPointerDown={stretch} title={onZoom ? "Drag up or down to change the hour height" : undefined}
+              className={cn(onZoom && "cursor-row-resize touch-none select-none rounded-[8px] hover:bg-paper-2/70")}>
               {hours.map((h) => (
-                <div key={h} className="pr-2 text-right text-xs font-medium text-muted" style={{ height: HOUR_PX }}>
+                <div key={h} className="pr-2 text-right text-xs font-medium text-muted" style={{ height: HOUR }}>
                   <span className="tabular relative -top-2">{h === startH ? "" : fmtHour(h)}</span></div>
               ))}
             </div>
@@ -277,25 +333,25 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
                 className={cn("relative", d.date === todayIso() && "rounded-[12px] bg-today-soft/30")}>
                 {d.date === todayIso() && nowMin / 60 > startH && (
                   <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 rounded-t-[12px] bg-today-soft/45"
-                    style={{ height: (Math.min(nowMin / 60, endH) - startH) * HOUR_PX }} />)}
+                    style={{ height: (Math.min(nowMin / 60, endH) - startH) * HOUR }} />)}
                 {hours.map((h) => (
-                  <div key={h} style={{ height: HOUR_PX }}>
+                  <div key={h} style={{ height: HOUR }}>
                     {[0, 30].map((mm) => (
                       <button key={mm} aria-label={`Schedule on ${d.date} at ${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`}
                         title={`Add at ${fmtTime(h * 60 + mm)}`}
                         onClick={() => onSlot(d.date, `${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`)}
-                        className="block w-full rounded-[8px] hover:bg-paper-2/80" style={{ height: HOUR_PX / 2 }} />
+                        className="block w-full rounded-[8px] hover:bg-paper-2/80" style={{ height: HOUR / 2 }} />
                     ))}
                   </div>
                 ))}
                 {d.date === todayIso() && nowMin / 60 >= startH && nowMin / 60 <= endH && (
                   <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-today"
-                    style={{ top: (nowMin / 60 - startH) * HOUR_PX }}>
+                    style={{ top: (nowMin / 60 - startH) * HOUR }}>
                     <span className="tabular absolute -top-[10px] right-1 rounded-full bg-today px-1.5 text-xs font-bold leading-[18px] text-on-today shadow-card">
                       {fmtTime(nowMin)}</span>
                     <span className="absolute -left-[5px] -top-[6px] h-2.5 w-2.5 rounded-full bg-today ring-2 ring-surface" /></div>
                 )}
-                {layout(d.items).map(({ item, lane, lanes }) => {
+                {layout(d.items, hourPx).map(({ item, lane, lanes }) => {
                   const moving = drag?.moved && drag.item.id === item.id;
                   if (moving && drag.date !== d.date) return null; // shown in the column it is being dragged to
                   return renderBlock(item, d.date, moving ? drag.start : toMin(item.hhmm),
@@ -307,6 +363,17 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
             ))}
           </div>
         </div>
+        {/* the grid's height: drag the bar under it (kept for next time); double-click goes back to fitting the window */}
+        <div role="separator" aria-orientation="horizontal" aria-label="Resize the calendar height" tabIndex={0}
+          title="Drag to make the calendar taller or shorter (double-click: fit the window)"
+          onPointerDown={tallen} onDoubleClick={() => keepH(null)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+            e.preventDefault();
+            keepH(Math.max(240, (gridH ?? scroller.current?.clientHeight ?? 500) + (e.key === "ArrowDown" ? 40 : -40)));
+          }}
+          className="group flex h-4 cursor-row-resize items-center justify-center">
+          <span className="h-1 w-12 rounded-full bg-line transition-colors group-hover:bg-line-strong group-focus-visible:bg-today" /></div>
       </div>
     </div>
   );

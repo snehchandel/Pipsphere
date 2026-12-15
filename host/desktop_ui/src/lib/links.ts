@@ -25,6 +25,12 @@ export function hrefOf(item: { kind: number | HomeKind; id: string; meeting_id?:
   }
 }
 
+/** A meeting's own page: by id when known, else by its name (Meetings opens the newest meeting of that name). */
+export function meetingHref(id?: string | null, title?: string | null): string {
+  if (id) return `/meetings?id=${encodeURIComponent(id)}`;
+  return title ? `/meetings?title=${encodeURIComponent(title)}` : "/meetings";
+}
+
 export function homeOf(kind: number | HomeKind): string {
   return HOME_NAME[typeof kind === "number" ? BY_NUMBER[kind] ?? "task" : kind];
 }

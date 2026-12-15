@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Columns3, Filter, Folder as FolderIcon, LayoutList, Play, Plus, Search, Table2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Columns3, Filter, Folder as FolderIcon, LayoutList, Play, Plus, Search, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -221,7 +221,7 @@ function Board({ tasks, today, picked, open, folders }: {
           onDragOver={(e) => { if (e.dataTransfer.types.includes("text/pip-task")) { e.preventDefault(); setOver(c.key); } }}
           onDragLeave={() => setOver(null)} onDrop={(e) => drop(e, c.key)}
           className={cn("min-h-40 rounded-[var(--radius-card)] bg-surface p-4", over === c.key && "ring-2 ring-ink")}>
-          <h2 className="mb-3 flex items-center gap-2 px-1 text-base font-bold">
+          <h2 className="mb-3 flex items-center gap-2 px-1 text-lg font-bold">
             <span className={cn("h-2 w-2 rounded-full", c.key === "todo" ? "bg-line-strong" : c.key === "doing" ? "bg-timer" : "bg-ok")} aria-hidden />
             {c.label} <span className="font-semibold text-muted">{c.tasks.length}</span></h2>
           <div className="space-y-2">
@@ -331,7 +331,7 @@ export default function TasksView() {
   return (
     <>
       <PageHeader title="Tasks" subtitle={tasks ? `${tasks.filter((t) => stageOf(t) !== "done").length} open · ${tasks.filter((t) => stageOf(t) === "done").length} done` : undefined}
-        actions={<Button variant="primary" onClick={() => open("new")}><Plus size={16} aria-hidden /> New task</Button>} />
+ />
       <div className="mb-4 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Task view">
         <div role="radiogroup" aria-label="Layout" className="flex rounded-[10px] bg-paper-2 p-1">
           {LAYOUTS.map((l) => (
@@ -357,8 +357,24 @@ export default function TasksView() {
         <FilterMenu view={view} set={set} tags={allTags} folders={folders} />
       </div>
 
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className={cn("grid items-start gap-3", openId && openId !== "new" && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
         <div className="min-w-0 space-y-3">
+          {/* making a task: a panel across the top that opens into the whole form */}
+          {openId === "new" ? (
+            <section aria-label="New task panel" className="rounded-[var(--radius-card)] bg-surface p-5 shadow-card">
+              <NewTaskForm wide folders={folders} allTags={allTags}
+                defaults={view.folder && view.folder !== "none" ? { folder_id: view.folder } : undefined}
+                onMade={(id) => { load(); open(id); }} onCancel={() => open(null)} />
+            </section>
+          ) : (
+            <button type="button" onClick={() => open("new")} aria-label="New task"
+              className="flex w-full items-center gap-3 rounded-[var(--radius-card)] bg-surface px-5 py-4 text-left shadow-card transition-colors hover:bg-paper-2">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-paper"><Plus size={16} aria-hidden /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-ink">New task</span>
+                <span className="block text-xs text-muted">Name, description, date, importance, folder and tags</span></span>
+              <ChevronDown size={16} aria-hidden className="text-muted" />
+            </button>)}
           <TaskFocus tasks={tasks ?? []} today={today} onOpen={open} />
           {tasks && shown.length === 0 && <Empty>{tasks.length ? "No task matches these filters." : "No tasks yet. Make one with New task, a brain dump or a note."}</Empty>}
           {view.layout === "board" && shown.length > 0 && <Board tasks={sortTasks(shown, view.sort)} today={today} picked={openId} open={open} folders={folders} />}
@@ -366,7 +382,7 @@ export default function TasksView() {
             ? <TableView tasks={groups[0]?.tasks ?? []} today={today} picked={openId} open={open} folders={folders} />
             : groups.map((g) => (
               <section key={g.key} aria-label={g.label}>
-                <h2 className="mb-1.5 px-1 text-base font-bold">{g.label} <span className="tabular ml-1 rounded-[var(--radius-tag)] bg-paper-2 px-2 py-px text-xs font-semibold text-muted">{g.tasks.length}</span></h2>
+                <h2 className="mb-1.5 px-1 text-lg font-bold">{g.label} <span className="tabular ml-1 rounded-[var(--radius-tag)] bg-paper-2 px-2 py-px text-xs font-semibold text-muted">{g.tasks.length}</span></h2>
                 <TableView tasks={g.tasks} today={today} picked={openId} open={open} folders={folders} />
               </section>)))}
           {view.layout === "list" && shown.length > 0 && (
@@ -380,12 +396,13 @@ export default function TasksView() {
                 </section>))}
             </Sheet>)}
         </div>
-        <aside aria-label="Task details" className="rounded-[var(--radius-card)] bg-surface p-6 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
-          {task ? <TaskEditor key={task.id} task={task} folders={folders} allTags={allTags} notes={notes} onOpenTask={open} onClose={() => open(null)} />
-            : <NewTaskForm key={openId ?? "idle"} folders={folders} allTags={allTags}
-                defaults={view.folder && view.folder !== "none" ? { folder_id: view.folder } : undefined}
-                onMade={(id) => { load(); open(id); }} onCancel={openId === "new" ? () => open(null) : undefined} />}
-        </aside>
+        {task && (
+          <aside aria-label="Task details" className="scroll-soft rounded-[var(--radius-card)] bg-surface p-6 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+            <TaskEditor key={task.id} task={task} folders={folders} allTags={allTags} notes={notes} onOpenTask={open} onClose={() => open(null)} />
+          </aside>)}
+        {!task && openId && openId !== "new" && tasks && (
+          <aside aria-label="Task details" className="rounded-[var(--radius-card)] bg-surface p-6">
+            <Empty>That task is gone.</Empty></aside>)}
       </div>
     </>
   );

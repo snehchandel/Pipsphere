@@ -144,3 +144,154 @@ Recommended next (not done):
 4. Remember the kind / tag filter between visits, like the Calendar keeps its view (P3).
 5. A "Done today" fold under Today so ticked rows can be seen and reopened after the Undo notice has gone (P3).
 6. Outside events: open the event itself (its own small editor or the provider's link), not only its day (P3).
+
+---
+
+## v3 redesign brief: audit of the running app, before any change (15 Dec 2026)
+
+Measured against the v3 desktop redesign brief (rail + top bar, compact density, one focal point, one of each
+component). Nothing has been changed yet: this section is the "before" for every view and the list of proposed
+changes, to be agreed with the owner first. Method: the working tree's UI built and served by a test host with
+fictional data (14 tasks, 5 reminders, 2 alarms, 5 events, 3 notes, 2 meetings), Playwright + Edge at 1920 × 1080,
+light and dark, an 8 px Gaussian blur for the squint test, and a scan of `host/desktop_ui/src`. Screenshots, blurred
+copies and `measure.json`: `artifacts/desktop/design_audit_v3/` (gitignored).
+
+### Where the brief is already out of date
+- The selected note is no longer a red rectangle: it is a white raised row (a fourth selected style, still not the
+  one the brief asks for).
+- Below 1024 px the sidebar already collapses to an icon rail (`AppShell.tsx`, `lg:` breakpoint), so part of §5.1 exists.
+- Reminders has the same floating "New" bar as the Calendar (the brief names only the Calendar).
+- The previous pass of this audit (above) *added* a hero readout (`FocusReadout`) to Upcoming, Tasks, Reminders and
+  Alarms. The v3 brief removes them (§4.6, I10). This is a direct reversal and needs the owner's yes (D9 below).
+
+### Shell, measured
+| What | Now | Brief |
+|---|---|---|
+| Navigation width | 212 px, tagline, Recent list | 48 px rail |
+| Page header | 34 px / 700 title + 15 px subtitle, ~90 px, then a separate toolbar row | one 36–40 px top bar |
+| Ask PIP | fixed pill 159 × 56 at bottom-right on every view, over content | right panel, pushes content |
+| Notices (alarm, planning, error, ack, confirm, recording) | fixed at the top-left, over the page title | bottom-right toast region |
+| Panel radius / padding | 26 px / 20–28 px | 12 px / 12 px |
+| Type scale | 13 / 15 / 16 / 18 / 24 / 34 / 40 px in use | 11–12 / 14 / 15 / 28–32 |
+
+### Code, measured (`host/desktop_ui/src`)
+- 202 arbitrary radii (`rounded-[Npx]`) with 14 different values (3–28 px), plus the 26 px tokens. Brief: 4, 6, 8, 12, full.
+- 41 native `<select>` in 16 files, 29 native date/time inputs in 12 files, 26 native checkboxes in 18 files,
+  4 native `<audio>` players. (Hard limit §3.9.)
+- `window.confirm` for a single task, reminder, alarm and note (`TaskPanel.tsx:275`, `RemindersView.tsx:190`,
+  `AlarmsView.tsx:110`, `NotesView.tsx:140`). (Hard limit §3.1; the folder delete may keep a dialog.)
+- About ten local time formatters (`clock`, `fmtTime`, `localHhmm`, `clockOf`, `localTime`, `hhmmOf`… in
+  `UpcomingView`, `RemindersView`, `SidePanels`, `TimeGrid`, `ItemBlock`, `links.ts`, `utils.ts`…), giving three
+  shapes on screen: `07:00 a.m.` (Today, Upcoming, Reminders), `7:00 a.m.` (Calendar), `09:30` (Tasks, Review, Alarms).
+- Seven hand-made kind checkboxes (`TasksView`, `RemindersView`, `FolderView`, `SidePanels`, `TimeGrid`,
+  `BlockEditor`, `ItemBlock`). `KindDot` is defined and unused.
+- Two tag styles: `Badge` (short radius, 57 uses) and `Pill` (round, 36 uses); `CardTitle` (49) and
+  `SectionTitle` (8) are two section-title styles; `PageHeader` used in 8 views, hand-made titles in the rest.
+- `Button` has 8 variants; `secondary` is a 2 px ink outline (hard limit §3.4) and is used once.
+- 41 inline `style={{}}` in 15 files: most are geometry (TimeGrid positions, dial sizes) and may stay; hex colours only
+  in `RlcdMirror.tsx` (canvas, fine) and `meetingFormat.ts` (speaker colours, should be tokens).
+- No gradients anywhere yet (§3.5 holds trivially).
+
+### Today (`views/TodayView.tsx`)
+Before: first item at ~570 px; 8 items visible; squint: **fail** (the filled red date tile dominates; no primary action).
+- P1 [§2.3] No primary action on screen; "Open Focus" is a text link inside an empty 170 px panel.
+- P1 [I11] Today's date is a filled red block 56 × 92 px, the largest saturated shape on the view.
+- P2 [§4.1] Title block + month row + 92 px date strip + greeting band + idle focus panel before the first item.
+- P2 [§6] Two-line rows (63 px) whose second line repeats a kind pill on every row.
+- P2 [I3] Times as `07:00 a.m.`; the alarm chip in the header says `07:00`.
+Proposed: top bar "Today · Dec 15" with counts as muted numbers (drops the greeting band), **Start focus** as the
+primary, 32 px one-line date strip with a red numeral + underline, idle focus as one 40 px line, items as 32 px `ListRow`s.
+
+### Upcoming (`views/UpcomingView.tsx`)
+Before: first item at ~445 px; ~9 rows in the reading column; squint: **fail** (`07:00 a.m.` hero for a wake-up alarm
+7 h away while 4 items are overdue).
+- P1 [I10] Hero is a time of day, not a live value.
+- P2 [I1] Kind filter is a third segmented style (white well, white selected); tags are a separate row.
+- P2 Two columns of panels (Overdue/Today left, This week right) instead of one list with sticky group headers.
+- P3 The subtitle asks to connect a calendar and a button says it again; "Pip" is printed after each Event pill as its source.
+Proposed: drop the hero, kinds as top-bar tabs with counts, one Tags dropdown, search in the bar, one list with sticky
+Overdue / Today / Tomorrow / This week / Later headers, the first actionable row lit (G5) with "in 25 min".
+
+### Calendar (`views/CalendarView.tsx`, `components/TimeGrid.tsx`)
+Before: grid starts at ~235 px; ~76 px per hour, ~10.5 hours visible; squint: **fail** in both themes (solid red
+header 515 × 50 px and a full-height tinted column; in dark the header is a bright coral block).
+- P1 [I11] Solid red day header and tinted today column.
+- P1 [§3.7] Floating "New · Event · Task · Reminder · Alarm" bar over the grid.
+- P2 Zoom percentage control; time zone and week number as a subtitle.
+Proposed: range as the title, Day / 3 days / Week / Month as tabs, **New** as the primary with a kind menu, red numeral +
+now-line only, 44 px hours (12+ visible), zoom moved to a compact / comfortable choice in the view menu.
+
+### Notes (`views/NotesView.tsx`, `components/notes/*`)
+Before: editor text at ~280 px; squint: **fail** (black "New page" bar).
+- P1 [§3.7] Floating format bar at the bottom of the editor.
+- P2 [I5] "Notes" title inside the navigator panel; the page title sits in a second panel.
+- P2 [I8] Folder name under a page in monospace ("Garden"); folder chooser is an outlined dropdown; "Add a tag" is dashed.
+- P2 [I2] Selected page is a white raised row (a fourth selected style).
+- P2 3 native selects (cover, folder, sort).
+Proposed: 240 px collapsible navigator with a `PanelHeader`, **New page** in the top bar, Record secondary, format bar
+attached to the editor top or on selection, one `Pill` style, standard selected row.
+
+### Tasks (`views/TasksView.tsx`)
+Before: first row at ~452 px; 9 rows visible (65 px each); squint: **fail** (black Focus on the hero + black "+" on
+New task, equal-weight two-line rows).
+- P1 [§3.6] Two filled controls: the "+" circle on New task and Focus on the hero.
+- P1 [I10] "First up" hero shows `Dec 9`, a date weeks overdue, as a 40 px numeral.
+- P2 Full-width "New task" panel (72 px); Group and Sort are native selects.
+- P2 [I13] "Focus" on every row; "Added here" source pill on every row; "0/3 steps" as text.
+- P2 Priority 2 reads "High" here and "Important" on Today/Upcoming for the same task.
+Proposed: top bar with List / Board / Table tabs and **Add task** (inline composer row), sort/filter as icon dropdowns,
+no hero, first row lit, Focus on hover/Enter, steps and source as icon columns, Done collapsed on the board.
+
+### Reminders (`views/RemindersView.tsx`)
+Before: first row at ~345 px; 6 rows; squint: **fail** (`01:15 p.m.` hero 13 h away; floating New bar).
+- P1 [§3.7] Floating New bar under the list; P1 [§3.1] delete via `window.confirm`.
+- P1 [I10] Hero time of day with a red meter.
+Proposed: next reminder as the lit first row, `ListRow`s, New as the primary in the top bar.
+
+### Brain Dump (`views/VoiceView.tsx`)
+Before: squint: **fail** (black "Brain dump" mode beside a disabled primary).
+- P1 [§3.6/I1/I6] Selected mode is a solid black button, a fourth segmented style.
+- P2 [§5.4] Empty "Parsed plan" panel ~800 × 400 px; empty "Recent sessions" box.
+Proposed: full-width composer, destination as `Segmented`, **Break it down** the only filled button, Parsed plan a
+side panel that opens when there is a plan.
+
+### Focus (`views/FocusView.tsx`) - not in the brief's screenshots
+Before (idle): squint: **fail** (nothing to look at).
+- P2 [§4.1] One empty panel ~1090 × 950 px with a one-line message; "Focus" is both the page title and the panel title.
+Proposed: idle = one line + **Start focus**; running = the timer (G2) as the focal point.
+
+### Review (`views/ReviewView.tsx`, `components/review/*`)
+Before: first row at ~413 px; 10 rows (44 px); squint: **pass** ("Shut down for today").
+- P1 [§3.9] Native time input clipped to `09:00 A`; native select and checkbox.
+- P2 [I1] Tabs are a fifth segmented style (bordered container).
+- P2 [I13] Tomorrow / Park / Done as words on every row; "any" for untimed items; kind pills on every row.
+Proposed: tabs in the top bar, hover/keyboard actions (`t`, `p`, `d`), a clock icon column, custom controls.
+
+### Meetings (`views/MeetingsView.tsx`, `components/MeetingReview.tsx`)
+Before: first utterance at ~224 px; ~10 utterances visible (65 px each); squint: **fail** (two black buttons).
+- P1 [§3.6] Two filled buttons: "New recording" and "Generate note".
+- P1 [§3.9] Native `<audio>`, native speed select, native "Follow" checkbox; 37 native selects on the view.
+- P2 About ten outlined dropdowns across two toolbars, including two separate "Copy" menus.
+- P2 Two-line utterances (speaker line + text line) even for one-line text; the speaker name repeats on consecutive lines.
+Proposed: **New recording** the only primary, "Generate note" secondary, one overflow (Copy + Export), speakers as a
+count chip, summary settings in one popover, one line per utterance with a fixed time column, custom `AudioPlayer`.
+
+### Alarms (`views/AlarmsView.tsx`)
+Before: first row at ~345 px; squint: **fail** (`07:00` hero with a red meter).
+- P1 [§3.9] Native time and date inputs (`yyyy-mm-dd`), three native selects, native checkbox; [§3.1] `window.confirm`.
+- P2 The "New alarm" form is always open as a full panel.
+Proposed: next alarm as the lit row, editor as a side panel on selection, custom inputs.
+
+### PIP device, Settings
+Not fully audited: the device view without a board is one panel and a "Connect a PIP" button (one filled, passes);
+Settings has one filled button ("Send error report") in General. Both use the 34 px title and 26 px panels.
+Not verified: a running focus step, a recording in progress, a reminder card firing, 125–200 % scaling, snapped half
+width, Windows contrast themes. These need a live board or more set-up.
+
+### Gradient stops (D2), measured
+| Token | Light | Dark | Text on it | Lowest contrast |
+|---|---|---|---|---|
+| `--grad-action` | `#a81d14` → `#d6300e` | `#ff6a5c` → `#ff6a1f` | white / `#1a0c0a` | 4.90 : 1 / 6.66 : 1 |
+| `--grad-live` | `#c42318` → `#f24a00` (no text on it) | `#ff6a5c` → `#ff6a1f` | none | non-text: 3.65 : 1 on white |
+| `--grad-glow` | `#f24a00` at 10 % | `#ff6a1f` at 10 % | none | n/a |
+White text on pure `timer` orange is 3.65 : 1 (fails), so the light action gradient stops at `#d6300e`.

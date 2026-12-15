@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 from urllib.parse import urljoin
 
@@ -64,7 +64,9 @@ class ICloudCalendar:
                 out.append({"id": urljoin(home, href_v), "name": name, "primary": name.lower() in ("home", "calendar")})
         return out
 
-    def events(self, email: str, password: str, calendar_url: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
+    def events(self, email: str, password: str, calendar_url: str, start: datetime, end: datetime,
+               local: tzinfo = UTC) -> list[dict[str, Any]]:
+        """`local`: the user's zone, for times written without one."""
         body = f"""<?xml version="1.0"?>
 <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop>
 <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">
@@ -78,7 +80,7 @@ class ICloudCalendar:
         for resp in root.findall(".//d:response", {"d": DAV}):
             data = _text(resp, ".//c:calendar-data")
             href = _text(resp, "d:href")
-            for ev in parse_events(data):
+            for ev in parse_events(data, local):
                 ev["href"] = _abs(href) if href else ""
                 out.append(ev)
         return out

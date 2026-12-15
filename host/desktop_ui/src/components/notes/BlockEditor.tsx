@@ -1,12 +1,21 @@
 import { Bell, CalendarPlus, Check, ChevronRight, Copy, FilePlus2, FileText, GripVertical, Lightbulb, Plus, SquareCheck, Trash2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ChangeEvent, ClipboardEvent, KeyboardEvent, ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import type { ChangeEvent, ClipboardEvent, DragEvent, KeyboardEvent, ReactNode, Ref } from "react";
+import { useNavigate } from "react-router-dom";
+import { useLive } from "../../api/live";
 import { notesApi } from "../../api/notes";
-import type { NoteBrief, NoteMention } from "../../api/types";
-import { cn } from "../../lib/utils";
+import type { NoteBrief, NoteItem, NoteMention } from "../../api/types";
+import { cn, todayIso } from "../../lib/utils";
+import { ImageBlock } from "./ImageBlock";
 import { Inline } from "./Inline";
-import { type Block, COMMANDS, type Kind, LIST_KINDS, MAX_INDENT, blank, filterCommands, fromText, move, numberOf, shortcut,
-  toMarkdown, trigger, turnInto, wrap } from "./blocks";
+import { ItemBlock, type ItemPatch } from "./ItemBlock";
+import { TableBlock } from "./TableBlock";
+import type { Insert } from "./Toolbar";
+import { type Block, COMMANDS, type ItemKind, type Kind, LIST_KINDS, MAX_INDENT, SOLID_KINDS, blank, filterCommands, fromText,
+  isItem, move, numberOf, shortcut, toMarkdown, trigger, turnInto, wrap } from "./blocks";
+
+/** What the toolbar asks of the editor: put a block where the user is. */
+export type EditorHandle = { insert: (k: Insert) => void; addImages: (files: File[]) => void };
 
 /* The notes editor (ADR-054): one block per paragraph, heading, list item, to-do, quote, callout, divider, code or
    toggle. The block being edited is a plain text area holding Markdown; the others show it formatted. `/` opens the
@@ -31,11 +40,23 @@ const TEXT_CLASS: Record<Kind, string> = {
   divider: "",
   code: "font-mono text-xs leading-relaxed text-ink",
   toggle: "text-sm font-semibold leading-relaxed text-ink",
+  task: "text-lg font-medium leading-[1.6] text-ink",
+  subtask: "text-base leading-[1.6] text-ink-2",
+  reminder: "text-lg font-medium leading-[1.6] text-ink",
+  event: "text-lg font-medium leading-[1.6] text-ink",
+  table: "",
+  image: "",
 };
 const PLACEHOLDER: Partial<Record<Kind, string>> = {
   h1: "Heading 1", h2: "Heading 2", h3: "Heading 3", todo: "To-do", bullet: "List", numbered: "List",
   quote: "Quote", callout: "Something to stand out", code: "Code", toggle: "Toggle",
+  task: "Task", subtask: "Subtask", reminder: "Reminder", event: "Event",
 };
+const IMAGE_FILE = /^image\/(png|jpe?g|gif|webp)$/;
+const refKey = (b: Block) => `${b.kind}:${b.ref}`;
+/** The words of a line as an item's name: link and mark syntax gone. */
+const plain = (t: string) => t.replace(/\[@([^\]]+)\]\([^)]*\)/g, "$1").replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, "$1")
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
 
 function AutoText({ className, value, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -49,11 +70,15 @@ function AutoText({ className, value, ...p }: React.TextareaHTMLAttributes<HTMLT
     className={cn("block w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted", className)} {...p} />;
 }
 
-export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMention, onPromote }: {
+export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMention, onPromote, handle, onFlash, onNewPage }: {
   blocks: Block[]; onChange: (b: Block[]) => void; pages: NoteBrief[]; pageId: string;
   onOpenPage: (title: string) => void; onMention: (kind: string, id: string) => void;
-  onPromote: (text: string, as: Promote) => void;
+  onPromote: (text: string, as: Promote) => void; handle?: Ref<EditorHandle>; onFlash?: (msg: string) => void;
+  /** "Page inside" from the toolbar: make the page and give back its title for a [[link]] */
+  onNewPage?: () => Promise<string | null>;
 }) {
+  const nav = useNavigate();
+  const { state } = useLive();
   const [focused, setFocused] = useState<string | null>(null);
   const [want, setWant] = useState<Focus | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -66,6 +91,16 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
   const [ctx, setCtx] = useState<{ x: number; y: number; id: string } | null>(null);
   const [allSel, setAllSel] = useState(false); // Ctrl+A twice: every block is selected, Ctrl+C copies the whole page
   const [copied, setCopied] = useState("");
+  const [linked, setLinked] = useState<Record<string, NoteItem>>({});
+  const [making, setMaking] = useState<Set<string>>(() => new Set());
+  const lastFocus = useRef<string | null>(null);  // the block the toolbar puts things after
+  const latest = useRef(blocks);
+  useLayoutEffect(() => { latest.current = blocks; }, [blocks]);
+  const [imageFor, setImageFor] = useState<string | null>(null);
+  const pickImage = (after: string | null) => { setImageFor(after); document.getElementById(`note-pic-${pageId}`)?.click(); };
+  const flash = useCallback((m: string) => (onFlash ? onFlash(m) : setCopied(m)), [onFlash]);
+  const changeLatest = useCallback((fn: (b: Block[]) => Block[]) => onChange(fn(latest.current)), [onChange]);
+
 
   // while every block is selected: Ctrl+C / Ctrl+X copy the page as Markdown, any other key lets go
   useEffect(() => {
@@ -137,6 +172,162 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
     set(move(blocks, i, to));
     focusAt(blocks[i].id);
   };
+  // the items the page's item blocks stand for: what they look like now (another tab may have changed them)
+  const refs = blocks.filter((b) => isItem(b.kind) && b.ref).map(refKey).sort().join(",");
+  const rev = state?.revision;
+  useEffect(() => {
+    if (!refs) return;
+    let live = true;
+    void notesApi.items(refs.split(",")).then((r) => {
+      if (!live) return;
+      setLinked(r.items);
+      // the item's name and done state are the truth: a block not being edited follows them
+      const editing = document.activeElement?.getAttribute("data-edit");
+      const cur = latest.current;
+      let changed = false;
+      const next = cur.map((b) => {
+        const it = b.ref ? r.items[refKey(b)] : undefined;
+        if (!it || it.gone || b.id === editing) return b;
+        const title = it.title ?? b.body;
+        const done = !!it.done;
+        if (plain(b.body) === title && !!b.checked === done) return b;
+        changed = true;
+        return { ...b, body: plain(b.body) === title ? b.body : title, checked: b.kind === "event" ? undefined : done };
+      });
+      if (changed) onChange(next);
+    }).catch(() => undefined);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refs, rev]);
+
+  /** The task a subtask belongs to: the nearest task above it at a smaller indent. */
+  const parentOf = (list: Block[], id: string): Block | undefined => {
+    const i = list.findIndex((b) => b.id === id);
+    const ind = list[i]?.indent ?? 1;
+    for (let k = i - 1; k >= 0; k--) {
+      const b = list[k];
+      if (b.kind === "task" && (b.indent ?? 0) < ind) return b;
+      if (!isItem(b.kind) && b.kind !== "paragraph") return undefined;
+    }
+    return undefined;
+  };
+  /** Make the item a block stands for (once it has a name). A subtask makes its task first if needed. */
+  const ensureItem = async (id: string): Promise<string | null> => {
+    const b = latest.current.find((x) => x.id === id);
+    if (!b || !isItem(b.kind)) return null;
+    if (b.ref) return b.ref;
+    const title = plain(b.body);
+    if (!title || making.has(id)) return null;
+    setMaking((m) => new Set(m).add(id));
+    try {
+      let parent: string | undefined;
+      if (b.kind === "subtask") {
+        const p = parentOf(latest.current, id);
+        parent = p ? (await ensureItem(p.id)) ?? undefined : undefined;
+        if (!parent) { flash("A subtask goes under a task: write the task first."); return null; }
+      }
+      const made = await notesApi.makeItem(pageId, { kind: b.kind as ItemKind, title, date: todayIso(), parent });
+      setLinked((m) => ({ ...m, [`${b.kind}:${made.id}`]: made }));
+      changeLatest((list) => list.map((x) => (x.id === id ? { ...x, ref: made.id } : x)));
+      return made.id;
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Couldn't make that.");
+      return null;
+    } finally {
+      setMaking((m) => { const n = new Set(m); n.delete(id); return n; });
+    }
+  };
+  const saveItem = async (b: Block, p: ItemPatch) => {
+    if (!b.ref) return;
+    try {
+      const it = await notesApi.changeItem(b.kind as ItemKind, b.ref, p);
+      setLinked((m) => ({ ...m, [refKey(b)]: it }));
+    } catch (e) { flash(e instanceof Error ? e.message : "Couldn't change that."); }
+  };
+  const toggleItem = (b: Block) => {
+    const done = !(b.ref ? linked[refKey(b)]?.done ?? b.checked : b.checked);
+    patch(b.id, { checked: done });
+    if (b.ref) void saveItem(b, { done });
+    else void ensureItem(b.id).then((rid) => {
+      if (rid) void notesApi.changeItem(b.kind as ItemKind, rid, { done }).then((it) => setLinked((m) => ({ ...m, [`${b.kind}:${rid}`]: it })));
+    });
+  };
+  const openItem = (b: Block) => {
+    const it = linked[refKey(b)];
+    if (!b.ref) return;
+    if (b.kind === "event") nav(`/calendar?date=${it?.date ?? todayIso()}&item=${b.ref}`);
+    else if (b.kind === "reminder") nav(`/reminders?open=${b.ref}`);
+    else nav(`/tasks?open=${b.kind === "subtask" ? it?.task_id ?? "" : b.ref}`);
+  };
+
+  // pictures: picked, pasted or dropped -> uploaded to PIP -> an image block after `after` (or in place of an empty line)
+  const addImages = async (files: File[], after?: string | null) => {
+    const pics = files.filter((f) => IMAGE_FILE.test(f.type));
+    if (!pics.length) { if (files.length) flash("Only PNG, JPEG, GIF or WebP pictures."); return; }
+    flash(pics.length > 1 ? `Adding ${pics.length} pictures…` : "Adding the picture…");
+    const made: Block[] = [];
+    for (const f of pics) {
+      try { made.push(blank("image", "", { src: (await notesApi.uploadImage(f)).src })); } catch (e) {
+        flash(e instanceof Error ? e.message : "Couldn't add that picture.");
+      }
+    }
+    if (!made.length) return;
+    changeLatest((list) => {
+      const at = after ?? lastFocus.current;
+      const i = at ? list.findIndex((b) => b.id === at) : list.length - 1;
+      const next = list.slice();
+      const target = next[i];
+      if (target && target.kind === "paragraph" && !target.body.trim()) next.splice(i, 1, ...made);
+      else next.splice(i + 1, 0, ...made);
+      return next;
+    });
+    flash(made.length > 1 ? `Added ${made.length} pictures.` : "Added the picture.");
+  };
+
+  const place = (b: Block, caret: number | "end" = 0, afterId?: string) => {
+    const list = latest.current;
+    const at = list.findIndex((x) => x.id === (afterId ?? lastFocus.current));
+    const next = list.slice();
+    next.splice(at >= 0 ? at + 1 : next.length, 0, b);
+    latest.current = next;
+    onChange(next);
+    lastFocus.current = b.id;
+    if (!SOLID_KINDS.includes(b.kind) || b.kind === "table") focusAt(b.id, caret);
+  };
+  // the toolbar: a block where the user is (after the block last edited, or in place of an empty line)
+  const insert = (k: Insert) => {
+    if (k === "image") { pickImage(lastFocus.current); return; }
+    if (k === "page") {
+      void onNewPage?.().then((t) => { if (t) place(blank("paragraph", `[[${t}]]`)); });
+      return;
+    }
+    if (k === "link" || k === "mention") {
+      const b = blank("paragraph", k === "link" ? "[[" : "@");
+      place(b, k === "link" ? 2 : 1);
+      setMenu({ type: k, id: b.id, start: 0, query: "", index: 0 });
+      return;
+    }
+    const list = latest.current;
+    const at = list.findIndex((b) => b.id === lastFocus.current);
+    const here = list[at] ?? list[list.length - 1];
+    let kind: Kind = k;
+    if (k === "subtask" && !(here && (here.kind === "task" || here.kind === "subtask"))) {
+      kind = "task";
+      flash("A subtask goes under a task: here is a task first.");
+    }
+    if (here && here.kind === "paragraph" && !here.body.trim() && kind !== "divider") {
+      const turned = turnInto(here, kind);
+      onChange(list.map((b) => (b.id === here.id ? turned : b)));
+      focusAt(here.id, 0);
+      if (kind === "table") setTimeout(() => focusAt(here.id), 0);
+      return;
+    }
+    const nb = kind === "subtask" ? blank("subtask", "", { indent: Math.min(MAX_INDENT, (here?.indent ?? 0) + (here?.kind === "task" ? 1 : 0)) })
+      : turnInto(blank(), kind);
+    place(nb);
+    if (kind === "divider") place(blank(), 0, nb.id);
+  };
+  useImperativeHandle(handle, () => ({ insert, addImages: (f) => void addImages(f) }));
 
   // text from the clipboard: one line goes in at the caret, several lines become blocks (headings, lists and to-dos kept)
   const insertText = (b: Block, ta: HTMLTextAreaElement, text: string) => {
@@ -208,6 +399,22 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
             set(next);
             focusAt(after.id, 0);
             return;
+          }
+          if (c.kind === "image") {
+            set(blocks.map((x) => (x.id === b.id ? { ...x, body } : x)));
+            pickImage(b.id);
+            return;
+          }
+          if (c.kind === "table") {
+            const next = blocks.slice();
+            const tb = turnInto(blank(), "table");
+            next.splice(i, 1, ...(body.trim() ? [{ ...b, body }, tb] : [tb]));
+            set(next);
+            focusAt(tb.id);
+            return;
+          }
+          if (c.kind === "subtask" && !parentOf(blocks, b.id) && !(i > 0 && (blocks[i - 1].kind === "task" || blocks[i - 1].kind === "subtask"))) {
+            flash("A subtask goes under a task.");
           }
           const turned = { ...turnInto(b, c.kind), body };
           set(blocks.map((x) => (x.id === b.id ? turned : x)));
@@ -308,6 +515,21 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       moveBy(i, e.key === "ArrowUp" ? -1 : 1);
       return;
     }
+    if (e.key === "Tab" && isItem(b.kind) && (b.kind === "task" || b.kind === "subtask")) {
+      e.preventDefault();
+      if (b.ref) { flash("Made already: it stays where it is. Add a new line for a subtask."); return; }
+      const prev = blocks[i - 1];
+      if (!e.shiftKey && b.kind === "task" && prev && (prev.kind === "task" || prev.kind === "subtask")) {
+        patch(b.id, { kind: "subtask", indent: Math.min(MAX_INDENT, (prev.kind === "task" ? (prev.indent ?? 0) : (prev.indent ?? 1) - 1) + 1) });
+      } else if (e.shiftKey && b.kind === "subtask") {
+        patch(b.id, { kind: "task", indent: 0 });
+      }
+      focusAt(b.id, s);
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey && isItem(b.kind) && value.trim()) {
+      void ensureItem(b.id);  // make it now; the next line is the same kind
+    }
     if (e.key === "Enter" && !e.shiftKey && (b.kind !== "code" || mod)) {
       e.preventDefault();
       if (LIST_KINDS.includes(b.kind) && !value.trim()) {  // an empty list item: leave the list
@@ -320,6 +542,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       const after = value.slice(t);
       const kind: Kind = LIST_KINDS.includes(b.kind) ? b.kind : "paragraph";
       const nb = blank(kind, b.kind === "code" ? "" : after, LIST_KINDS.includes(b.kind) && b.indent ? { indent: b.indent } : {});
+      if (isItem(b.kind) && b.ref && after) { patch(b.id, {}); }
       const next = blocks.slice();
       next[i] = { ...b, body: b.kind === "code" ? value : before };
       next.splice(i + 1, 0, nb);
@@ -377,15 +600,25 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
   // ---- one block ---------------------------------------------------------------------------------------------
   const textArea = (b: Block, extra?: string) => (
     <AutoText data-edit={b.id} aria-label={COMMANDS.find((c) => c.kind === b.kind)?.label ?? "Text"} value={b.body}
-      placeholder={b.kind === "paragraph" ? "Type / for commands, [[ to link a page, @ for a task" : PLACEHOLDER[b.kind]}
+      placeholder={b.kind === "paragraph" ? "Write, or type / for blocks…" : PLACEHOLDER[b.kind]}
       className={cn(TEXT_CLASS[b.kind], extra)}
       onChange={(e) => onInput(b, e)} onKeyDown={(e) => onKey(b, e)}
+      onFocus={() => { lastFocus.current = b.id; }}
       onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => {
+        const pics = [...e.clipboardData.files].filter((f) => IMAGE_FILE.test(f.type));
+        if (pics.length) { e.preventDefault(); void addImages(pics, b.id); return; }
         const text = e.clipboardData.getData("text/plain");
         if (text.includes("\n") && b.kind !== "code") { e.preventDefault(); insertText(b, e.currentTarget, text); }
       }}
       onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, id: b.id }); }}
-      onBlur={() => { setFocused((f) => (f === b.id ? null : f)); setMenu((m) => (m?.id === b.id ? null : m)); }} />
+      onBlur={() => {
+        setFocused((f) => (f === b.id ? null : f)); setMenu((m) => (m?.id === b.id ? null : m));
+        if (!isItem(b.kind)) return;
+        const cur = latest.current.find((x) => x.id === b.id);
+        if (!cur) return;
+        if (!cur.ref) void ensureItem(b.id);
+        else if (plain(cur.body) && plain(cur.body) !== linked[refKey(cur)]?.title) void saveItem(cur, { title: plain(cur.body) });
+      }} />
   );
   const shown = (b: Block, extra?: string) => (
     <div role="textbox" tabIndex={0} aria-label={COMMANDS.find((c) => c.kind === b.kind)?.label ?? "Text"}
@@ -452,6 +685,23 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
                 className="ml-6 mt-1 text-sm leading-relaxed text-ink-2" />)}
           </div>);
       }
+      case "table":
+        return <TableBlock id={b.id} rows={b.rows ?? [["", ""], ["", ""]]} onChange={(rows) => patch(b.id, { rows })} />;
+      case "image":
+        return b.src ? <ImageBlock id={b.id} src={b.src} caption={b.body} onCaption={(v) => patch(b.id, { body: v })} />
+          : <p className="text-sm text-muted">Adding the picture…</p>;
+      case "task": case "subtask": case "reminder": case "event": {
+        const it = b.ref ? linked[refKey(b)] : undefined;
+        let sub: { done: number; total: number } | undefined;
+        if (b.kind === "task") {
+          const kids: Block[] = [];
+          for (let k = i + 1; k < blocks.length && blocks[k].kind === "subtask" && (blocks[k].indent ?? 1) > (b.indent ?? 0); k++) kids.push(blocks[k]);
+          if (kids.length) sub = { total: kids.length, done: kids.filter((x) => (x.ref ? linked[refKey(x)]?.done : x.checked)).length };
+        }
+        return <ItemBlock block={b} item={it} text={body(b)} subtasks={sub} saving={making.has(b.id)}
+          onToggle={() => toggleItem(b)} onSave={(p) => void saveItem(b, p)} onOpen={b.ref ? () => openItem(b) : undefined}
+          onUnlink={() => set(blocks.map((x) => (x.id === b.id ? { ...turnInto(x, b.kind === "event" ? "bullet" : "todo"), body: x.body } : x)))} />;
+      }
       default:
         return body(b);
     }
@@ -460,9 +710,9 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
   const blockMenuFor = (b: Block, i: number) => (
     <div role="menu" aria-label="Block menu" className="absolute left-0 top-7 z-30 w-60 rounded-[12px] bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
       onMouseDown={(e) => e.preventDefault()}>
-      <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-muted">Turn into</p>
+      {!SOLID_KINDS.includes(b.kind) && <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-muted">Turn into</p>}
       <div className="grid grid-cols-2 gap-0.5">
-        {COMMANDS.filter((c) => c.kind !== "divider").map((c) => (
+        {COMMANDS.filter((c) => !SOLID_KINDS.includes(c.kind) && !SOLID_KINDS.includes(b.kind)).map((c) => (
           <button key={c.kind} type="button" role="menuitem" onClick={() => { set(blocks.map((x) => (x.id === b.id ? turnInto(x, c.kind) : x))); setBlockMenu(null); }}
             className={cn("rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2", b.kind === c.kind && "bg-paper-2 font-semibold")}>{c.label}</button>))}
       </div>
@@ -472,7 +722,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
           className="block w-full rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2 disabled:opacity-40">{label}</button>))}
       <button type="button" role="menuitem" onClick={() => { insertAfter(i, { ...b, id: blank().id }); setBlockMenu(null); }}
         className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2"><Copy size={13} aria-hidden />Duplicate</button>
-      {b.body.trim() && b.kind !== "code" && (["task", "reminder", "event"] as const).map((as) => (
+      {b.body.trim() && b.kind !== "code" && !isItem(b.kind) && !SOLID_KINDS.includes(b.kind) && (["task", "reminder", "event"] as const).map((as) => (
         <button key={as} type="button" role="menuitem" onClick={() => { onPromote(b.body.trim(), as); setBlockMenu(null); }}
           className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2">
           {as === "task" ? <SquareCheck size={13} aria-hidden /> : as === "reminder" ? <Bell size={13} aria-hidden /> : <CalendarPlus size={13} aria-hidden />}
@@ -483,7 +733,16 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
   );
 
   return (
-    <div ref={root} className={cn("relative", allSel && "rounded-[8px] bg-accent-soft")} onDragEnd={() => { setDragId(null); setDropAt(null); }}>
+    <div ref={root} className={cn("relative", allSel && "rounded-[8px] bg-accent-soft")} onDragEnd={() => { setDragId(null); setDropAt(null); }}
+      onDragOver={(e: DragEvent) => { if (!dragId && e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+      onDrop={(e: DragEvent) => {
+        if (dragId || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        const over = (e.target as HTMLElement).closest<HTMLElement>("[data-block-id]")?.dataset.blockId ?? null;
+        void addImages([...e.dataTransfer.files], over);
+      }}>
+      <input id={`note-pic-${pageId}`} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden aria-label="Pick a picture"
+        onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void addImages(f, imageFor); }} />
       {blocks.map((b, i) => (
         <div key={b.id} data-block={b.kind} data-block-id={b.id}
           className={cn("group relative -ml-14 flex items-start gap-1 rounded-[8px] py-0.5 pl-14", dragId === b.id && "opacity-40",

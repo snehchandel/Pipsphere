@@ -21,6 +21,23 @@ export interface NoteBrief {
 export interface NoteBlock {
   id: string; kind: string; body: string; position?: number;
   indent?: number; checked?: boolean; lang?: string; tone?: string; inner?: string;
+  /** item blocks (task, subtask, reminder, event): the PIP item's id, once it is made */
+  ref?: string;
+  /** a table's cells, the first row is the header */
+  rows?: string[][];
+  /** an image block's picture (/api/v1/notes/images/<name> or a web address); body = the caption */
+  src?: string;
+}
+/** What an item block in a note shows now (GET /notes/items). */
+export interface NoteItem {
+  kind: "task" | "subtask" | "reminder" | "event"; id: string; gone?: boolean; title?: string; date?: string;
+  hhmm?: string; minutes?: number; done?: boolean; priority?: number; folder?: string | null; recurring?: boolean;
+  location?: string; task_id?: string; steps?: { id: string; title: string; done: boolean }[];
+}
+/** An event made in the app (calendar/events.py). */
+export interface LocalEvent {
+  id: string; title: string; date: string; hhmm: string; duration_min: number; location?: string | null;
+  note?: string | null; tags?: Tag[];
 }
 export interface NoteBacklink { id: string; title: string; icon: string; context: string }
 export interface NotePage extends NoteBrief {
@@ -118,6 +135,12 @@ export interface MeetingAnswer {
 }
 /** Only the meetings of one topic, person or recurring series (picked in Meetings -> Graph). */
 export interface AskScope { topic?: string; person?: string; series?: string }
+/** What a question may @mention (GET /meetings/mentions, ADR-067). */
+export interface MentionList {
+  people: { name: string; meetings: number }[];
+  meetings: { id: string; title: string; date: string; label: string }[];
+  series: { title: string; meetings: number; last: string }[];
+}
 export type GraphNodeKind = "meeting" | "summary" | "person" | "topic" | "note";
 export interface GraphNode {
   id: string; kind: GraphNodeKind; label: string;
@@ -135,12 +158,6 @@ export interface GraphNode {
 export type GraphEdgeKind = "summary" | "attended" | "topic" | "mentioned" | "related";
 export interface MeetingGraph {
   nodes: GraphNode[]; edges: { source: string; target: string; kind: GraphEdgeKind }[];
-/** What a question may @mention (GET /meetings/mentions, ADR-067). */
-export interface MentionList {
-  people: { name: string; meetings: number }[];
-  meetings: { id: string; title: string; date: string; label: string }[];
-  series: { title: string; meetings: number; last: string }[];
-}
   counts: Partial<Record<GraphNodeKind, number>>;
 }
 export interface MeetingActionRow extends ActionItem { index: number; meeting_id: string; meeting: string; started_at: string }
@@ -217,8 +234,8 @@ export interface CalItem {
   id: string; title: string; hhmm: string; kind: number; done: boolean; active: boolean;
   duration_min: number; recurring?: boolean; tags?: Tag[];
   priority?: number; note?: string;
-  // kind 4: an event from a synced calendar (read-only here)
-  external?: boolean; source?: string;
+  // kind 4: an event; external = from a synced calendar (read-only here), else made in the app (source "pip")
+  external?: boolean; source?: string; location?: string;
   // kind 3: an undecided action item from a meeting
   meeting_id?: string; meeting?: string; index?: number; owner?: string | null; mine?: boolean; exact?: boolean;
 }

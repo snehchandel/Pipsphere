@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from ..calendar.agenda import task_on_day
+from ..calendar.events import EventStore, as_synced, start_end
 from ..config import KEYRING_SERVICE
 from ..storage.db import Database, new_id, utcnow
 from .google import GoogleCalendar, auth_url, pkce, window
@@ -46,6 +47,7 @@ class CalendarSync:
         self.db = db
         self.settings = settings
         self.manager = manager
+        self.events = EventStore(db)  # events made in the app
         self.google = google or GoogleCalendar()
         self.icloud = icloud or ICloudCalendar()
         self._secrets: dict[str, str] = {}
@@ -220,7 +222,14 @@ class CalendarSync:
             if key not in seen:
                 seen.add(key)
                 out.append(dict(r))
+        # events made in the app (calendar/events.py) join them, in the same shape
+        last = (datetime.strptime(start_iso, "%Y-%m-%d") + timedelta(days=days)).strftime("%Y-%m-%d")
+        out += [as_synced(e, self._tz()) for e in self.events.between(start_iso, last)]
         return out
+
+    def _tz(self) -> ZoneInfo:
+        tz = getattr(self.manager, "tz", None)
+        return tz if isinstance(tz, ZoneInfo) else ZoneInfo("UTC")
 
     def sync_all(self, export: bool = True, pull: bool = True) -> dict[str, Any]:
         with self._sync_lock:
@@ -288,7 +297,7 @@ class CalendarSync:
             for cal in selected:
                 if cal["remote_id"] == export_id:
                     continue
-                batches.append((cal["remote_id"], self.icloud.events(email, password, cal["remote_id"], start, end)))
+                batches.append((cal["remote_id"], self.icloud.events(email, password, cal["remote_id"], start, end, self._tz())))
         for remote_id, events in batches:
             self._replace(account["id"], remote_id, events)
             count += len(events)
@@ -388,6 +397,10 @@ class CalendarSync:
                 local_id = f"{t['id']}@{day.isoformat()}" if t.get("rrule_days") else t["id"]
                 out.append({"kind": "task", "id": local_id, "title": t["title"], "start": start, "end": end,
                             "fingerprint": f"{t['title']}|{start.isoformat()}|{minutes}"})
+        for e in self.events.between(today.isoformat(), (today + timedelta(days=60)).isoformat()):
+            start, end, all_day = start_end(e, tz)
+            out.append({"kind": "event", "id": e["id"], "title": e["title"], "start": start, "end": end,
+                        "fingerprint": f"{e['title']}|{start.isoformat()}|{end.isoformat()}|{int(all_day)}"})
         for r in self.manager.tasks.reminders():
             if r.get("done"):
                 continue

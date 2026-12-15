@@ -1,8 +1,10 @@
 """A small iCalendar reader and writer. Enough for timed and all-day events, not a full calendar library."""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+import re
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def _unfold(text: str) -> str:
@@ -25,20 +27,42 @@ def vevent(uid: str, title: str, start: datetime, end: datetime, all_day: bool =
             ).replace("\n", "\r\n")  # RFC 5545: lines end in CRLF
 
 
-def _when(value: str, params: str) -> tuple[str, str | None, bool]:
-    """Return (start_utc, end_utc or None, all_day). DATE values stay as YYYY-MM-DD."""
-    if "VALUE=DATE" in params and "DATE-TIME" not in params:
+def _zone(params: str, local: tzinfo) -> tzinfo:
+    """The time zone a DATE-TIME is written in: its TZID (an IANA name, as iCloud and Google write), else the
+    user's own zone. A TZID nobody knows (a made-up VTIMEZONE name) also falls back to the user's zone."""
+    m = re.search(r"TZID=\"?([^;:\"]+)", params, re.I)
+    if m:
+        name = m.group(1).strip().lstrip("/")
+        for cand in (name, name.split("/", 1)[-1] if name.count("/") > 1 else name):
+            try:
+                return ZoneInfo(cand)
+            except (ZoneInfoNotFoundError, ValueError):
+                continue
+    return local
+
+
+def _when(value: str, params: str, local: tzinfo = UTC) -> tuple[str, str | None, bool]:
+    """Return (start_utc, end_utc or None, all_day). DATE values stay as YYYY-MM-DD. A time ending in Z is UTC; one
+    with a TZID is in that zone; one with neither ("floating") is the user's own local time (RFC 5545 3.3.5).
+    Before this, every time was read as UTC, so a 5:30 PM event showed at 5:30 PM UTC."""
+    if "VALUE=DATE" in params.upper() and "DATE-TIME" not in params.upper():
         day = value[:8]
         iso = f"{day[:4]}-{day[4:6]}-{day[6:8]}"
         return iso, None, True
-    raw = value.replace("Z", "")
+    raw = value.strip()
+    utc = raw.upper().endswith("Z")
+    raw = raw.rstrip("Zz")
     if len(raw) >= 15:
-        iso = f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}T{raw[9:11]}:{raw[11:13]}:{raw[13:15]}Z"
-        return iso, None, False
+        try:
+            dt = datetime.strptime(raw[:15], "%Y%m%dT%H%M%S")
+        except ValueError:
+            return value, None, False
+        dt = dt.replace(tzinfo=UTC) if utc else dt.replace(tzinfo=_zone(params, local))
+        return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), None, False
     return value, None, False
 
 
-def parse_events(text: str) -> list[dict[str, Any]]:
+def parse_events(text: str, local: tzinfo = UTC) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     for line in _unfold(text).splitlines():
@@ -58,11 +82,11 @@ def parse_events(text: str) -> list[dict[str, Any]]:
             elif name == "SUMMARY":
                 current["title"] = value.replace("\\,", ",").replace("\\n", " ").strip() or "(untitled)"
             elif name == "DTSTART":
-                start, _, all_day = _when(value.strip(), params.upper())
+                start, _, all_day = _when(value.strip(), params, local)
                 current["start"] = start
                 current["all_day"] = all_day
             elif name == "DTEND":
-                end, _, _ = _when(value.strip(), params.upper())
+                end, _, _ = _when(value.strip(), params, local)
                 current["end"] = end
     for ev in events:
         if not ev.get("end") and ev.get("start") and not ev.get("all_day"):

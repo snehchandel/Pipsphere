@@ -3,10 +3,16 @@
 import type { NoteBlock } from "../../api/types";
 
 export type Kind = "paragraph" | "h1" | "h2" | "h3" | "bullet" | "numbered" | "todo" | "quote" | "callout" | "divider"
-  | "code" | "toggle";
+  | "code" | "toggle" | "table" | "image" | "task" | "subtask" | "reminder" | "event";
 export type Block = NoteBlock & { kind: Kind };
 
-export const LIST_KINDS: Kind[] = ["bullet", "numbered", "todo"];
+/** Blocks that stand for a real PIP item (the host makes it, notes/items.py): `ref` is its id once made. */
+export type ItemKind = "task" | "subtask" | "reminder" | "event";
+export const ITEM_KINDS: Kind[] = ["task", "subtask", "reminder", "event"];
+export const isItem = (k: Kind): k is ItemKind => ITEM_KINDS.includes(k);
+export const LIST_KINDS: Kind[] = ["bullet", "numbered", "todo", ...ITEM_KINDS];
+/** Kinds the text editor never types into (they have their own editors). */
+export const SOLID_KINDS: Kind[] = ["divider", "table", "image"];
 export const MAX_INDENT = 3;
 
 /** The `/` menu: every kind a block can become, with the words it is found by. */
@@ -15,7 +21,11 @@ export const COMMANDS: { kind: Kind; label: string; hint: string; words: string 
   { kind: "h1", label: "Heading 1", hint: "Big section title", words: "heading h1 title big" },
   { kind: "h2", label: "Heading 2", hint: "Section title", words: "heading h2 subtitle medium" },
   { kind: "h3", label: "Heading 3", hint: "Small heading", words: "heading h3 small" },
-  { kind: "todo", label: "To-do", hint: "A checkbox", words: "todo to-do check checkbox task" },
+  { kind: "todo", label: "To-do", hint: "A checkbox, only on this page", words: "todo to-do check checkbox" },
+  { kind: "task", label: "Task", hint: "A real task: Today, the calendar, PIP", words: "task do item" },
+  { kind: "subtask", label: "Subtask", hint: "A step of the task above", words: "subtask step sub child" },
+  { kind: "event", label: "Event", hint: "On the calendar, sent to your phone", words: "event meeting calendar appointment" },
+  { kind: "reminder", label: "Reminder", hint: "PIP reminds you", words: "reminder remind alert bell" },
   { kind: "bullet", label: "Bulleted list", hint: "Points", words: "bullet list unordered points" },
   { kind: "numbered", label: "Numbered list", hint: "Steps in order", words: "numbered list ordered steps" },
   { kind: "quote", label: "Quote", hint: "Someone's words", words: "quote citation" },
@@ -23,6 +33,8 @@ export const COMMANDS: { kind: Kind; label: string; hint: string; words: string 
   { kind: "divider", label: "Divider", hint: "A line between parts", words: "divider line rule separator" },
   { kind: "code", label: "Code", hint: "Code or exact text", words: "code snippet mono" },
   { kind: "toggle", label: "Toggle", hint: "Folds its details away", words: "toggle fold collapse details" },
+  { kind: "table", label: "Table", hint: "Rows and columns", words: "table grid rows columns" },
+  { kind: "image", label: "Image", hint: "A picture from this PC", words: "image picture photo screenshot" },
 ];
 
 export function filterCommands(query: string) {
@@ -43,9 +55,14 @@ export function blank(kind: Kind = "paragraph", body = "", extra: Partial<Block>
 
 /** Turn a block into another kind, keeping its text (and its indent only where it means something). */
 export function turnInto(b: Block, kind: Kind): Block {
-  const out: Block = { id: b.id, kind, body: kind === "divider" ? "" : b.body };
+  const out: Block = { id: b.id, kind, body: SOLID_KINDS.includes(kind) && kind !== "image" ? "" : b.body };
   if (LIST_KINDS.includes(kind) && LIST_KINDS.includes(b.kind) && b.indent) out.indent = b.indent;
+  if (kind === "subtask") out.indent = Math.max(1, b.indent ?? 1);
   if (kind === "todo") out.checked = false;
+  // an item block keeps its item only when it stays the same kind (a task's id means nothing to an event)
+  if (kind === b.kind && b.ref) out.ref = b.ref;
+  if (kind === "table") out.rows = b.rows ?? [["", "", ""], ["", "", ""], ["", "", ""]];
+  if (kind === "image" && b.src) out.src = b.src;
   if (kind === "callout") out.tone = b.tone ?? "note";
   if (kind === "toggle") out.inner = b.inner ?? "";
   if (kind === "code") out.lang = b.lang ?? "";
@@ -113,10 +130,11 @@ export function wrap(text: string, start: number, end: number, left: string, rig
 
 /** Blocks as the host wants them (no editor-only ids for new blocks). */
 export function forSave(blocks: Block[]): Omit<NoteBlock, "position">[] {
-  return blocks.map(({ id, kind, body, indent, checked, lang, tone, inner }) => ({
+  return blocks.map(({ id, kind, body, indent, checked, lang, tone, inner, ref, rows, src }) => ({
     id: id.startsWith("new_") ? "" : id, kind, body,
     ...(indent ? { indent } : {}), ...(checked ? { checked } : {}), ...(lang ? { lang } : {}),
-    ...(tone ? { tone } : {}), ...(inner ? { inner } : {}),
+    ...(tone ? { tone } : {}), ...(inner ? { inner } : {}), ...(ref ? { ref } : {}), ...(rows ? { rows } : {}),
+    ...(src ? { src } : {}),
   }));
 }
 
@@ -130,7 +148,14 @@ export function toMarkdown(blocks: Block[]): string {
       case "h3": return `### ${b.body}`;
       case "bullet": return `${pad}- ${b.body}`;
       case "numbered": return `${pad}${numberOf(blocks, i)}. ${b.body}`;
-      case "todo": return `${pad}- [${b.checked ? "x" : " "}] ${b.body}`;
+      case "todo": case "task": case "subtask": case "reminder": return `${pad}- [${b.checked ? "x" : " "}] ${b.body}`;
+      case "event": return `${pad}- ${b.body}`;
+      case "table": {
+        const rows = b.rows ?? [];
+        const line = (r: string[]) => `| ${r.map((c) => c.replace(/\|/g, "\\|") || " ").join(" | ")} |`;
+        return rows.length ? [line(rows[0]), `| ${rows[0].map(() => "---").join(" | ")} |`, ...rows.slice(1).map(line)].join("\n") : "";
+      }
+      case "image": return b.src ? `![${b.body}](${b.src})` : "";
       case "quote": case "callout": return `> ${b.body}`;
       case "divider": return "---";
       case "code": return `\`\`\`${b.lang ?? ""}\n${b.body}\n\`\`\``;

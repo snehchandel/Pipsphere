@@ -535,7 +535,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
     <div className="min-w-0">
       <div className="mb-3 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <Input aria-label="Meeting title" value={title} className="h-auto border-transparent bg-transparent px-1 py-0.5 text-xl font-extrabold hover:border-line"
+          <Input aria-label="Meeting title" value={title} className="doc-title h-auto border-transparent bg-transparent px-1 py-0.5 hover:border-line"
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => { if (title.trim() && title !== m.title) void act("title", () => api.patchMeeting(m.id, { title: title.trim() })); }} />
           <p className="px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span>{aside > 0 && <> (trimmed; {clock(aside)} set aside)</>} · {SOURCE[m.source] ?? m.source}

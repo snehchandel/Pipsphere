@@ -11,7 +11,7 @@ import { KindMark } from "../components/TimeGrid";
 import { Button } from "../components/ui/button";
 import { Pill, PILL_OF_KIND } from "../components/ui/pill";
 import { Empty, FocusReadout, PageHeader, Sheet } from "../components/ui/primitives";
-import { homeOf, hrefOf, untilText } from "../lib/links";
+import { homeOf, hrefOf, meetingHref, untilText } from "../lib/links";
 import { cn } from "../lib/utils";
 
 /* Upcoming = the next 30 days as one calm list (docs/BRAND.md, docs/design_audit.md "Upcoming").
@@ -315,7 +315,7 @@ export default function UpcomingView() {
       {nothingAtAll ? (
         <Sheet data-testid="upcoming-empty" className="items-center gap-3 py-14 text-center">
           <PipMark size={56} />
-          <h2 className="text-xl font-bold text-ink">A clear road ahead</h2>
+          <h2 className="text-lg font-bold text-ink">A clear road ahead</h2>
           <p className="max-w-md text-sm text-ink-2">Nothing is planned for the next {DAYS} days. That's a fine place to
             start from: add one small thing, or empty your head into a brain dump and PIP sorts it.</p>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -478,10 +478,12 @@ function UpRow({ r, focusKey, setFocusKey, onKey, finish, snooze, open, canLater
           {item.title}</button>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
           {when && <span className={cn("tabular mr-0.5", r.bucket === "today" && item.hhmm && "font-semibold text-ink-2")}>{when}</span>}
-          <Pill kind={PILL_OF_KIND[item.kind] ?? "neutral"}>{item.kind === 3 ? "To decide" : undefined}</Pill>
+          <Pill kind={PILL_OF_KIND[item.kind] ?? "neutral"} to={hrefOf(item, item.date)} title={`Open in ${homeOf(item.kind)}`}>
+            {item.kind === 3 ? "To decide" : undefined}</Pill>
           {item.recurring && <Pill kind="repeat" />}
           {important && <Pill kind="important" />}
-          {item.kind === 3 && item.meeting && <Pill kind="meeting" icon={false} title={`From the meeting ${item.meeting}`}
+          {item.kind === 3 && item.meeting && <Pill kind="meeting" icon={false} title={`Open the meeting ${item.meeting}`}
+            to={meetingHref(item.meeting_id, item.meeting)}
             className="max-w-[14rem]">{item.meeting}</Pill>}
           {item.tags?.map((t) => <Pill key={t.id} kind="neutral">{t.name}</Pill>)}
           {item.kind === 4 && item.source && <span className="capitalize">{item.source}</span>}

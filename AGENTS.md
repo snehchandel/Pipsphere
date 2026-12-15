@@ -296,7 +296,7 @@ on 20 ms idle with a partial frame.
   (`desktop_ui/src/lib/agenda.ts`: tasks, reminders, alarms, meeting items to decide, synced events); the full state
   carries open overdue tasks too. Ask PIP conversations, questions about meetings (kind `meeting`, opened on their own page `/meetings/ask/<id>`, answers keep their sources) and spoken day readouts are one chat list in SQLite
   (`service/chats.py`, `/api/v1/chats`, event `chats_updated`; closed to connected apps' keys) shown under Recent.
-- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–023). Add a new
+- **DB:** SQLite WAL, migrations `storage/migrations/NNN_*.sql` applied in order (current: 001–024). Add a new
   numbered file; never edit an applied one.
 
 ---
