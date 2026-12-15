@@ -5,7 +5,8 @@ import { KOKORO_NAMES } from "../lib/voices";
 import { useLive, usePip } from "../api/live";
 import type { DaySettings, VoicesInfo } from "../api/types";
 import { Button } from "./ui/button";
-import { Badge, Card, CardTitle, Input, Label, Select } from "./ui/primitives";
+import { Badge, Card, CardTitle, Label, Select } from "./ui/primitives";
+import { Checkbox, TimeInput } from "./ui/controls";
 
 /* Settings -> Speech: how the day summary sounds (PIP's voice by default; Piper recommended - it barely touches the
    local AI models, Kokoro slows them while it speaks), where it plays, and an optional time to read it every day.
@@ -58,11 +59,11 @@ export function DaySummarySettingsCard() {
             <option value="pc">This PC (answers through its microphone)</option>
           </Select></div>
         <div><Label htmlFor="day-time">Every day at</Label>
-          <Input id="day-time" type="time" value={cfg.time} onChange={(e) => void save({ time: e.target.value })} />
+          <TimeInput id="day-time" value={cfg.time} onChange={(e) => void save({ time: e.target.value })} />
           <p className="mt-1 text-xs text-muted">Leave empty to read it only when you ask (Today, or say “summarize my day”).</p></div>
         <div className="flex items-start gap-2 pt-6">
-          <input id="day-ask" type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" checked={cfg.ask_actions}
-            onChange={(e) => void save({ ask_actions: e.target.checked })} />
+          <Checkbox id="day-ask" checked={cfg.ask_actions}
+            onChange={(checked: boolean) => void save({ ask_actions: checked })} />
           <Label htmlFor="day-ask" className="mb-0">Ask about each meeting action item</Label></div>
       </div>
       {kokoroVoice && !k.ready && (
@@ -70,7 +71,7 @@ export function DaySummarySettingsCard() {
           {!k.installed ? <>Kokoro needs its Python package (<code>kokoro-onnx</code>); until then Piper speaks.</>
             : k.downloading ? <>Downloading Kokoro… {Math.round(k.progress * 100)}%</>
             : <>Kokoro&apos;s voice files are a one-time {k.size_mb} MB download (GitHub). Until then Piper speaks.
-              <Button size="sm" variant="primary" className="ml-2" onClick={async () => {
+              <Button size="sm" variant="secondary" className="ml-2" onClick={async () => {
                 const r = await run(() => api.downloadKokoro()); if (r) setV({ ...v, kokoro: r }); }}>
                 <Download size={13} aria-hidden /> Download</Button></>}
           {k.error && <p role="alert" className="mt-1 text-danger">{k.error}</p>}

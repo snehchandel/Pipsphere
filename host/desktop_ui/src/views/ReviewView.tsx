@@ -7,8 +7,8 @@ import { review } from "../api/review";
 import { ProgressCard } from "../components/review/ProgressCard";
 import { ShutdownPanel } from "../components/review/ShutdownPanel";
 import { WeeklyReview } from "../components/review/WeeklyReview";
-import { PageHeader } from "../components/ui/primitives";
-import { cn } from "../lib/utils";
+import { Tabs } from "../components/ui/controls";
+import { TopBar } from "../components/ui/shell";
 
 /* Review: the end-of-day shutdown, the weekly review and progress without streaks (docs/productivity_research.md,
    ADR-055). The tab is in the address (?tab=week) so a reminder or a link can open the right one. */
@@ -32,16 +32,10 @@ export default function ReviewView() {
 
   return (
     <>
-      <PageHeader title="Review" subtitle="Close the day, look over the week, and see how far you've come. Kind, short, and yours." />
-      <div role="tablist" aria-label="Review" className="mb-5 inline-flex rounded-[10px] border border-line bg-surface/70 p-0.5">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} id={`review-tab-${id}`} type="button" role="tab" aria-selected={tab === id}
-            aria-controls="review-panel" onClick={() => setParams(id === "day" ? {} : { tab: id })}
-            className={cn("inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-xs font-semibold",
-              tab === id ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>
-            <Icon size={14} aria-hidden /> {label}</button>))}
-      </div>
-      <div id="review-panel" role="tabpanel" aria-labelledby={`review-tab-${tab}`}>
+      <TopBar title="Review" tip="Close the day, look over the week, and see how far you've come. Kind, short, and yours."
+        tabs={<Tabs label="Review" value={tab} hotkeys onChange={(id) => setParams(id === "day" ? {} : { tab: id })}
+          tabs={TABS.map(({ id, label, icon: Icon }) => ({ value: id, label, icon: <Icon size={14} aria-hidden /> }))} />} />
+      <div id="review-panel" role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
         {tab === "day" && <ShutdownPanel />}
         {tab === "week" && <WeeklyReview />}
         {tab === "progress" && <div className="max-w-3xl"><ProgressCard stats={stats} /></div>}

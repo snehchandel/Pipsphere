@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import type { NoteItem } from "../../api/types";
 import { cn, todayIso } from "../../lib/utils";
 import type { Block, ItemKind } from "./blocks";
+import { formatTime } from "../../lib/format";
+import { DateInput, Select, TimeInput } from "../ui/controls";
 
 /* An item block in a note (notes/items.py on the host): a real task, a subtask (a step of the task above), a reminder
    or an event. The name is typed like any other line; under it sit chips with the day, the time, how long is left
@@ -14,7 +16,7 @@ export type ItemPatch = { title?: string; date?: string; time?: string; minutes?
 
 const fmtTime = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return formatTime(new Date(2000, 0, 1, h, m));
 };
 const addMin = (hhmm: string, min: number) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -34,7 +36,7 @@ function daysLeft(iso: string): { text: string; late: boolean } | null {
   return n <= 14 ? { text: `${n}d left`, late: false } : null;
 }
 
-const chip = "inline-flex h-6 items-center gap-1 rounded-[7px] px-1.5 text-xs font-semibold";
+const chip = "inline-flex h-6 items-center gap-1 rounded-control px-1.5 text-xs font-semibold";
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180];
 
 /** The mark in front of an item: a square box for a task or subtask, a round one for a reminder, a dot for an event. */
@@ -46,9 +48,9 @@ export function ItemMark({ kind, done, important, onToggle, label }: {
   return (
     <button type="button" role="checkbox" aria-checked={done} aria-label={`Done: ${label}`} onClick={onToggle}
       onMouseDown={(e) => e.preventDefault()}
-      className={cn("mt-[0.32em] grid shrink-0 place-items-center border-2 transition-colors",
+      className={cn("mt-[0.32em] grid shrink-0 place-items-center border transition-colors",
         kind === "subtask" ? "h-[18px] w-[18px]" : "h-[22px] w-[22px]",
-        round ? "rounded-full" : "rounded-[6px]",
+        round ? "rounded-full" : "rounded-control",
         done ? "border-ink bg-ink text-paper"
           : cn(round ? "border-tint-reminder-sub" : important ? "border-today" : "border-line-strong", "text-transparent hover:text-muted"))}>
       <Check size={kind === "subtask" ? 11 : 13} strokeWidth={3} aria-hidden /></button>
@@ -67,24 +69,24 @@ function When({ block, item, onSave, onClose }: {
     return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc); };
   }, [onClose]);
   const kind = block.kind as ItemKind;
-  const field = "h-9 w-full rounded-[10px] border border-line-strong bg-surface px-2 text-sm text-ink outline-none focus:border-ink";
+  const field = "h-9 w-full rounded-control border border-line-strong bg-surface px-2 text-sm text-ink outline-none focus:border-ink";
   return (
     <div ref={box} role="dialog" aria-label={`When: ${item.title ?? block.body}`}
-      className="absolute left-0 top-full z-40 mt-1 w-72 rounded-[14px] bg-surface p-3 shadow-raised">
+      className="absolute left-0 top-full z-40 mt-1 w-72 rounded-row bg-surface p-3 shadow-raised">
       {kind !== "subtask" && (
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs font-semibold text-muted">Day
-            <input type="date" className={field} value={item.date ?? ""} onChange={(e) => e.target.value && onSave({ date: e.target.value })} /></label>
+            <DateInput className="" value={item.date ?? ""} onChange={(e) => e.target.value && onSave({ date: e.target.value })} /></label>
           <label className="text-xs font-semibold text-muted">{kind === "event" ? "Starts" : "Time"}
-            <input type="time" className={field} value={item.hhmm ?? ""} onChange={(e) => onSave({ time: e.target.value })} /></label>
+            <TimeInput className="" value={item.hhmm ?? ""} onChange={(e) => onSave({ time: e.target.value })} /></label>
         </div>)}
       {(kind === "event" || kind === "task" || kind === "subtask") && (
         <label className="mt-2 block text-xs font-semibold text-muted">{kind === "event" ? "Length" : kind === "task" ? "On the calendar" : "Takes"}
-          <select className={field} value={item.minutes || 0} onChange={(e) => Number(e.target.value) && onSave({ minutes: Number(e.target.value) })}>
+          <Select className={field} value={item.minutes || 0} onChange={(e) => Number(e.target.value) && onSave({ minutes: Number(e.target.value) })}>
             {kind === "task" && <option value={0}>Its steps' time</option>}
             {(kind === "subtask" ? [5, 10, 15, 20, 25, 30, 45, 60] : LENGTHS).map((m) => (
               <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>))}
-          </select></label>)}
+          </Select></label>)}
       <div className="mt-3 flex flex-wrap gap-1.5">
         {kind !== "subtask" && [["Today", todayIso()], ["Tomorrow", todayIso(1)], ["Next week", todayIso(7)]].map(([l, d]) => (
           <button key={l} type="button" onClick={() => onSave({ date: d })}

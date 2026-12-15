@@ -10,6 +10,7 @@ import { cleanPoint, clock, shortDate, speakerColor, when } from "../lib/meeting
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Badge, Card, Empty, Input, Label } from "./ui/primitives";
+import { Checkbox } from "./ui/controls";
 
 /* Meetings -> Graph: the links the Obsidian notes make, drawn like Obsidian's graph view. Every meeting is a dot
    (its transcript), its summary a diamond beside it; people (rings) and topics (violet dots) join the meetings they
@@ -420,7 +421,7 @@ function KindChip({ kind }: { kind: GraphNodeKind }) {
 
 function LinkChip({ node, onPick }: { node: GraphNode; onPick: (id: string) => void }) {
   return <button type="button" onClick={() => onPick(node.id)}
-    className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-tag)] border border-line bg-surface/70 px-2 py-0.5 text-xs hover:border-ink hover:bg-surface">
+    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface/70 px-2 py-0.5 text-xs hover:border-ink hover:bg-surface">
     <Swatch kind={node.kind} /><span className="truncate">{node.label}</span></button>;
 }
 
@@ -459,7 +460,7 @@ function TranscriptPreview({ node, graph, onPick, onOpen, onClose }: PreviewProp
         sub={<>{m ? when(m) : node.started_at && shortDate(node.started_at)} · <span className="tabular">{clock(node.duration_s ?? 0)}</span>
           {node.archived && " · archived"}</>}
         actions={<>
-          <Button size="sm" variant="primary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
+          <Button size="sm" variant="secondary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
           {summary ? <Button size="sm" onClick={() => onPick(summary.id)}><Sparkles size={14} aria-hidden /> Summary</Button>
             : <Badge className="self-center">{node.summary_status === "QUEUED" || node.summary_status === "SUMMARIZING"
               ? "Summary on its way…" : "No summary yet"}</Badge>}
@@ -506,7 +507,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
       <PanelHeader node={node} title={node.label.replace(/^Summary · /, "")} onClose={onClose}
         sub={<>Summary by {engine}{node.open_actions ? ` · ${node.open_actions} open action item${node.open_actions === 1 ? "" : "s"}` : ""}</>}
         actions={<>
-          <Button size="sm" variant="primary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
+          <Button size="sm" variant="secondary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
           <Button size="sm" onClick={() => onPick(`meeting:${mid}`)}><FileText size={14} aria-hidden /> Transcript</Button>
         </>} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1 text-xs leading-relaxed">
@@ -561,7 +562,7 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
         sub={`In ${node.meetings?.length ?? 0} meeting${node.meetings?.length === 1 ? "" : "s"}${meetings.length < (node.meetings?.length ?? 0) ? " (some hidden)" : ""}`
           + (node.mentioned?.length ? ` · mentioned in ${node.mentioned.length}` : "")} />
       <div className="flex flex-wrap gap-2 pt-3">
-        <Button size="sm" variant="primary" title="Questions read only the meetings of this topic or person"
+        <Button size="sm" variant="secondary" title="Questions read only the meetings of this topic or person"
           onClick={() => nav(`/meetings/ask?${node.kind === "person" ? "person" : "topic"}=${encodeURIComponent(node.label)}`)}>
           <MessageCircleQuestion size={14} aria-hidden /> Ask about these meetings</Button>
       </div>
@@ -641,7 +642,7 @@ function NotePreview({ node, onClose }: { node: GraphNode; onClose: () => void }
     <>
       <PanelHeader node={node} title={node.label} onClose={onClose} sub="A note that shares words with a meeting or a topic" />
       <div className="pt-4">
-        <Button size="sm" variant="primary" onClick={() => nav(`/notes/${node.note_id ?? ""}`)}>Open note</Button>
+        <Button size="sm" variant="secondary" onClick={() => nav(`/notes/${node.note_id ?? ""}`)}>Open note</Button>
       </div>
     </>
   );
@@ -739,19 +740,19 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show in the graph">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line bg-surface/60 px-2.5 text-xs font-semibold text-ink-2">
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface/60 px-2.5 text-xs font-semibold text-ink-2">
               <Swatch kind="meeting" /> {KINDS.meeting.plural} <span className="tabular text-muted">{graph?.counts.meeting ?? 0}</span></span>
             {TOGGLABLE.map((k) => (
               <button key={k} type="button" aria-pressed={!hidden.has(k)} onClick={() => toggle(k)}
                 title={hidden.has(k) ? `Show ${KINDS[k].plural.toLowerCase()}` : `Hide ${KINDS[k].plural.toLowerCase()}`}
-                className={cn("inline-flex h-8 items-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-semibold transition-colors",
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-semibold transition-colors",
                   hidden.has(k) ? "border-dashed border-line bg-transparent text-muted line-through decoration-1"
                     : "border-line bg-surface text-ink-2 hover:border-ink")}>
                 <Swatch kind={k} /> {KINDS[k].plural} <span className="tabular text-muted no-underline">{graph?.counts[k] ?? 0}</span>
               </button>))}
           </div>
           <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-ink-2">
-            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Include archived</label>
+            <Checkbox checked={archived} onChange={(checked: boolean) => setArchived(checked)} /> Include archived</label>
         </div>
         <div className="min-h-0 flex-1">
           {err ? <div className="grid h-full place-items-center"><div className="text-center text-sm">

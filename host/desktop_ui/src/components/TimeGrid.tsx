@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { CalItem, DayItems } from "../api/types";
 import { cn, todayIso } from "../lib/utils";
+import { formatTime } from "../lib/format";
 
 /* The week / 3-day / day grid, in the Today page's language: quiet hour lines, each item a soft rounded card with
    the same kind mark as Today (a square box for a task, a round one for a reminder, an icon for alarms, meetings
@@ -10,12 +11,12 @@ import { cn, todayIso } from "../lib/utils";
    cards that would touch sit side by side, so no text is hidden under another card.
    Tasks and reminders can be dragged to another time or day; tasks can be resized from their top or bottom edge.
    Everything snaps to 15 minutes. A press without movement is a click (opens the editor). */
-export const HOUR_PX = 76;  // the default; the calendar's zoom changes it (HOUR_MIN..HOUR_MAX)
+export const HOUR_PX = 44;  // DESIGN v3 §8 Calendar: about 44 px an hour, no zoom
 export const HOUR_MIN = 44;
 export const HOUR_MAX = 160;
 const SNAP = 15;
 const DRAG_START_PX = 4;
-const MIN_CARD_PX = 60;  // two lines of name + the time, always readable
+const MIN_CARD_PX = 20;  // one line of name, always readable
 const KIND_NAME = ["Task", "Reminder", "Alarm", "From a meeting (not decided yet)", "Event"];
 /** Card fill per kind: tasks, reminders and alarms on the neutral card; meeting items dashed (not decided); events
  *  in their own pastel so a busy day reads at a glance. */
@@ -31,29 +32,38 @@ const ALLDAY_SHOWN = 3;
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const fmtHour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric" });
 const fmtTime = (min: number) =>
-  new Date(2000, 0, 1, Math.floor(min / 60) % 24, min % 60).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  formatTime(new Date(2000, 0, 1, Math.floor(min / 60) % 24, min % 60));
 
 /** Greedy lane assignment so items that would overlap on screen (their real length or the card's minimum height)
  *  sit side by side instead of on top of each other. */
 function layout(items: CalItem[], hourPx: number): { item: CalItem; lane: number; lanes: number }[] {
   const timed = items.filter((i) => i.hhmm).sort((a, b) => toMin(a.hhmm) - toMin(b.hhmm));
   const minCard = Math.ceil((MIN_CARD_PX / hourPx) * 60);
-  const laneEnds: number[] = [];
-  const placed = timed.map((item) => {
+  // lanes per cluster of overlapping items: a block that overlaps nothing keeps the whole column
+  const out: { item: CalItem; lane: number; lanes: number }[] = [];
+  let cluster: { item: CalItem; lane: number }[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -1;
+  const flush = () => { for (const c of cluster) out.push({ ...c, lanes: Math.max(1, laneEnds.length) }); cluster = []; laneEnds = []; };
+  for (const item of timed) {
     const start = toMin(item.hhmm);
+    if (start >= clusterEnd) flush();
     let lane = laneEnds.findIndex((end) => end <= start);
     if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = start + Math.max(item.duration_min, minCard);
-    return { item, lane };
-  });
-  return placed.map((p) => ({ ...p, lanes: Math.max(1, laneEnds.length) }));
+    const end = start + Math.max(item.duration_min, minCard);
+    laneEnds[lane] = end;
+    clusterEnd = Math.max(start >= clusterEnd ? 0 : clusterEnd, end);
+    cluster.push({ item, lane });
+  }
+  flush();
+  return out;
 }
 
 /** The kind mark, as on Today: tasks and reminders are a box you can tick (it does not start a drag). */
 export function KindMark({ item, onToggle, size = 16 }: { item: CalItem; onToggle?: () => void; size?: number }) {
   if (item.kind === 0 || item.kind === 1) {
-    const box = cn("grid shrink-0 place-items-center border-2",
-      item.kind === 0 ? "rounded-[5px] border-tint-task-sub" : "rounded-full border-tint-reminder-sub",
+    const box = cn("grid shrink-0 place-items-center border",
+      item.kind === 0 ? "rounded-inner border-tint-task-sub" : "rounded-full border-tint-reminder-sub",
       (item.priority ?? 0) > 0 && !item.done && "border-today",
       item.done ? "border-ink bg-ink text-paper" : "text-transparent hover:text-muted");
     return onToggle ? (
@@ -76,12 +86,12 @@ function AllDay({ day, selectedId, onSelect, onToggle, narrow, today = false }: 
   const items = day.items.filter((i) => !i.hhmm);
   const shown = open ? items : items.slice(0, ALLDAY_SHOWN);
   return (
-    <div className={cn("min-h-10 space-y-1 px-1.5 py-1.5", today && "rounded-[12px] bg-today-soft/70")}>
+    <div className={cn("min-h-8 space-y-0.5 px-1 py-1", today && "rounded-row")}>
       {shown.map((i) => (
         <div key={i.id} role="button" tabIndex={0} title={i.title} onClick={() => onSelect(i, day.date)}
           onKeyDown={(e) => { if (e.key === "Enter") onSelect(i, day.date); }}
-          className={cn("flex cursor-pointer items-start gap-2 rounded-[10px] px-2 py-1.5 text-left", CARD[i.kind],
-            selectedId === i.id && "ring-2 ring-ink")}>
+          className={cn("flex cursor-pointer items-start gap-2 rounded-control px-2 py-1.5 text-left", CARD[i.kind],
+            selectedId === i.id && "ring-1 ring-ink")}>
           {!narrow && <span className="mt-px"><KindMark item={i} size={14} onToggle={onToggle && (() => onToggle(i, day.date))} /></span>}
           <span className={cn("line-clamp-2 min-w-0 flex-1 break-words text-xs font-semibold leading-[15px]",
             i.done && "text-done line-through")}>{i.title}</span>
@@ -243,14 +253,17 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
 
   function renderBlock(item: CalItem, date: string, start: number, durMin: number, lane: number, lanes: number,
                        ghost: boolean): ReactNode {
-    const top = (start / 60 - startH) * HOUR + 2;
-    const height = Math.max(MIN_CARD_PX, (durMin / 60) * HOUR - 4);
+    const top = (start / 60 - startH) * HOUR + 1;
+    const height = Math.max(MIN_CARD_PX, (durMin / 60) * HOUR - 2);
     const range = item.kind === 2 || durMin <= 0 ? fmtTime(start) : `${fmtTime(start)} – ${fmtTime(start + durMin)}`;
     const movable = !!onChange && canMove(item);
     const resizable = !!onChange && canResize(item);
     const narrow = lanes > 2 || (days.length > 3 && lanes > 1) || days.length > 5;  // no room for the mark: the name gets it
-    // title lines that fit above the time line (16 px), at 15 px a line
-    const lines = Math.max(1, Math.floor((height - 12 - 16) / 15));
+    // one line on a short block (name only); taller blocks fit more lines and the time under them
+    const showTime = height >= 34;
+    // short blocks keep most of their height for moving: the edge handles shrink to 4 px
+    const edge = height < 30 ? "h-1" : "h-1.5";
+    const lines = Math.max(1, Math.floor((height - 6 - (showTime ? 16 : 0)) / 15));
     return (
       <div key={item.id} role="button" tabIndex={0} title={`${item.title}\n${range} · ${KIND_NAME[item.kind]}${movable ? " · drag to move" : ""}${resizable ? ", drag an edge to resize" : ""}`}
         aria-label={`${item.title}, ${range}, ${KIND_NAME[item.kind]}`} data-testid="cal-block"
@@ -258,26 +271,25 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
         onPointerCancel={() => setD(null)}
         onClick={() => { if (!movable) onSelect(item, date); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(item, date); } }}
-        className={cn("absolute z-20 flex select-none gap-2 overflow-hidden rounded-[10px] text-left hover:z-30",
-          narrow ? "px-1.5 py-1.5" : "px-2 py-1.5", CARD[item.kind], "gap-1.5",
+        className={cn("absolute z-20 flex select-none gap-2 overflow-hidden rounded-inner text-left hover:z-30",
+          narrow ? "px-1 py-0.5" : "px-1.5 py-0.5", CARD[item.kind], "gap-1",
           movable ? "cursor-grab touch-none" : "cursor-pointer",
-          ghost && "z-40 cursor-grabbing shadow-raised ring-2 ring-ink",
-          selectedId === item.id && "ring-2 ring-ink")}
+          ghost && "z-40 cursor-grabbing shadow-raised",
+          selectedId === item.id && "!bg-accent-soft shadow-card")}
         style={{ top, height, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
-        {resizable && <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize"
+        {resizable && <span aria-hidden className={cn("absolute inset-x-0 top-0 cursor-ns-resize", edge)}
           onPointerDown={(e) => begin(e, item, date, "top")} />}
-        {!narrow && <span className="mt-px"><KindMark item={item} size={14} onToggle={onToggle && (() => onToggle(item, date))} /></span>}
+        {!narrow && <span className="mt-0.5"><KindMark item={item} size={12} onToggle={onToggle && (() => onToggle(item, date))} /></span>}
         <span className="min-w-0 flex-1">
-          <span className={cn("block break-words text-xs font-semibold leading-[15px]", item.done && "text-done line-through")}
+          <span className={cn("block break-words text-xs font-medium leading-[15px]", item.done && "text-done line-through")}
             style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" }}>
             {item.title}</span>
-          <span className={cn("mt-0.5 flex items-center gap-1 text-xs leading-4",
-            item.done ? "text-done" : item.kind === 4 ? "opacity-80" : "font-medium text-today")}>
+          {showTime && <span className={cn("flex items-center gap-1 font-mono text-2xs leading-4", item.done ? "text-done" : "text-muted")}>
             <span className="tabular truncate">{range}</span>
             {item.recurring && <Repeat size={11} aria-hidden className="shrink-0" />}
-          </span>
+          </span>}
         </span>
-        {resizable && <span aria-hidden className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+        {resizable && <span aria-hidden className={cn("absolute inset-x-0 bottom-0 cursor-ns-resize", edge)}
           onPointerDown={(e) => begin(e, item, date, "bottom")} />}
       </div>
     );
@@ -295,25 +307,19 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
             const today = d.date === todayIso();
             const wd = dt.toLocaleDateString([], { weekday: "short" });
             return (
-              <div key={d.date} className="px-1 pb-2 pt-1">
-                <div aria-current={today ? "date" : undefined}
-                  className={cn("flex items-center gap-2 rounded-[12px] px-2 py-1.5",
-                    today ? "bg-today text-on-today shadow-card" : "text-ink")}>
-                  <span className="tabular text-2xl font-bold leading-none">{dt.getDate()}</span>
-                  <span className="min-w-0 leading-tight">
-                    <span className={cn("block text-xs font-bold", !today && "text-ink-2")}>{today ? "Today" : wd}</span>
-                    {today && <span className="block text-xs font-semibold opacity-85">
-                      {wd} · <span className="tabular">{fmtTime(nowMin)}</span></span>}
-                  </span>
-                  <span className="ml-auto"><DayRing items={d.items} lit={today} /></span>
+              <div key={d.date} className="px-1 pb-1">
+                <div aria-current={today ? "date" : undefined} className="flex h-8 items-center gap-1.5 px-1.5">
+                  <span className={cn("text-xs", today ? "font-semibold text-today" : "text-muted")}>{wd}</span>
+                  <span className={cn("tabular font-mono text-sm", today ? "font-bold text-today underline decoration-2 underline-offset-[5px]" : "font-medium text-ink")}>{dt.getDate()}</span>
+                  <span className="ml-auto"><DayRing items={d.items} lit={false} /></span>
                 </div>
               </div>
             );
           })}
         </div>
         {/* no lines anywhere: the anytime band is a soft fill, hours are spacing and their labels */}
-        <div className="mb-2 grid rounded-[12px] bg-paper-2/60" style={{ gridTemplateColumns: cols }}>
-          <div className="py-2.5 pr-2 text-right text-xs font-semibold leading-tight text-muted">Anytime</div>
+        <div className="mb-1 grid border-y border-line" style={{ gridTemplateColumns: cols }}>
+          <div className="py-1.5 pr-2 text-right text-2xs leading-tight text-muted">Anytime</div>
           {days.map((d) => <AllDay key={d.date} day={d} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle}
             narrow={days.length > 5} today={d.date === todayIso()} />)}
         </div>
@@ -322,34 +328,29 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
           <div className="grid" style={{ gridTemplateColumns: cols }}>
             {/* the hour labels are a handle: drag down to make hours taller, up to fit more of the day */}
             <div onPointerDown={stretch} title={onZoom ? "Drag up or down to change the hour height" : undefined}
-              className={cn(onZoom && "cursor-row-resize touch-none select-none rounded-[8px] hover:bg-paper-2/70")}>
+              className={cn(onZoom && "cursor-row-resize touch-none select-none rounded-row hover:bg-paper-2/70")}>
               {hours.map((h) => (
-                <div key={h} className="pr-2 text-right text-xs font-medium text-muted" style={{ height: HOUR }}>
+                <div key={h} className="pr-2 text-right font-mono text-2xs text-muted" style={{ height: HOUR }}>
                   <span className="tabular relative -top-2">{h === startH ? "" : fmtHour(h)}</span></div>
               ))}
             </div>
             {days.map((d, di) => (
               <div key={d.date} ref={(el) => { columns.current[di] = el; }}
-                className={cn("relative", d.date === todayIso() && "rounded-[12px] bg-today-soft/30")}>
-                {d.date === todayIso() && nowMin / 60 > startH && (
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 rounded-t-[12px] bg-today-soft/45"
-                    style={{ height: (Math.min(nowMin / 60, endH) - startH) * HOUR }} />)}
+                className="relative border-l border-line">
                 {hours.map((h) => (
-                  <div key={h} style={{ height: HOUR }}>
+                  <div key={h} className="border-t border-line/60" style={{ height: HOUR }}>
                     {[0, 30].map((mm) => (
                       <button key={mm} aria-label={`Schedule on ${d.date} at ${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`}
                         title={`Add at ${fmtTime(h * 60 + mm)}`}
                         onClick={() => onSlot(d.date, `${String(h).padStart(2, "0")}:${mm ? "30" : "00"}`)}
-                        className="block w-full rounded-[8px] hover:bg-paper-2/80" style={{ height: HOUR / 2 }} />
+                        className="block w-full cursor-pointer hover:bg-paper-2/80" style={{ height: HOUR / 2 }} />
                     ))}
                   </div>
                 ))}
                 {d.date === todayIso() && nowMin / 60 >= startH && nowMin / 60 <= endH && (
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-today"
-                    style={{ top: (nowMin / 60 - startH) * HOUR }}>
-                    <span className="tabular absolute -top-[10px] right-1 rounded-full bg-today px-1.5 text-xs font-bold leading-[18px] text-on-today shadow-card">
-                      {fmtTime(nowMin)}</span>
-                    <span className="absolute -left-[5px] -top-[6px] h-2.5 w-2.5 rounded-full bg-today ring-2 ring-surface" /></div>
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t border-today"
+                    style={{ top: (nowMin / 60 - startH) * HOUR }} title={fmtTime(nowMin)}>
+                    <span className="absolute -left-[4px] -top-[4px] h-2 w-2 rounded-full bg-today" /></div>
                 )}
                 {layout(d.items, hourPx).map(({ item, lane, lanes }) => {
                   const moving = drag?.moved && drag.item.id === item.id;
@@ -373,7 +374,7 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
             keepH(Math.max(240, (gridH ?? scroller.current?.clientHeight ?? 500) + (e.key === "ArrowDown" ? 40 : -40)));
           }}
           className="group flex h-4 cursor-row-resize items-center justify-center">
-          <span className="h-1 w-12 rounded-full bg-line transition-colors group-hover:bg-line-strong group-focus-visible:bg-today" /></div>
+          <span className="h-1 w-12 rounded-full bg-line transition-colors group-hover:bg-line-strong group-focus-visible:bg-accent" /></div>
       </div>
     </div>
   );

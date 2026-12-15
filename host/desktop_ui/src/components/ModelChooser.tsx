@@ -65,7 +65,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
           {busyWith === rec.name
             ? <span className="ml-auto flex items-center gap-1.5 text-xs text-muted"><Loader2 size={13} className="animate-spin" aria-hidden />
                 {d.pull.percent ?? 0}%</span>
-            : <Button size="sm" variant="primary" className="ml-auto" disabled={!running || pulling}
+            : <Button size="sm" variant="secondary" className="ml-auto" disabled={!running || pulling}
                 title={!running ? "Install Ollama first" : undefined} onClick={() => void download(rec.name)}>
                 <Download size={13} aria-hidden /> Download &amp; use</Button>}
         </div>

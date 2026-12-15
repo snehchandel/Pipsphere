@@ -13,7 +13,10 @@ const PLANNING_LABEL: Record<Activity, string> = {
 };
 import { Button } from "../components/ui/button";
 import { Pill } from "../components/ui/pill";
-import { Badge, Card, CardTitle, Empty, Input, PageHeader, Textarea } from "../components/ui/primitives";
+import { Badge, Empty, Input, Textarea } from "../components/ui/primitives";
+import { Segmented } from "../components/ui/controls";
+import { cn } from "../lib/utils";
+import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 
 // Live statuses from a voice capture on the device (typed dumps never show a badge here).
 const DEVICE_VOICE = new Set(["LISTENING", "TRANSCRIBING", "STT_ERROR", "EMPTY"]);
@@ -54,7 +57,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
           <p className="mb-1 text-xs font-semibold text-muted">Scheduled</p>
           <ul className="space-y-1.5">
             {plan.scheduled.map((s, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-2 text-sm">
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-control bg-paper-2 px-3 py-2 text-sm">
                 <Pill kind={s.kind === "ALARM" ? "alarm" : s.kind === "REMINDER" ? "reminder" : "task"}>{s.kind[0] + s.kind.slice(1).toLowerCase()}</Pill>
                 <span className="flex-1 font-medium">{s.title}</span>
                 <span className="tabular text-xs text-muted">{s.due_local?.replace("T", " ") ?? s.when_text}</span>
@@ -114,31 +117,32 @@ export default function VoiceView() {
   };
   return (
     <>
-      <PageHeader title="Brain Dump" subtitle={pip.known ? "Type or hold KEY on PIP. Review the plan before anything is saved."
-        : "Type what's on your mind. Review the plan before anything is saved."} />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card aria-label="Brain dump input">
-          <CardTitle aside={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="accent"><Mic size={12} aria-hidden />
-            {DEVICE_VOICE_COPY[voice.status]}</Badge> : null}>
-            What's on your mind?</CardTitle>
+      <TopBar title="Brain Dump" tip={pip.known ? "Type or hold KEY on PIP. Review the plan before anything is saved."
+        : "Type what's on your mind. Review the plan before anything is saved."}
+        meta={voice && DEVICE_VOICE.has(voice.status) ? DEVICE_VOICE_COPY[voice.status] : undefined}
+        primary={plan && result && !busy
+          ? <Button variant="primary" disabled={committed} onClick={() => void accept()}>
+            <CheckCheck size={14} aria-hidden /> {committed ? "Saved" : "Accept all"}</Button>
+          : <Button variant="primary" disabled={busy || !text.trim()} onClick={() => void parse()}>
+            <Sparkles size={14} aria-hidden /> Break it down</Button>} />
+      <div className={cn("grid items-start gap-3", (busy || (plan && result)) && "lg:grid-cols-2")}>
+        <Panel aria-label="Brain dump input">
+          <PanelHeader title="What's on your mind?" actions={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="accent"><Mic size={12} aria-hidden />
+            {DEVICE_VOICE_COPY[voice.status]}</Badge> : null} />
           <label htmlFor="dump-text" className="sr-only">Brain dump text</label>
           <Textarea id="dump-text" rows={6} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="Everything in your head, in any order. PIP picks one lane and parks the rest." />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <div role="radiogroup" aria-label="What is it about?" className="flex flex-wrap gap-1">
-              {ACTIVITIES.map(([id, label]) => (
-                <Button key={id} size="sm" role="radio" aria-checked={activity === id}
-                  variant={activity === id ? "primary" : "outline"} onClick={() => setActivity(id)}>{label}</Button>))}
-            </div>
-            <Button variant="accent" disabled={busy || !text.trim()} onClick={() => void parse()}>
-              {busy ? <><Loader2 size={16} aria-hidden className="animate-spin" /> Breaking it down…</>
-                : <><Sparkles size={16} aria-hidden /> Break it down</>}</Button>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Segmented label="What is it about?" value={activity} onChange={setActivity}
+              options={ACTIVITIES.map(([id, label]) => ({ value: id, label }))} />
+            {plan && result && !busy && <Button variant="secondary" size="sm" disabled={!text.trim()} onClick={() => void parse()}>
+              <Sparkles size={13} aria-hidden /> Break it down again</Button>}
           </div>
-          <div className="mt-6"><CardTitle id="recent-title">Recent sessions</CardTitle></div>
+          <PanelHeader id="recent-title" title="Recent sessions" count={sessions.length || undefined} className="mt-3" />
           {sessions.length === 0 ? <Empty>No sessions yet.</Empty> : (
-            <ul className="space-y-1.5" aria-labelledby="recent-title">
+            <ul className="space-y-1" aria-labelledby="recent-title">
               {sessions.slice(0, 6).map((s) => (
-                <li key={s.id} className="rounded-xl bg-paper-2 px-3 py-2 text-sm">
+                <li key={s.id} className="rounded-row bg-paper-2 px-2 py-1.5 text-sm">
                   <div className="flex items-center gap-2"><Badge>{s.status.toLowerCase()}</Badge>
                     <span className="text-xs text-muted">{s.planner_mode}</span></div>
                   <p className="mt-1 line-clamp-2">{s.transcript}</p>
@@ -146,29 +150,27 @@ export default function VoiceView() {
               ))}
             </ul>
           )}
-        </Card>
-        <Card aria-label="Parsed plan">
-          <CardTitle aside={result && <Badge>{result.planner_mode}</Badge>}>Parsed plan</CardTitle>
-          {busy ? (
-            <div role="status" className="flex items-center gap-3 rounded-lg bg-accent-soft px-4 py-5 text-sm text-accent-ink">
-              <Loader2 size={18} aria-hidden className="shrink-0 animate-spin" />
+        </Panel>
+        {(busy || (plan && result)) && <Panel aria-label="Parsed plan">
+          <PanelHeader title="Parsed plan" actions={result && !busy && <Badge>{result.planner_mode}</Badge>} />
+          {busy || !plan || !result ? (
+            <div role="status" className="flex items-center gap-3 rounded-row bg-paper-2 px-3 py-3 text-sm">
+              <Loader2 size={16} aria-hidden className="shrink-0 animate-spin text-muted" />
               <p><span className="font-semibold">Kimi is reading your brain dump…</span> The plan appears here in about
                 20–40 seconds. Nothing is saved until you accept it.</p>
             </div>
-          ) : !plan || !result ? <Empty>Your plan will appear here for review.</Empty> : (
+          ) : (
             <>
               <p className="mb-3 text-sm text-muted">Transcript: “{result.transcript}”</p>
               <PlanEditor plan={plan} onChange={setPlan} />
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button variant="primary" disabled={committed} onClick={() => void accept()}>
-                  <CheckCheck size={16} aria-hidden /> {committed ? "Saved" : "Accept all"}</Button>
-                <Button onClick={() => { setText(`${text}\n`); document.getElementById("dump-text")?.focus(); }}>Edit text</Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => { setText(`${text}\n`); document.getElementById("dump-text")?.focus(); }}>Edit text</Button>
                 <Button variant="ghost" onClick={() => setText(`${text} — I mean: `)}>
                   <HelpCircle size={16} aria-hidden /> Request clarification</Button>
               </div>
             </>
           )}
-        </Card>
+        </Panel>}
       </div>
     </>
   );

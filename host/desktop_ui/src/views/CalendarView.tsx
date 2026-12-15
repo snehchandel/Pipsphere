@@ -1,5 +1,5 @@
-import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Filter, MapPin, Minus, PanelRightClose,
-  PanelRightOpen, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Repeat, Users, Check, ChevronDown, ChevronLeft, ChevronRight, Filter, MapPin, PanelRightClose,
+  PanelRightOpen, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -8,14 +8,17 @@ import type { CalItem, DayItems, MadeItem, Tag } from "../api/types";
 import { MadeNotice } from "../components/MadeNotice";
 import { CreateBar, lastKind, NewItemPanel, type NewKind } from "../components/CalendarCreate";
 import { TagEditor } from "../components/TaskPanel";
-import { HOUR_MAX, HOUR_MIN, HOUR_PX, KindMark, TimeGrid } from "../components/TimeGrid";
+import { HOUR_PX, KindMark, TimeGrid } from "../components/TimeGrid";
 import type { CalChange } from "../components/TimeGrid";
 import { Button } from "../components/ui/button";
 import { Pill, PILL_OF_KIND } from "../components/ui/pill";
-import { Badge, Card, Input, Label, Select, Textarea } from "../components/ui/primitives";
-import { homeOf, hrefOf, meetingHref } from "../lib/links";
+import { Badge, Input, Label, Select, Textarea } from "../components/ui/primitives";
+import { ListRow } from "../components/ui/listrow";
+import { Panel, TopBar } from "../components/ui/shell";
+import { homeOf, hrefOf } from "../lib/links";
 import { cn, todayIso } from "../lib/utils";
-import { TagChips } from "./TasksView";
+import { formatDate, formatTime } from "../lib/format";
+import { Checkbox, DateInput, IconButton, KindCheck, TimeInput } from "../components/ui/controls";
 
 /* The view: one day, 2-6 days, a week, 2-6 weeks (as a month-style grid) or a month. Kept as "day", "days-3",
    "week", "weeks-2", "month". */
@@ -98,29 +101,29 @@ function ViewMenu({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
     return () => { window.removeEventListener("pointerdown", out); window.removeEventListener("keydown", esc); };
   }, [open]);
   const choose = (m: Mode) => { onMode(m); setOpen(false); setSub(null); };
-  const item = "flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-left text-sm font-semibold";
+  const item = "flex w-full items-center gap-2 rounded-row px-3 py-2 text-left text-sm font-semibold";
   const row = (m: Mode, label: string) => (
     <button key={m} type="button" role="menuitemradio" aria-checked={mode === m} onClick={() => choose(m)}
       onPointerEnter={() => setSub(null)}
-      className={cn(item, mode === m ? "bg-today-soft text-today" : "text-ink hover:bg-paper-2")}>
+      className={cn(item, mode === m ? "bg-accent-soft font-semibold text-ink" : "text-ink hover:bg-paper-2")}>
       <span className="flex-1">{label}</span>{mode === m && <Check size={14} aria-hidden />}</button>);
   const group = (key: "days" | "weeks", label: string, ns: number[]) => (
     <div key={key} className="relative" onPointerEnter={() => setSub(key)}>
       <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub === key} onClick={() => setSub(sub === key ? null : key)}
-        className={cn(item, mode.startsWith(`${key}-`) ? "bg-today-soft text-today" : "text-ink hover:bg-paper-2", sub === key && "bg-paper-2")}>
+        className={cn(item, mode.startsWith(`${key}-`) ? "bg-accent-soft font-semibold text-ink" : "text-ink hover:bg-paper-2", sub === key && "bg-paper-2")}>
         <span className="flex-1">{label}</span><ChevronRight size={14} aria-hidden /></button>
       {sub === key && (
-        <div role="menu" aria-label={label} className="absolute left-full top-0 ml-1 w-36 rounded-[12px] bg-surface p-1 shadow-raised ring-1 ring-line">
+        <div role="menu" aria-label={label} className="absolute left-full top-0 ml-1 w-36 rounded-row bg-surface p-1 shadow-raised ring-1 ring-line">
           {ns.map((n) => row(`${key}-${n}`, `${n} ${key}`))}
         </div>)}
     </div>);
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`View: ${modeLabel(mode)}`} onClick={() => setOpen((v) => !v)}
-        className="flex h-9 items-center gap-2 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-paper-2">
+        className="flex h-9 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-paper-2">
         {modeLabel(mode)}<ChevronDown size={15} aria-hidden className={cn("text-muted transition-transform", open && "rotate-180")} /></button>
       {open && (
-        <div role="menu" aria-label="View" className="absolute right-0 top-11 z-50 w-44 rounded-[12px] bg-surface p-1 shadow-raised ring-1 ring-line">
+        <div role="menu" aria-label="View" className="absolute right-0 top-11 z-50 w-44 rounded-row bg-surface p-1 shadow-raised ring-1 ring-line">
           {row("day", "Day")}
           {group("days", "Days", DAYS_N)}
           {row("week", "Week")}
@@ -136,13 +139,13 @@ function FilterMenu({ others, onOthers }: { others: boolean; onOthers: (v: boole
   return (
     <details className="relative">
       <summary aria-label="Filters" title="Filters"
-        className={cn("grid h-9 w-9 cursor-pointer list-none place-items-center rounded-[10px] border border-line-strong bg-surface hover:bg-paper-2 [&::-webkit-details-marker]:hidden",
+        className={cn("grid h-9 w-9 cursor-pointer list-none place-items-center rounded-control border border-line-strong bg-surface hover:bg-paper-2 [&::-webkit-details-marker]:hidden",
           others ? "text-today" : "text-ink-2")}><Filter size={15} aria-hidden /></summary>
-      <div className="absolute right-0 top-11 z-50 w-64 rounded-[12px] bg-surface p-3 shadow-raised ring-1 ring-line">
+      <div className="absolute right-0 top-11 z-50 w-64 rounded-row bg-surface p-3 shadow-raised ring-1 ring-line">
         <p className="mb-2 text-xs font-semibold text-muted">Show on the calendar</p>
         <label className="flex items-start gap-2 text-sm text-ink" title="Action items from meetings that belong to other people">
-          <input type="checkbox" className="mt-1" aria-label="Show other people's action items from meetings" checked={others}
-            onChange={(e) => onOthers(e.target.checked)} />
+          <Checkbox label="Show other people's action items from meetings" checked={others}
+            onChange={(checked: boolean) => onOthers(checked)} />
           <span>Others' meeting items<span className="block text-xs text-muted">Action items from meetings that belong to other people</span></span>
         </label>
       </div>
@@ -171,8 +174,8 @@ function EventEditor({ item, date, onDone }: { item: CalItem; date: string; onDo
   };
   const lengths = Array.from(new Set([15, 30, 45, 60, 90, 120, 180, 240, mins])).sort((a, b) => a - b);
   return (
-    <section aria-label={`Edit ${item.title}`} className="rounded-[14px] bg-paper-2 p-4
-      max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:bg-surface max-xl:shadow-xl">
+    <section aria-label={`Edit ${item.title}`} className="rounded-row bg-paper-2 p-4
+      ">
       <div className="mb-2 flex items-center gap-2">
         <p className="text-xs font-semibold text-muted">Editing</p>
         <Pill kind="event">Event</Pill>
@@ -182,9 +185,9 @@ function EventEditor({ item, date, onDone }: { item: CalItem; date: string; onDo
       <Label htmlFor="ev-title">Name</Label>
       <Input id="ev-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <div><Label htmlFor="ev-date">Date</Label><Input id="ev-date" type="date" value={d} onChange={(e) => setD(e.target.value)} /></div>
+        <div><Label htmlFor="ev-date">Date</Label><DateInput id="ev-date" value={d} onChange={(e) => setD(e.target.value)} /></div>
         <div><Label htmlFor="ev-time" title="Blank = all day">Time</Label>
-          <Input id="ev-time" type="time" value={t} onChange={(e) => setT(e.target.value)} /></div>
+          <TimeInput id="ev-time" value={t} onChange={(e) => setT(e.target.value)} /></div>
       </div>
       {t && (
         <div className="mt-2"><Label htmlFor="ev-len">Length</Label>
@@ -198,7 +201,7 @@ function EventEditor({ item, date, onDone }: { item: CalItem; date: string; onDo
       <Label htmlFor="ev-note" className="mt-2 block">Note</Label>
       <Textarea id="ev-note" rows={3} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={() => void save()}>Save</Button>
+        <Button size="sm" variant="secondary" onClick={() => void save()}>Save</Button>
         {t && <Button size="sm" onClick={() => setT("")}>Make all day</Button>}
         <Button size="sm" variant="danger" className="ml-auto" aria-label={`Delete ${item.title}`}
           onClick={async () => { await run(() => api.deleteEvent(item.id)); onDone(); }}><Trash2 size={14} aria-hidden /> Delete</Button>
@@ -226,8 +229,8 @@ function MeetingItemEditor({ item, date, onDone, onMade }: { item: CalItem; date
     onDone();
   };
   return (
-    <section aria-label={`Decide ${item.title}`} className="rounded-[14px] border border-dashed border-line-strong bg-paper-2 p-4
-      max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:shadow-xl">
+    <section aria-label={`Decide ${item.title}`} className="rounded-row border border-dashed border-line-strong bg-paper-2 p-4
+      ">
       <div className="mb-1 flex items-center gap-2">
         <p className="text-xs font-semibold text-muted">From a meeting</p>
         {item.mine ? <Badge tone="ok">yours</Badge> : item.owner ? <Badge>{item.owner}</Badge> : <Badge>no owner</Badge>}
@@ -237,11 +240,11 @@ function MeetingItemEditor({ item, date, onDone, onMade }: { item: CalItem; date
       <p className="mb-1 break-words font-semibold leading-snug">{item.title}</p>
       <p className="mb-3 text-xs text-muted">{item.meeting}{item.exact === false ? " · approximate date" : ""}</p>
       <div className="grid grid-cols-2 gap-2">
-        <div><Label htmlFor="mi-date">Date</Label><Input id="mi-date" type="date" value={d} onChange={(e) => setD(e.target.value)} /></div>
-        <div><Label htmlFor="mi-time">Time (optional)</Label><Input id="mi-time" type="time" value={t} onChange={(e) => setT(e.target.value)} /></div>
+        <div><Label htmlFor="mi-date">Date</Label><DateInput id="mi-date" value={d} onChange={(e) => setD(e.target.value)} /></div>
+        <div><Label htmlFor="mi-time">Time (optional)</Label><TimeInput id="mi-time" value={t} onChange={(e) => setT(e.target.value)} /></div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={() => void make("task")}>Make task</Button>
+        <Button size="sm" variant="secondary" onClick={() => void make("task")}>Make task</Button>
         <Button size="sm" onClick={() => void make("reminder")}>Make reminder</Button>
         <Button size="sm" onClick={() => void make("park")}>Park</Button>
         {(d !== date || t !== item.hhmm) && <Button size="sm" variant="ghost" onClick={async () => {
@@ -290,8 +293,8 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
     onDone();
   };
   return (
-    <section aria-label={`Edit ${item.title}`} className="rounded-[14px] bg-paper-2 p-4
-      max-xl:fixed max-xl:inset-x-4 max-xl:bottom-4 max-xl:z-40 max-xl:mx-auto max-xl:max-w-lg max-xl:bg-surface max-xl:shadow-xl">
+    <section aria-label={`Edit ${item.title}`} className="rounded-row bg-paper-2 p-4
+      ">
       <div className="mb-1 flex items-center gap-2">
         <p className="text-xs font-semibold text-muted">Editing</p>
         <Pill kind={PILL_OF_KIND[item.kind] ?? "neutral"}>{KIND[item.kind]}</Pill>
@@ -304,19 +307,19 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
       <p className="mb-1 break-words font-semibold leading-snug">{item.title}</p>
       <p className="tabular mb-3 text-xs text-muted">
         {new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
-        {item.hhmm ? ` · ${item.hhmm}` : " · anytime"}{item.kind !== 2 ? ` · ${item.duration_min} min` : ""}</p>
+        {item.hhmm ? ` · ${formatTime(item.hhmm)}` : " · anytime"}{item.kind !== 2 ? ` · ${item.duration_min} min` : ""}</p>
       {item.kind === 4 ? (
         <p className="text-sm text-muted">{item.location ? `${item.location}. ` : ""}From your phone calendar. Edit it there. PIP reads it back on the next sync.</p>
       ) : item.kind === 2 ? (
         <div className="flex items-center justify-between gap-2 text-sm text-muted">
-          <span>{item.recurring ? "Weekly alarm" : "Alarm"} at <span className="tabular">{item.hhmm}</span></span>
+          <span>{item.recurring ? "Weekly alarm" : "Alarm"} at <span className="tabular">{formatTime(item.hhmm)}</span></span>
           <Button size="sm" onClick={() => nav(hrefOf(item))}>Edit in Alarms</Button></div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <div><Label htmlFor="ed-date">Date</Label><Input id="ed-date" type="date" value={d} onChange={(e) => setD(e.target.value)} /></div>
+            <div><Label htmlFor="ed-date">Date</Label><DateInput id="ed-date" value={d} onChange={(e) => setD(e.target.value)} /></div>
             <div><Label htmlFor="ed-time" title={item.kind === 0 ? "Blank = anytime" : undefined}>Time</Label>
-              <Input id="ed-time" type="time" value={t} onChange={(e) => setT(e.target.value)} /></div>
+              <TimeInput id="ed-time" value={t} onChange={(e) => setT(e.target.value)} /></div>
           </div>
           <Label htmlFor="ed-note" className="mt-3 block">Note</Label>
           <Textarea id="ed-note" rows={3} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)}
@@ -324,7 +327,7 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
           <Label htmlFor="ed-tags" className="mt-3 block">Tags</Label>
           <TagEditor id="ed-tags" value={tags} onChange={setTags} all={allTags} />
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={() => void save()}>Save</Button>
+            <Button size="sm" variant="secondary" onClick={() => void save()}>Save</Button>
             {item.kind === 0 && t && <Button size="sm" onClick={() => setT("")}>Make anytime</Button>}
             <Button size="sm" aria-label={item.done ? `Mark ${item.title} not done` : `Mark ${item.title} done`}
               onClick={() => void mark(!item.done)}>{item.done ? "Mark not done" : "Mark done"}</Button>
@@ -362,17 +365,11 @@ export default function CalendarView() {
     const n = params.get("new");
     return n === "event" || n === "task" || n === "reminder" || n === "alarm" ? n : null;
   });
-  // the size of the calendar: the hours' height (zoom) and the side panel's width, both kept
+  // the side panel's width is kept; the hours have one fixed height (DESIGN v3 §8 Calendar: no zoom)
   const stored = (k: string, d: number, lo: number, hi: number) => {
     const v = Number(localStorage.getItem(k));
     return Number.isFinite(v) && v >= lo && v <= hi ? v : d;
   };
-  const [hourPx, setHourPxState] = useState(() => stored("pip.calendar.hour", HOUR_PX, HOUR_MIN, HOUR_MAX));
-  const setHourPx = useCallback((v: number) => {
-    const px = Math.min(HOUR_MAX, Math.max(HOUR_MIN, Math.round(v)));
-    setHourPxState(px);
-    try { localStorage.setItem("pip.calendar.hour", String(px)); } catch { /* not kept */ }
-  }, []);
   const [panelW, setPanelW] = useState(() => stored("pip.calendar.panel", 360, 280, 560));
   // the side panel opens only when asked: the bar's New, an item clicked, or the day list button
   const [panelOn, setPanelOn] = useState(false);
@@ -456,67 +453,45 @@ export default function CalendarView() {
   const done = (sel?.items ?? []).filter((i) => i.done);
   const side = panelOn || !!creating || !!editing;
   const row = (i: CalItem) => (
-    <li key={i.id} className={cn("group flex items-start gap-3 rounded-[10px] px-2 py-2 hover:bg-paper-2",
-      picked?.item.id === i.id && "bg-paper-2 ring-2 ring-ink")}>
-      <span className="mt-0.5"><KindMark item={i} size={18}
-        onToggle={i.kind === 0 || i.kind === 1 ? () => void setDone(i, selected, !i.done) : undefined} /></span>
-      <button type="button" onClick={() => { setCreating(null); setPicked({ item: i, date: selected }); }} className="min-w-0 flex-1 text-left">
-        <span className={cn("block text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere]",
-          i.done && "text-done line-through")}>{i.title}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-          <span className="tabular">{i.hhmm || "Anytime"}</span>
-          <Pill kind={PILL_OF_KIND[i.kind] ?? "neutral"} to={i.kind !== 4 ? hrefOf(i, selected) : undefined}>{KIND[i.kind]}</Pill>
-          {i.recurring && <Pill kind="repeat" />}
-          {i.kind === 3 && i.meeting && <Pill kind="meeting" icon={false} to={meetingHref(i.meeting_id, i.meeting)}
-            title={`Open the meeting ${i.meeting}`} className="max-w-[12rem]">{i.meeting}</Pill>}
-          <TagChips tags={i.tags} />
-        </span>
-        {i.note && <span className="mt-1 line-clamp-2 block text-xs leading-snug text-muted">{i.note}</span>}
-      </button>
-      {i.kind !== 4 && <button type="button" onClick={() => nav(hrefOf(i, selected))} aria-label={`Open ${i.title} in ${homeOf(i.kind)}`}
-        title={`Open in ${homeOf(i.kind)}`} className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-muted opacity-0
-          transition-opacity hover:bg-surface hover:text-ink group-hover:opacity-100 focus-visible:opacity-100">
-        <ArrowUpRight size={15} aria-hidden /></button>}
-    </li>);
+    <ListRow key={i.id} selected={picked?.item.id === i.id} done={i.done}
+      check={i.kind === 0 || i.kind === 1
+        ? <KindCheck kind={i.kind === 1 ? "reminder" : "task"} checked={i.done} important={i.kind === 0 && (i.priority ?? 0) > 0}
+            label={i.done ? `Mark ${i.title} not done` : `Mark ${i.title} done`} onChange={() => void setDone(i, selected, !i.done)} />
+        : <KindMark item={i} size={15} />}
+      title={i.title} titleText={i.note ? `${i.title}\n${i.note}` : i.title}
+      onOpen={() => { setCreating(null); setPicked({ item: i, date: selected }); }}
+      tags={i.tags?.map((t) => t.name)} icons={[i.recurring && { icon: Repeat, label: "Repeats" },
+        i.kind === 3 && !!i.meeting && { icon: Users, label: `From the meeting ${i.meeting}` }]}
+      time={i.hhmm ? formatTime(i.hhmm) : ""}
+      actions={i.kind !== 4 ? <IconButton label={`Open ${i.title} in ${homeOf(i.kind)}`} title={`Open in ${homeOf(i.kind)}`}
+        onClick={() => nav(hrefOf(i, selected))}><ArrowUpRight size={14} aria-hidden /></IconButton> : undefined} />);
+  const counts = [0, 1, 2, 3, 4].map((k) => {
+    const n = open.filter((i) => i.kind === k).length;
+    return n ? `${n} ${["task", "reminder", "alarm", "to decide", "event"][k]}${n === 1 || k === 3 ? "" : "s"}` : "";
+  }).filter(Boolean).join(" · ");
   return (
     <>
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="page-title">{rangeTitle(mode, anchor, start, count)}</h1>
-          <p className="mt-1 text-base text-muted">
-            {mode !== "month" && `${new Date(`${start}T12:00:00`).getFullYear()}, Week ${weekNo(start)}${count > 7 ? `–${weekNo(addDays(start, count - 1))}` : ""} · `}
-            {state?.timezone ?? "Local time"} (UTC{offset >= 0 ? "+" : ""}{offset})</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Calendar range">
-          {!isGrid(mode) && (
-            <div role="group" aria-label="Calendar size" className="flex h-9 items-center rounded-[10px] border border-line-strong bg-surface"
-              title="Hour height (Ctrl + mouse wheel over the calendar works too)">
-              <button type="button" aria-label="Smaller hours" disabled={hourPx <= HOUR_MIN} onClick={() => setHourPx(hourPx / 1.2)}
-                className="grid h-full w-8 place-items-center rounded-l-[10px] text-ink-2 hover:bg-paper-2 disabled:opacity-40"><Minus size={14} aria-hidden /></button>
-              <button type="button" aria-label="Reset the size" onClick={() => setHourPx(HOUR_PX)}
-                className="tabular h-full min-w-12 px-1 text-xs font-semibold text-ink-2 hover:bg-paper-2">{Math.round((hourPx / HOUR_PX) * 100)}%</button>
-              <button type="button" aria-label="Bigger hours" disabled={hourPx >= HOUR_MAX} onClick={() => setHourPx(hourPx * 1.2)}
-                className="grid h-full w-8 place-items-center rounded-r-[10px] text-ink-2 hover:bg-paper-2 disabled:opacity-40"><Plus size={14} aria-hidden /></button>
-            </div>)}
-          <div className="flex items-center gap-1">
-            <Button size="icon" variant="ghost" aria-label="Previous" onClick={() => setAnchor(stepFrom(mode, anchor, -1))}><ChevronLeft size={18} /></Button>
-            <Button size="sm" onClick={() => { setAnchor(todayIso()); pickDay(todayIso()); }}>Today</Button>
-            <Button size="icon" variant="ghost" aria-label="Next" onClick={() => setAnchor(stepFrom(mode, anchor, 1))}><ChevronRight size={18} /></Button>
-          </div>
+      <TopBar title={rangeTitle(mode, anchor, start, count)}
+        meta={`${mode !== "month" ? `Week ${weekNo(start)}${count > 7 ? `–${weekNo(addDays(start, count - 1))}` : ""} · ` : ""}UTC${offset >= 0 ? "+" : ""}${offset}`}
+        tip={`${state?.timezone ?? "Local time"}. Click an empty hour to add something there; drag a card to move it, its edge to change its length.`}
+        primary={<CreateBar first={creating ?? lastKind()} onPick={(k) => { startNew(k, selected); window.setTimeout(() => document.getElementById("cal-title")?.focus(), 20); }} />}>
+        <div className="flex items-center gap-0.5" role="group" aria-label="Calendar range">
+          <IconButton label="Previous" onClick={() => setAnchor(stepFrom(mode, anchor, -1))}><ChevronLeft size={16} aria-hidden /></IconButton>
+          <Button size="sm" variant="ghost" onClick={() => { setAnchor(todayIso()); pickDay(todayIso()); }}>Today</Button>
+          <IconButton label="Next" onClick={() => setAnchor(stepFrom(mode, anchor, 1))}><ChevronRight size={16} aria-hidden /></IconButton>
           <ViewMenu mode={mode} onMode={setMode} />
           <FilterMenu others={others} onOthers={setOthers} />
-          {<button type="button" aria-pressed={side} aria-label={side ? "Close the side panel" : "Show the day's list"}
+          <IconButton label={side ? "Close the side panel" : "Show the day's list"} active={side} aria-pressed={side}
             title={side ? "Close the side panel (more room for the calendar)" : "Show the chosen day's items beside the calendar"}
-            onClick={() => { if (side) { setPanelOn(false); setCreating(null); setPicked(null); } else setPanelOn(true); }}
-            className="grid h-9 w-9 place-items-center rounded-[10px] border border-line-strong bg-surface text-ink-2 hover:bg-paper-2">
-            {side ? <PanelRightClose size={16} aria-hidden /> : <PanelRightOpen size={16} aria-hidden />}</button>}
+            onClick={() => { if (side) { setPanelOn(false); setCreating(null); setPicked(null); } else setPanelOn(true); }}>
+            {side ? <PanelRightClose size={15} aria-hidden /> : <PanelRightOpen size={15} aria-hidden />}</IconButton>
         </div>
-      </header>
+      </TopBar>
       {/* two panels: the calendar (the widest) and, beside it, the chosen day, the item being edited or the new one;
           drag the line between them to make either wider, or hide the side panel */}
       <div className="grid gap-0 xl:items-start" style={{ gridTemplateColumns: side && wide ? `minmax(0,1fr) 12px ${panelW}px` : "minmax(0,1fr)" }}>
         <div className="min-w-0">
-        <Card aria-label="Calendar grid" className="min-w-0 p-4">
+        <Panel aria-label="Calendar grid" className="min-w-0 p-2">
           {isGrid(mode) ? (
             <div>
               <div className="mb-1 grid grid-cols-7 gap-1.5">
@@ -533,10 +508,10 @@ export default function CalendarView() {
                   return (
                     <button key={d.date} onClick={() => pickDay(d.date)} onDoubleClick={() => startNew(creating ?? lastKind(), d.date, "")}
                       aria-pressed={selected === d.date} aria-label={`${dt.toDateString()}, ${d.items.length} items`}
-                      className={cn(mode === "month" ? "min-h-28" : nOf(mode) <= 2 ? "min-h-64" : nOf(mode) <= 3 ? "min-h-44" : "min-h-32", "rounded-[12px] p-2 text-left align-top transition-colors",
-                        selected === d.date ? "bg-paper-2 ring-2 ring-ink" : "hover:bg-paper-2", out && "opacity-40")}>
-                      <span className={cn("tabular inline-grid h-7 min-w-7 place-items-center rounded-full px-1 text-sm font-bold",
-                        today ? "bg-today text-on-today" : "text-ink")}>{dt.getDate()}</span>
+                      className={cn(mode === "month" ? "min-h-24" : nOf(mode) <= 2 ? "min-h-64" : nOf(mode) <= 3 ? "min-h-44" : "min-h-32", "cursor-pointer rounded-row border border-line p-1.5 text-left align-top transition-colors",
+                        selected === d.date ? "bg-accent-soft" : "hover:bg-paper-2", out && "opacity-40")}>
+                      <span className={cn("tabular inline-block px-1 font-mono text-xs",
+                        today ? "font-bold text-today underline decoration-2 underline-offset-4" : "font-medium text-ink-2")}>{dt.getDate()}</span>
                       <span className="mt-1 block space-y-1">
                         {d.items.slice(0, per).map((i) => (
                           <span key={i.id} title={i.title} className="flex min-w-0 items-center gap-1.5 text-xs leading-5">
@@ -553,13 +528,12 @@ export default function CalendarView() {
           ) : (
             <TimeGrid days={days} selectedId={picked?.item.id ?? null}
               onSelect={(item, date) => { setCreating(null); setPicked({ item, date }); pickDay(date); }}
-              hourPx={hourPx} onZoom={setHourPx} onChange={(c) => void change(c)}
+              hourPx={HOUR_PX} onChange={(c) => void change(c)}
               onToggle={(item, date) => void setDone(item, date, !item.done)}
               onSlot={(date, hhmm) => { startNew(creating ?? lastKind(), date, hhmm);
                 window.setTimeout(() => document.getElementById("cal-title")?.focus(), 20); }} />
           )}
-        </Card>
-        <CreateBar active={creating} onPick={(k) => startNew(k, selected)} />
+        </Panel>
         </div>
         {side && wide && <div role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabIndex={0} onPointerDown={resize}
           onKeyDown={(e) => {
@@ -569,34 +543,24 @@ export default function CalendarView() {
             try { localStorage.setItem("pip.calendar.panel", String(w)); } catch { /* not kept */ }
           }}
           className="group flex cursor-col-resize justify-center self-stretch">
-          <span className="my-6 w-1 rounded-full bg-transparent transition-colors group-hover:bg-line-strong group-focus-visible:bg-today" /></div>}
-        <aside aria-label="Day details" className={cn("scroll-soft min-w-0 max-xl:mt-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto",
+          <span className="my-6 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-line-strong group-focus-visible:bg-accent" /></div>}
+        <aside aria-label="Day details" className={cn("scroll-soft min-w-0 max-xl:mt-3 xl:sticky xl:top-0 xl:max-h-[calc(100vh-4.5rem)] xl:overflow-y-auto",
           !side && "hidden")}>
-          <Card aria-label="Selected day" className="p-4">
+          <Panel aria-label="Selected day" className="p-2">
             {creating && (
               <div className="mb-4">
                 <NewItemPanel kind={creating} onKind={setCreating} date={newDate} time={time} onClose={closeNew}
                   onDate={(d) => { setNewDate(d); setSelected(d); if (d < start || d >= addDays(start, count)) setAnchor(d); }}
                   onTime={setTime} onMade={() => { setTime(""); void load(); }} />
               </div>)}
-            <div className="mb-1 flex items-center gap-1">
-              <Button size="icon" variant="ghost" aria-label="Previous day" onClick={() => pickDay(addDays(selected, -1))}>
-                <ChevronLeft size={18} aria-hidden /></Button>
-              <h2 className="min-w-0 flex-1 text-center text-lg font-bold leading-tight">
+            <div className="flex h-8 items-center gap-1">
+              <IconButton label="Previous day" onClick={() => pickDay(addDays(selected, -1))}><ChevronLeft size={15} aria-hidden /></IconButton>
+              <h2 className="min-w-0 flex-1 truncate text-center text-sm font-semibold">
                 {selected === todayIso() ? "Today" : new Date(`${selected}T12:00:00`).toLocaleDateString([], { weekday: "long" })}
-                <span className="block text-xs font-semibold text-muted">
-                  {new Date(`${selected}T12:00:00`).toLocaleDateString([], { month: "long", day: "numeric" })}</span></h2>
-              <Button size="icon" variant="ghost" aria-label="Next day" onClick={() => pickDay(addDays(selected, 1))}>
-                <ChevronRight size={18} aria-hidden /></Button>
+                <span className="ml-2 font-mono text-xs font-normal text-muted">{formatDate(selected, "short")}</span></h2>
+              <IconButton label="Next day" onClick={() => pickDay(addDays(selected, 1))}><ChevronRight size={15} aria-hidden /></IconButton>
             </div>
-            {/* what is on the day, at a glance: one pill per kind with what is still open */}
-            <div className="mb-3 flex flex-wrap justify-center gap-1.5">
-              {[0, 1, 2, 3, 4].map((k) => {
-                const n = open.filter((i) => i.kind === k).length;
-                return n ? <Pill key={k} kind={PILL_OF_KIND[k] ?? "neutral"}>{n} {["task", "reminder", "alarm", "to decide", "event"][k]}{n === 1 || k === 3 ? "" : "s"}</Pill> : null;
-              })}
-              {open.length === 0 && <span className="text-xs text-muted">{done.length ? "All done." : "Nothing planned."}</span>}
-            </div>
+            <p className="mb-1 truncate px-2 text-center text-xs text-muted">{counts || (done.length ? "All done." : "Nothing planned.")}</p>
             {editing && !creating && (editing.item.kind === 4 && editing.item.external === false
               ? <EventEditor key={`${editing.item.id}|${editing.date}|${editing.item.hhmm}`} item={editing.item} date={editing.date} onDone={closeEditor} />
               : editing.item.kind === 3
@@ -605,19 +569,17 @@ export default function CalendarView() {
               : <ItemEditor key={`${editing.item.id}|${editing.date}|${editing.item.hhmm}`} item={editing.item}
                   date={editing.date} onDone={closeEditor} />)}
             {!editing && !creating && <MadeNotice made={made} onClose={closeMade} link={made.some((m) => m.as === "park")} />}
-            <ul className={cn("-mx-1 space-y-0.5 px-1", editing && "mt-3")} aria-label="Items on this day">
+            <ul className={cn(editing && "mt-2")} aria-label="Items on this day">
               {open.map((i) => row(i))}
             </ul>
             {done.length > 0 && (
               <div className="mt-2">
                 <button type="button" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}
-                  className="px-2 text-xs font-semibold text-muted hover:text-ink">
+                  className="h-7 cursor-pointer px-2 text-xs font-semibold text-muted hover:text-ink">
                   {showDone ? "Hide" : "Show"} done ({done.length})</button>
-                {showDone && <ul className="-mx-1 mt-1 space-y-0.5 px-1" aria-label="Done on this day">{done.map((i) => row(i))}</ul>}
+                {showDone && <ul aria-label="Done on this day">{done.map((i) => row(i))}</ul>}
               </div>)}
-            <p className="mt-4 text-xs leading-relaxed text-muted">Click a card or a name to edit it here. Drag a card to move it;
-              drag a task's top or bottom edge to change its length. Dashed cards are meeting items not decided yet.</p>
-          </Card>
+          </Panel>
         </aside>
       </div>
     </>

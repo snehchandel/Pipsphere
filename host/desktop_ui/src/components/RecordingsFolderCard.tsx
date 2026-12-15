@@ -5,6 +5,7 @@ import { useLive } from "../api/live";
 import type { MeetingSettings } from "../api/types";
 import { Button } from "./ui/button";
 import { Card, CardTitle, Input, Label } from "./ui/primitives";
+import { Checkbox } from "./ui/controls";
 
 /* Settings > Meetings: where meeting recordings are kept (a bigger drive, a synced folder...). New recordings go
    there; the ones already made can move along. */
@@ -36,10 +37,10 @@ export function RecordingsFolderCard() {
         <Button variant="ghost" onClick={() => void run(() => api.openFolder())} title="Show it in Explorer"><FolderOpen size={14} aria-hidden /> Open</Button>
       </div>
       <label className="mt-2 flex items-center gap-2 text-sm">
-        <input type="checkbox" aria-label="Also move the recordings I already have" checked={move} onChange={(e) => setMove(e.target.checked)} />
+        <Checkbox label="Also move the recordings I already have" checked={move} onChange={(checked: boolean) => setMove(checked)} />
         Also move the recordings I already have</label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="primary" disabled={!changed || !path.trim()} onClick={() => void save(path.trim())}>Save</Button>
+        <Button variant="secondary" disabled={!changed || !path.trim()} onClick={() => void save(path.trim())}>Save</Button>
         {m.recordings_dir_custom && <Button onClick={() => void save("")}>Back to the default folder</Button>}
       </div>
       {note && <p role="status" className="mt-2 text-sm text-ok">{note}</p>}

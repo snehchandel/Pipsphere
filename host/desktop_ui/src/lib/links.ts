@@ -1,3 +1,4 @@
+import { formatTime } from "./format";
 /* Every item opens in its home tab, deep-linked to that item (docs/design_audit.md): one map so Today, Upcoming,
    the Calendar's day panel, folder pages and search all link the same way. */
 
@@ -48,7 +49,7 @@ export function untilText(ms: number): string {
 export function clockOf(hhmm: string | null | undefined): string {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
   if (!m) return "";
-  return new Date(2000, 0, 1, Number(m[1]), Number(m[2])).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatTime(new Date(2000, 0, 1, Number(m[1]), Number(m[2])));
 }
 
 /** A local date (YYYY-MM-DD) + "HH:MM" as a Date. */

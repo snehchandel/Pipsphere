@@ -11,6 +11,7 @@ import { Button } from "./ui/button";
 import { Input, Label } from "./ui/primitives";
 import { Choice, Steps, Wizard } from "./ui/wizard";
 import type { WizardStep } from "./ui/wizard";
+import { Checkbox } from "./ui/controls";
 
 /* One wizard per way of connecting something to PIP. Each is opened from Settings > Connections (and from the
    Meetings record panel, the PIP device page and the first-run setup). Mount them only while open
@@ -125,7 +126,7 @@ export function AppWizard({ open, onOpenChange, onDone }: Open) {
       </div> },
     { title: "What may it do?", why: "Tick only what the app needs. Settings and the PIP board are never open to apps.",
       body: <div className="space-y-2">{Object.entries(info?.scopes ?? {}).map(([s, what]) => (
-        <label key={s} className="flex items-start gap-2"><input type="checkbox" className="mt-1" aria-label={s} checked={scopes.includes(s)} onChange={() => toggle(s)} />
+        <label key={s} className="flex items-start gap-2"><Checkbox label={s} checked={scopes.includes(s)} onChange={() => toggle(s)} />
           <span><b>{s}</b> <span className="text-muted">- {what}</span></span></label>))}</div>,
       canNext: scopes.length > 0,
       next: async () => {
@@ -213,7 +214,7 @@ export function WebhookWizard({ open, onOpenChange, onDone }: Open) {
       body: <div><Label htmlFor="wh-url">Address (https://…)</Label><Input id="wh-url" value={url} placeholder="https://example.com/pip" onChange={(e) => setUrl(e.target.value)} /></div>,
       canNext: /^https?:\/\/./.test(url.trim()) },
     { title: "Which events?", body: <div className="space-y-2">{Object.entries(info?.events ?? {}).map(([e, what]) => (
-      <label key={e} className="flex items-start gap-2"><input type="checkbox" className="mt-1" aria-label={e} checked={events.includes(e)} onChange={() => toggle(e)} />
+      <label key={e} className="flex items-start gap-2"><Checkbox label={e} checked={events.includes(e)} onChange={() => toggle(e)} />
         <span><b>{e}</b> <span className="text-muted">- {what}</span></span></label>))}</div>,
       canNext: events.length > 0,
       next: async () => {

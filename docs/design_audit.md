@@ -295,3 +295,53 @@ width, Windows contrast themes. These need a live board or more set-up.
 | `--grad-live` | `#c42318` → `#f24a00` (no text on it) | `#ff6a5c` → `#ff6a1f` | none | non-text: 3.65 : 1 on white |
 | `--grad-glow` | `#f24a00` at 10 % | `#ff6a1f` at 10 % | none | n/a |
 White text on pure `timer` orange is 3.65 : 1 (fails), so the light action gradient stops at `#d6300e`.
+
+## v3 redesign: after (15 Dec 2026)
+
+Built with the default for every open decision (D1–D10, ADR-069). Same method as the "before" above: the working
+tree's UI on the test host with the same fictional data, Playwright + Edge at 1920 × 1080, light and dark, blurred
+copies for the squint test.
+
+### Shell and code, measured
+| What | Before | After |
+|---|---|---|
+| Navigation | 212 px sidebar | 48 px rail (Ctrl+B: 200 px with a folded "Pinned and recent") |
+| Page header | ~90 px title block + a toolbar row | one 40 px top bar, the view's one primary on the right |
+| Ask PIP | floating pill over content | 380 px side panel that pushes the view, collapsed |
+| Notices | top-left, over the title | bottom-right region |
+| Panels | 26 px corners, 20–28 px padding | 12 px / 12 px (8 px for lists) |
+| Arbitrary radii `rounded-[Npx]` | 202 | 0 |
+| Native select / date-time / checkbox / audio controls | 41 / 29 / 26 / 4 | 0 / 0 / 0 / 0 |
+| `window.confirm` for one item | 4 | 0 (the folder delete keeps one, allowed) |
+| Borders or rings of 2 px | many | 0 |
+| Filled buttons per view (outside dialogs) | up to 3 | 1 (Settings: 0) |
+
+### First item and rows (1920 × 1080, light)
+| View | First row (before → after) | Rows | Squint (after) |
+|---|---|---|---|
+| Today | ~570 px → ~200 px (after the date strip and Now focusing) | 32 px | pass: Start focus + the lit next item |
+| Upcoming | ~445 px → 128 px | 32 px, 24 in view | pass: the lit next item |
+| Tasks | ~452 px → 128 px | 32 px, 14 in view | pass: Add task + the lit first row |
+| Reminders | ~345 px → 92 px | 32 px | pass |
+| Alarms | ~345 px → 92 px | 32 px | pass |
+| Meetings | ~224 px → 130 px | one line per transcript line, 34 px | pass: New recording |
+| Notes | ~280 px → editor under a docked 36 px format bar | | pass: New page |
+| Calendar | grid at ~235 px → ~135 px, 44 px an hour (14+ hours visible) | | pass: red numeral + now-line only |
+| Brain Dump | | | pass: Break it down, no empty plan panel |
+| Focus, Review | | | pass |
+
+### What changed, by finding
+- Today: greeting band, hero and idle focus panel gone; Now focusing is one row (lit while running); date strip one
+  32 px line with a red numeral + underline; Parked and Tomorrow fold.
+- Upcoming, Tasks, Reminders, Alarms: hero readouts removed (D9), the next item is the lit row (G5); kind pills off
+  rows (D8); deletes with Undo.
+- Calendar: floating New bar → top-bar split button; no zoom; overlapping blocks share lanes per overlap cluster; the
+  editor sits in the side panel, which opens only when asked.
+- Notes: New page in the top bar (Ctrl+N), format bar docked, page delete with Undo, selected page = accent-soft.
+- Meetings: List/Graph tabs and New recording in the top bar, the shared AudioPlayer, one-line transcript rows.
+- Brain Dump: Segmented destination, one primary (Break it down → Accept all), plan panel only with a plan.
+- Keyboard: j/k between rows and Delete on a focused row (shell-wide), Ctrl+N in Tasks and Notes.
+
+### Not verified
+A running focus step and a recording in progress on the real board, a reminder card firing, 125–200 % scaling,
+snapped half width, Windows contrast themes, a screen reader pass.

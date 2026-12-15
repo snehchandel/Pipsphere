@@ -82,7 +82,7 @@ export function SummaryHandoff({ meetingId, open, onOpenChange, onSaved }: {
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button variant="primary" disabled={!text.trim() || saving} onClick={() => void save()}>
+        <Button variant="secondary" disabled={!text.trim() || saving} onClick={() => void save()}>
           {saving && <Loader2 size={14} className="animate-spin" aria-hidden />} Use this summary</Button>
       </div>
     </Dialog>

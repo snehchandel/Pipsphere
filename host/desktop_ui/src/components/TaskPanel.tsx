@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { Folder, NoteBrief, Tag, Task, TaskRelated } from "../api/types";
 import { PRIORITIES, STAGES, sourceLabel, stageOf, type Stage } from "../lib/taskView";
+import { deleteWithUndo } from "../lib/toast";
 import { cn, todayIso } from "../lib/utils";
 import { breakDown, focusItem } from "./SidePanels";
 import { StepList } from "./StepList";
@@ -39,6 +40,7 @@ export function SourcePill({ task, meetingTitle }: { task: Pick<Task, "source" |
 
 /** Tags: the same box as on the Notes page (components/TagInput.tsx). */
 import { TagInput as TagEditor } from "./TagInput";
+import { Checkbox, DateInput, TimeInput } from "./ui/controls";
 export { TagEditor };
 
 export function FolderSelect({ value, folders, onChange, id }: { value: string; folders: Folder[]; onChange: (v: string) => void; id: string }) {
@@ -59,10 +61,10 @@ export function FolderSelect({ value, folders, onChange, id }: { value: string; 
 
 function StageSwitch({ value, onChange }: { value: Stage; onChange: (s: Stage) => void }) {
   return (
-    <div role="radiogroup" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-[10px] bg-paper-2 p-1">
+    <div role="radiogroup" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-control bg-paper-2 p-1">
       {STAGES.map((s) => (
         <button key={s.key} type="button" role="radio" aria-checked={value === s.key} onClick={() => onChange(s.key)}
-          className={cn("rounded-[8px] px-2 py-1 text-xs font-semibold",
+          className={cn("rounded-row px-2 py-1 text-xs font-semibold",
             value === s.key ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink")}>{s.label}</button>))}
     </div>
   );
@@ -122,8 +124,8 @@ export function NewTaskForm({ folders, allTags, defaults, onMade, onCancel, wide
         <div className="space-y-3">
           <div><Label>Status</Label><StageSwitch value={stage} onChange={setStageV} /></div>
           <div className="grid grid-cols-2 gap-2">
-            <div><Label htmlFor="nt-date">Date</Label><Input id="nt-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-            <div><Label htmlFor="nt-time">Time</Label><Input id="nt-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+            <div><Label htmlFor="nt-date">Date</Label><DateInput id="nt-date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div><Label htmlFor="nt-time">Time</Label><TimeInput id="nt-time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div><Label htmlFor="nt-prio">Importance</Label>
@@ -135,17 +137,17 @@ export function NewTaskForm({ folders, allTags, defaults, onMade, onCancel, wide
         </div>
       </div>
       <div className={wide ? "flex flex-wrap items-center gap-3" : "space-y-3"}>
-        <fieldset className={cn("rounded-[10px] bg-paper-2 px-3 py-2", wide && "min-w-0 flex-1")}>
+        <fieldset className={cn("rounded-control bg-paper-2 px-3 py-2", wide && "min-w-0 flex-1")}>
           <legend className="sr-only">Steps</legend>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" aria-label="Break into steps with AI" checked={ai} onChange={(e) => setAi(e.target.checked)} />
+            <Checkbox label="Break into steps with AI" checked={ai} onChange={(checked: boolean) => setAi(checked)} />
             <span><Sparkles size={13} className="mr-1 inline text-muted" aria-hidden />Break into steps with AI</span></label>
           {!ai && <label className="mt-2 flex items-center gap-2 text-xs text-muted">One step of
             <input type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes"
-              className="tabular h-7 w-14 rounded-[8px] border border-line-strong bg-surface px-1 text-right font-mono text-xs text-ink" />
+              className="tabular h-7 w-14 rounded-row border border-line-strong bg-surface px-1 text-right font-mono text-xs text-ink" />
             min (add your own steps after)</label>}
         </fieldset>
-        <Button type="submit" variant="primary" className={wide ? "min-w-44" : "w-full"} disabled={!title.trim()}><Plus size={16} aria-hidden /> Create task</Button>
+        <Button type="submit" variant="secondary" className={wide ? "min-w-44" : "w-full"} disabled={!title.trim()}><Plus size={16} aria-hidden /> Create task</Button>
       </div>
     </form>
   );
@@ -192,7 +194,7 @@ export function TaskEditor({ task, folders, allTags, notes, onOpenTask, onClose 
       <StageSwitch value={stage} onChange={(s) => void run(() => setStage(task, s))} />
 
       <div className="flex flex-wrap gap-2">
-        {!inFocus && stage !== "done" && <Button size="sm" variant="primary" onClick={async () => { await focusItem(run, { kind: "task", id: task.id }); nav("/focus"); }}>
+        {!inFocus && stage !== "done" && <Button size="sm" variant="secondary" onClick={async () => { await focusItem(run, { kind: "task", id: task.id }); nav("/focus"); }}>
           <Play size={14} aria-hidden /> Focus on it</Button>}
         {stage !== "done" && <Button size="sm" title="Kimi breaks the open steps into small ones"
           disabled={inFocus && state?.timer.state === "RUNNING"} onClick={() => void breakDown(run, task.id, task.title)}>
@@ -201,10 +203,10 @@ export function TaskEditor({ task, folders, allTags, notes, onOpenTask, onClose 
 
       <div className="grid grid-cols-2 gap-2">
         <div><Label htmlFor="te-date">Date</Label>
-          <Input id="te-date" type="date" key={`d${task.target_date}`} defaultValue={task.target_date}
+          <DateInput id="te-date" key={`d${task.target_date}`} defaultValue={task.target_date}
             onChange={(e) => e.target.value && void patch({ target_date: e.target.value })} /></div>
         <div><Label htmlFor="te-time">Time</Label>
-          <Input id="te-time" type="time" key={`t${task.start_hhmm}`} defaultValue={task.start_hhmm ?? ""}
+          <TimeInput id="te-time" key={`t${task.start_hhmm}`} defaultValue={task.start_hhmm ?? ""}
             onBlur={(e) => e.target.value !== (task.start_hhmm ?? "") && void patch({ start_hhmm: e.target.value })} /></div>
       </div>
       {task.start_hhmm && <p className="-mt-2 flex items-center gap-1 px-1 text-xs text-muted"><CalendarClock size={12} aria-hidden />
@@ -226,7 +228,7 @@ export function TaskEditor({ task, folders, allTags, notes, onOpenTask, onClose 
           {DAYS.map((d) => {
             const on = (task.rrule_days || "").split(",").includes(d);
             return <button key={d} type="button" aria-pressed={on} onClick={() => toggleDay(d)}
-              className={cn("rounded-[var(--radius-tag)] px-2 py-1 text-xs font-semibold", on ? "bg-today-soft text-today" : "bg-paper-2 text-muted")}>{d}</button>;
+              className={cn("rounded-full px-2 py-1 text-xs font-semibold", on ? "bg-today-soft text-today" : "bg-paper-2 text-muted")}>{d}</button>;
           })}
         </div></div>
 
@@ -238,12 +240,12 @@ export function TaskEditor({ task, folders, allTags, notes, onOpenTask, onClose 
       <section aria-label="Connected" className="space-y-2">
         <Label>Connected</Label>
         {related?.meeting && (
-          <Link to={`/meetings?id=${related.meeting.id}`} className="flex items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-2 text-sm hover:bg-accent-soft">
+          <Link to={`/meetings?id=${related.meeting.id}`} className="flex items-center gap-2 rounded-control bg-paper-2 px-3 py-2 text-sm hover:bg-accent-soft">
             <Users size={15} aria-hidden className="shrink-0 text-muted" />
             <span className="min-w-0 flex-1 truncate font-semibold">{related.meeting.title}</span>
             <span className="text-xs text-muted">recording + summary</span></Link>)}
         {(related?.notes ?? []).map((n) => (
-          <div key={n.id} className="flex items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-1.5 text-sm">
+          <div key={n.id} className="flex items-center gap-2 rounded-control bg-paper-2 px-3 py-1.5 text-sm">
             <NotebookPen size={15} aria-hidden className="shrink-0 text-muted" />
             <Link to={`/notes/${n.id}`} className="min-w-0 flex-1 truncate hover:underline">{n.title}</Link>
             {n.linked ? <button type="button" aria-label={`Unlink ${n.title}`} title="Unlink this note"
@@ -253,7 +255,7 @@ export function TaskEditor({ task, folders, allTags, notes, onOpenTask, onClose 
           </div>))}
         {(related?.tasks ?? []).map((t) => (
           <button key={t.id} type="button" onClick={() => onOpenTask(t.id)}
-            className="flex w-full items-center gap-2 rounded-[10px] bg-paper-2 px-3 py-1.5 text-left text-sm hover:bg-accent-soft">
+            className="flex w-full items-center gap-2 rounded-control bg-paper-2 px-3 py-1.5 text-left text-sm hover:bg-accent-soft">
             <SquareCheck size={15} aria-hidden className="shrink-0 text-muted" />
             <span className={cn("min-w-0 flex-1 truncate", t.status === "COMPLETED" && "text-done line-through")}>{t.title}</span>
             <span className="text-xs text-muted">same tag</span></button>))}
@@ -272,7 +274,8 @@ export function TaskEditor({ task, folders, allTags, notes, onOpenTask, onClose 
 
       <div className="flex justify-end border-t border-line pt-3">
         <Button size="sm" variant="ghost" className="text-muted hover:text-danger" onClick={() => {
-          if (window.confirm(`Delete “${task.title}” and its steps?`)) void run(() => api.deleteTask(task.id)).then(onClose);
+          deleteWithUndo(`task:${task.id}`, `Deleted “${task.title}”`, () => run(() => api.deleteTask(task.id)));
+          onClose();
         }}><Trash2 size={14} aria-hidden /> Delete task</Button>
       </div>
     </div>

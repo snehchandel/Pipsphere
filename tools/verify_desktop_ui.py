@@ -157,7 +157,7 @@ def calendar_drag(page: Page, stack: Stack, base: str) -> list[str]:
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(x, y + 20, steps=3)
-    page.mouse.move(x, y + 76, steps=5)  # 76 px = 1 hour (TimeGrid HOUR_PX)
+    page.mouse.move(x, y + 44, steps=5)  # 44 px = 1 hour (TimeGrid HOUR_PX)
     page.mouse.up()
     stack.wait(lambda: stack.http.get(f"/api/v1/tasks?date_from={day}&date_to={day}").json()[0]["start_hhmm"] == "11:00",
                5, "task moved to 11:00")
@@ -170,7 +170,7 @@ def calendar_drag(page: Page, stack: Stack, base: str) -> list[str]:
     page.mouse.move(bx, by)
     page.mouse.down()
     page.mouse.move(bx, by + 10, steps=2)
-    page.mouse.move(bx, by + 38, steps=4)  # 38 px = 30 min
+    page.mouse.move(bx, by + 22, steps=4)  # 22 px = 30 min
     page.mouse.up()
     stack.wait(lambda: next(i for i in stack.http.get(f"/api/v1/calendar?start={day}&days=1").json()[0]["items"]
                             if i["id"] == t["id"])["duration_min"] == 60, 5, "task resized to 60 min")
@@ -258,7 +258,7 @@ def tasks_board(page: Page, stack: Stack, base: str) -> list[str]:
     page.goto(base + "/tasks")
     page.evaluate("localStorage.removeItem('pip.tasks.view')")
     page.goto(base + "/tasks")
-    page.get_by_role("button", name="New task").first.click()
+    page.get_by_role("button", name="Add task").first.click()
     page.get_by_role("button", name="Cancel").wait_for()  # the panel's form is the fresh "new" one (it remounts)
     page.locator("#nt-title").fill("Plant the tulips")
     page.locator("#nt-note").fill("Bulbs are in the shed.")
@@ -274,7 +274,7 @@ def tasks_board(page: Page, stack: Stack, base: str) -> list[str]:
     t = made() or {}
     assert t["source"] == "manual" and t["note"] == "Bulbs are in the shed." and [x["name"] for x in t["tags"]] == ["garden"]
     page.get_by_label("Task: Plant the tulips").wait_for()
-    page.get_by_role("radio", name="Board").click()
+    page.get_by_role("tab", name="Board").click()
     card = page.get_by_test_id("board-todo").get_by_test_id("task-row").filter(has_text="Plant the tulips")
     card.drag_to(page.get_by_test_id("board-doing"))
     stack.wait(lambda: (made() or {}).get("board") == "doing", 5, "task dragged to In progress")
@@ -341,6 +341,7 @@ def reminders_links(page: Page, stack: Stack, base: str) -> list[str]:
     page.get_by_label("Reminder: Water the ferns").wait_for()
     # the Calendar's day panel: the row's link to its home tab
     page.goto(base + f"/calendar?date={today}")
+    page.get_by_role("button", name="Show the day's list").click()  # the side panel opens only when asked
     row = page.get_by_label("Items on this day").locator("li").filter(has_text="Water the ferns")
     row.hover()
     row.get_by_role("button", name="Open Water the ferns in Reminders").click()
@@ -367,7 +368,7 @@ def reminders_links(page: Page, stack: Stack, base: str) -> list[str]:
     page.goto(base + f"/alarms?open={a['id']}")
     page.get_by_label("Edit alarm").wait_for()
     assert page.locator("#al-title").input_value() == "Stretch break"
-    page.get_by_test_id("focus-readout").wait_for()  # the next alarm as the tab's focus item
+    page.locator("[data-testid='alarm-row'].lit").first.wait_for()  # the next alarm is the lit row
     page.screenshot(path=str(OUT / "1440x900/alarms_open.png"), full_page=True)
     stack.http.delete(f"/api/v1/alarms/{a['id']}")
     stack.http.delete(f"/api/v1/reminders/{rid}")
@@ -448,10 +449,15 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     # Recent: back to the meetings, then the chat reopens from the sidebar - the conversation only
     ask.get_by_role("button", name="Meetings", exact=True).click()
     page.wait_for_url("**/meetings")
+    page.keyboard.press("Control+b")  # the rail widens: Recent sits in its folded "Pinned and recent" list (ADR-069)
+    fold = page.get_by_role("button", name="Pinned and recent")
+    if fold.get_attribute("aria-expanded") != "true":
+        fold.click()
     page.get_by_title("Meetings · Who is sending the Q3 budget?").click()
     page.wait_for_url(f"**/meetings/ask/{chat_id}")
     ask.get_by_text("And by when?").wait_for()
-    assert page.locator("#meetings-panel-list").count() == 0
+    page.keyboard.press("Control+b")
+    assert page.get_by_role("tabpanel", name="List").count() == 0
     # a source opens the meeting at that moment
     ask.get_by_role("button", name="Launch check", exact=False).first.click()
     page.wait_for_url("**/meetings")
@@ -525,7 +531,7 @@ def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     assert task, "a task is in focus"
     tid = task["id"]
     page.goto(base + "/focus")
-    stack.http.post("/api/v1/unstick/starter", json={})
+    stack.http.post("/api/v1/review/unstick/starter", json={})
     def on_timer() -> str:  # the step on the timer ("" while the click is still on its way)
         st = stack.state()
         return next((s["title"] for s in (st["active_task"] or {}).get("steps", []) if s["id"] == st["active_step_id"]), "")
@@ -533,7 +539,7 @@ def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     st = stack.state()
     cur = next(s for s in st["active_task"]["steps"] if s["id"] == st["active_step_id"])
     assert cur["duration_min"] == 2 and st["timer"]["state"] == "RUNNING"
-    stack.http.post("/api/v1/unstick/capture", json={"text": "Look up train times"})  # for the weekly inbox below
+    stack.http.post("/api/v1/review/unstick/capture", json={"text": "Look up train times"})  # for the weekly inbox below
     stack.wait(lambda: any(p["title"] == "Look up train times" for p in stack.state()["parked"]), 5, "thought parked")
     page.screenshot(path=str(OUT / "1440x900/focus_starter.png"), full_page=True)
     stack.http.post(f"/api/v1/steps/{cur['id']}/complete")  # the starter is done: a finished step for Progress
@@ -607,26 +613,28 @@ def upcoming_flow(page: Page, stack: Stack, base: str) -> list[str]:
         return ""
 
     page.goto(base + "/upcoming")
-    page.get_by_test_id("upcoming-next").wait_for()
+    page.get_by_test_id("upcoming-row").first.wait_for()
     overdue, today_panel = page.get_by_test_id("upcoming-overdue"), page.get_by_test_id("upcoming-today")
     overdue.get_by_text("Return the borrowed drill").wait_for()
     today_panel.get_by_text("Only the small pots").wait_for()  # the note's first line, under the row
-    assert page.locator("main section").first.inner_text().find("Next up") >= 0
+    assert page.locator("[data-testid='upcoming-row'].lit").count() <= 1  # one lit row: the next timed item
     rows = page.get_by_test_id("upcoming-row")
     # the light screenshot with everything on it, then the same page at night
     page.screenshot(path=str(OUT / "1440x900/upcoming_light.png"), full_page=True)
     page.evaluate("localStorage.setItem('pip-theme', 'dark')")
     page.reload()
-    page.get_by_test_id("upcoming-next").wait_for()
+    page.get_by_test_id("upcoming-row").first.wait_for()
     page.screenshot(path=str(OUT / "1440x900/upcoming_dark.png"), full_page=True)
     page.evaluate("localStorage.removeItem('pip-theme')")
     page.reload()
-    page.get_by_test_id("upcoming-next").wait_for()
+    page.get_by_test_id("upcoming-row").first.wait_for()
 
-    page.get_by_role("button", name="#Garden").click()
+    page.get_by_role("button", name="Show tag").click()
+    page.get_by_role("option", name="#Garden").click()
     stack.wait(lambda: rows.count() == 1, 3, "tag filter")
     assert "tomato" in rows.first.inner_text()
-    page.get_by_role("button", name="#Garden").click()
+    page.get_by_role("button", name="Show tag").click()
+    page.get_by_role("option", name="All tags").click()
     page.keyboard.press("/")
     page.keyboard.type("drill")
     stack.wait(lambda: rows.count() == 1, 3, "search")
@@ -641,13 +649,14 @@ def upcoming_flow(page: Page, stack: Stack, base: str) -> list[str]:
     compost = next(t for t in h.get("/api/v1/tasks").json() if t["title"] == "Buy seed compost")
     page.keyboard.press("Escape")
 
-    page.get_by_role("button", name="Mark Water the tomato seedlings done").click()
+    page.get_by_role("checkbox", name="Mark Water the tomato seedlings done").click()
     stack.wait(lambda: next(t for t in h.get("/api/v1/tasks").json() if t["id"] == seed["id"])["status"] == "COMPLETED",
                5, "ticked done")
-    page.get_by_test_id("upcoming-notice").get_by_role("button", name="Undo").click()
+    page.get_by_role("status").get_by_role("button", name="Undo").first.click()
     stack.wait(lambda: next(t for t in h.get("/api/v1/tasks").json() if t["id"] == seed["id"])["status"] != "COMPLETED",
                5, "undo done")
 
+    page.get_by_test_id("upcoming-row").filter(has_text="Return the borrowed drill").hover()  # actions show on hover
     page.get_by_role("button", name="Snooze Return the borrowed drill to tomorrow").click()
     stack.wait(lambda: day_of(drill["id"]) == tomorrow, 5, "snoozed to tomorrow")
     page.get_by_test_id("upcoming-row").filter(has_text="Call the bike shop").focus()

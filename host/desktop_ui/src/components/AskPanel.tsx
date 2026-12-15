@@ -101,7 +101,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
               {(l.sources?.length ?? 0) > 0 && <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted">Sources · open the meeting there</p>
                 <div className="flex flex-wrap gap-1">{l.sources!.map((s, j) => (
-                  <button key={j} type="button" className="rounded-[var(--radius-tag)] border border-line px-2 py-0.5 text-xs hover:bg-paper-2"
+                  <button key={j} type="button" className="rounded-full border border-line px-2 py-0.5 text-xs hover:bg-paper-2"
                     title={s.at ? `Open “${s.title}” at ${s.at}` : `Open “${s.title}”`} onClick={() => onOpen(s.meeting_id, s.start_s ?? undefined)}>
                     {sourceLabel(s)}</button>))}</div></div>}
               <div className="flex items-center justify-between gap-2">
@@ -136,7 +136,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
               }} />
           </div>
           <div className="flex flex-col gap-1">
-            <Button size="sm" variant="primary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title="Answer on this PC">
+            <Button size="sm" variant="secondary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title="Answer on this PC">
               <Cpu size={12} aria-hidden /> Ask</Button>
             <Button size="sm" variant="ghost" disabled={busy || q.trim().length < 3} onClick={() => send("kimi")} title="Ask Kimi instead: it reads the relevant meetings whole (uses your AI budget)">
               <Sparkles size={12} aria-hidden /> Kimi</Button>

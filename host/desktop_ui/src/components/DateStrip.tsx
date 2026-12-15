@@ -59,50 +59,47 @@ export function DateStrip({ selected, onSelect, busy }: {
   }, []);
 
   const sel = dateOf(selected);
+  // one 32 px line (DESIGN v3 §8 Today): month + arrows, then the days; today is red text with a 2 px underline,
+  // the chosen day the one selected style, a dot under days with something open
   return (
-    <div className="mb-5">
-      <div className="mb-2 flex items-center gap-1">
-        <p className="mr-auto text-base font-bold text-ink">
-          {sel.toLocaleDateString([], { month: "long", year: "numeric" })}</p>
-        <button type="button" className={navBtn} aria-label="A week back" title="A week back"
-          onClick={() => onSelect(shiftIso(selected, -7))}><ChevronLeft size={18} aria-hidden /></button>
-        <button type="button" disabled={selected === today} onClick={() => onSelect(today)}
-          className={cn(navBtn, "w-auto px-3 text-sm font-semibold disabled:opacity-45 disabled:hover:bg-transparent")}>Today</button>
-        <button type="button" className={navBtn} aria-label="A week on" title="A week on"
-          onClick={() => onSelect(shiftIso(selected, 7))}><ChevronRight size={18} aria-hidden /></button>
-        <MonthPicker selected={selected} onSelect={onSelect} />
-      </div>
+    <div className="flex h-8 min-w-0 items-center gap-1">
+      <p className="w-28 shrink-0 truncate text-sm font-semibold text-ink">
+        {sel.toLocaleDateString([], { month: "long", year: "numeric" })}</p>
+      <button type="button" className={navBtn} aria-label="A week back" title="A week back"
+        onClick={() => onSelect(shiftIso(selected, -7))}><ChevronLeft size={15} aria-hidden /></button>
       <div ref={strip} role="listbox" aria-label="Choose a day"
-        className="relative flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
-          [mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-2rem),transparent)]">
+        className="relative flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
+          [mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]">
         {days.map((iso) => {
           const d = dateOf(iso);
           const isToday = iso === today;
           const isSel = iso === selected;
-          const wd = d.toLocaleDateString([], { weekday: "short" });
-          const month = d.getDate() === 1 ? d.toLocaleDateString([], { month: "short" }) : "";
+          const wd = d.toLocaleDateString([], { weekday: "short" }).slice(0, 2);
           return (
             <button key={iso} data-iso={iso} type="button" role="option" aria-selected={isSel}
               aria-label={`${d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${isToday ? ", today" : ""}`}
+              title={d.getDate() === 1 ? d.toLocaleDateString([], { month: "long" }) : undefined}
               onClick={() => onSelect(iso)}
-              className={cn("relative flex w-14 shrink-0 flex-col items-center rounded-[14px] pb-2 pt-1.5 text-center",
-                isSel && isToday ? "bg-today text-on-today"
-                  : isSel ? "bg-ink text-paper"
-                    : isToday ? "text-today ring-2 ring-inset ring-today hover:bg-today-soft"
-                      : "text-muted hover:bg-paper-2 hover:text-ink")}>
-              <span className={cn("h-4 text-xs font-bold leading-4", !isSel && "text-today")}>{month}</span>
-              <span className="text-sm font-semibold">{wd}</span>
-              <span className="tabular text-2xl font-bold leading-tight">{d.getDate()}</span>
-              <span aria-hidden className={cn("mt-1 h-1.5 w-1.5 rounded-full",
-                busy?.(iso) ? (isSel ? "bg-current" : "bg-line-strong") : "bg-transparent")} />
+              className={cn("relative flex h-8 w-12 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-control text-center",
+                isSel ? "bg-accent-soft text-ink" : "hover:bg-paper-2", isToday ? "text-today" : !isSel && "text-ink-2",
+                d.getDate() === 1 && "border-l border-line-strong")}>
+              <span className={cn("text-2xs", isToday ? "text-today" : "text-muted")}>{wd}</span>
+              <span className={cn("tabular font-mono text-sm", isToday ? "font-bold underline decoration-2 underline-offset-[5px]" : "font-medium")}>{d.getDate()}</span>
+              <span aria-hidden className={cn("absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full",
+                busy?.(iso) ? "bg-muted" : "bg-transparent")} />
             </button>);
         })}
       </div>
+      <button type="button" className={navBtn} aria-label="A week on" title="A week on"
+        onClick={() => onSelect(shiftIso(selected, 7))}><ChevronRight size={15} aria-hidden /></button>
+      <button type="button" disabled={selected === today} onClick={() => onSelect(today)}
+        className={cn(navBtn, "w-auto px-2 text-xs font-semibold disabled:opacity-45 disabled:hover:bg-transparent")}>Today</button>
+      <MonthPicker selected={selected} onSelect={onSelect} />
     </div>
   );
 }
 
-const navBtn = "grid h-8 w-8 place-items-center rounded-[10px] text-ink-2 hover:bg-paper-2 hover:text-ink";
+const navBtn = "grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-control text-ink-2 hover:bg-paper-2 hover:text-ink";
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 /** A month calendar in a popover, Monday first like the Calendar page, for jumping to any date. */
@@ -134,10 +131,10 @@ function MonthPicker({ selected, onSelect }: { selected: string; onSelect: (iso:
     <div ref={box} className="relative">
       <button type="button" aria-label="Pick a date" title="Pick a date" aria-expanded={open} aria-haspopup="dialog"
         onClick={() => { setMonth(selected.slice(0, 7)); setOpen((o) => !o); }}
-        className={cn(navBtn, open && "bg-paper-2 text-ink")}><CalendarDays size={17} aria-hidden /></button>
+        className={cn(navBtn, open && "bg-paper-2 text-ink")}><CalendarDays size={15} aria-hidden /></button>
       {open && (
         <div role="dialog" aria-label="Pick a date"
-          className="absolute right-0 top-full z-30 mt-2 w-[18.5rem] rounded-[16px] border border-line bg-surface p-3 shadow-[var(--shadow-raised)]">
+          className="absolute right-0 top-full z-30 mt-1 w-64 rounded-row border border-line bg-surface p-2 shadow-raised">
           <div className="mb-2 flex items-center">
             <button type="button" className={navBtn} aria-label="Previous month" onClick={() => moveMonth(-1)}>
               <ChevronLeft size={17} aria-hidden /></button>
@@ -156,16 +153,14 @@ function MonthPicker({ selected, onSelect }: { selected: string; onSelect: (iso:
                 <button key={iso} type="button" aria-label={dateOf(iso).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
                   aria-current={isToday ? "date" : undefined} aria-pressed={isSel}
                   onClick={() => { onSelect(iso); setOpen(false); }}
-                  className={cn("tabular grid h-9 place-items-center rounded-[10px] text-sm font-semibold",
-                    isSel && isToday ? "bg-today text-on-today"
-                      : isSel ? "bg-ink text-paper"
-                        : isToday ? "text-today ring-2 ring-inset ring-today"
-                          : inMonth ? "text-ink hover:bg-paper-2" : "text-muted/60 hover:bg-paper-2")}>
+                  className={cn("tabular grid h-8 cursor-pointer place-items-center rounded-inner font-mono text-xs",
+                    isSel ? "bg-accent-soft font-semibold text-ink" : inMonth ? "text-ink hover:bg-paper-2" : "text-muted/60 hover:bg-paper-2",
+                    isToday && "font-bold text-today underline decoration-2 underline-offset-4")}>
                   {Number(iso.slice(8))}</button>);
             })}
           </div>
           <button type="button" onClick={() => { onSelect(today); setOpen(false); }}
-            className="mt-2 w-full rounded-[10px] py-1.5 text-sm font-semibold text-today hover:bg-today-soft">Go to today</button>
+            className="mt-1 h-7 w-full cursor-pointer rounded-control text-xs font-semibold text-ink hover:bg-paper-2">Go to today</button>
         </div>)}
     </div>
   );

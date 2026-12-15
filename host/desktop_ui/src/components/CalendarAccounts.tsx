@@ -6,6 +6,7 @@ import type { CalendarAccount } from "../api/types";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardTitle } from "./ui/primitives";
+import { Checkbox } from "./ui/controls";
 
 /* Settings -> Calendars: every connected Google or iCloud account, what PIP reads from it, whether PIP writes its own
    calendar there, how the last sync went, and Remove (asked twice: it forgets the password on this PC). */
@@ -33,9 +34,9 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
   const toggle = (id: string) => void save(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id],
     !!a.export_enabled);
   return (
-    <li aria-label={`${provider(a)} ${a.label}`} className="rounded-[14px] bg-paper-2 p-4">
+    <li aria-label={`${provider(a)} ${a.label}`} className="rounded-row bg-paper-2 p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-tint-event text-tint-event-ink">
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-tint-event text-tint-event-ink">
           <CalendarDays size={18} /></span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">{provider(a)}</p>
@@ -46,7 +47,7 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
       </div>
 
       {a.last_error
-        ? <p role="status" className="mt-3 rounded-[10px] bg-today-soft px-3 py-2 text-sm text-today">Not syncing: {a.last_error}</p>
+        ? <p role="status" className="mt-3 rounded-control bg-today-soft px-3 py-2 text-sm text-today">Not syncing: {a.last_error}</p>
         : <p className="mt-3 text-sm text-muted">{synced(a.last_sync_at)}</p>}
 
       <p className="mb-1.5 mt-3 text-xs font-semibold text-ink">Shown in PIP</p>
@@ -62,14 +63,14 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
       </div>
 
       <label className="mt-3 flex items-start gap-2 text-sm text-ink">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-ink)]" checked={!!a.export_enabled}
-          onChange={(e) => void save(picked, e.target.checked)} />
+        <Checkbox checked={!!a.export_enabled}
+          onChange={(checked: boolean) => void save(picked, checked)} />
         <span>Put PIP's timed tasks and reminders in a calendar named <b>PIP</b> on this account</span>
       </label>
 
       {asking && (
         <div role="alertdialog" aria-label={`Remove ${provider(a)} ${a.label}?`}
-          className="mt-3 rounded-[10px] border border-line-strong bg-surface p-3">
+          className="mt-3 rounded-control border border-line-strong bg-surface p-3">
           <p className="text-sm font-semibold text-ink">Remove this {provider(a)} connection?</p>
           <p className="mt-1 text-sm text-muted">PIP stops reading and writing it and forgets its password on this PC. The PIP calendar
             and the items already on your phone stay there; delete that calendar on the phone if you no longer want it.</p>
@@ -108,7 +109,7 @@ export function CalendarAccountsCard({ onConnect, reloadKey = 0 }: { onConnect: 
       <p className="text-sm text-muted">PIP shows the calendars you pick on Today and Upcoming, and can put its timed tasks and reminders in
         a calendar named PIP on your phone. The app has to be open; it syncs about every minute and a half and right after a change.</p>
       {accounts === null ? null : accounts.length === 0 ? (
-        <p className="mt-4 rounded-[14px] bg-paper-2 px-4 py-3 text-sm text-muted">No calendars connected yet.</p>
+        <p className="mt-4 rounded-row bg-paper-2 px-4 py-3 text-sm text-muted">No calendars connected yet.</p>
       ) : (
         <ul className="mt-4 space-y-3" aria-label="Connected calendars">
           {accounts.map((a) => <Account key={a.id} a={a} onChanged={() => void load()} />)}

@@ -132,7 +132,7 @@ export function AiUsageCard() {
           <Label htmlFor="ai-cap">Monthly cap (USD) — planning stops when it's reached</Label>
           <div className="flex gap-2">
             <Input id="ai-cap" type="number" min={0} step="0.5" placeholder="No cap" value={cap} onChange={(e) => setCap(e.target.value)} />
-            <Button type="submit" variant="primary">Save</Button>
+            <Button type="submit" variant="secondary">Save</Button>
             {u.cap_usd !== null && <Button onClick={async () => { const r = await run(() => api.setAiBudget(null)); if (r) load(r); }}>No cap</Button>}
           </div>
         </form>

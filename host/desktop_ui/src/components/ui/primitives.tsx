@@ -1,16 +1,21 @@
 import type { HTMLAttributes, InputHTMLAttributes, LabelHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes,
   TextareaHTMLAttributes } from "react";
 import { cn } from "../../lib/utils";
+import { Select as CustomSelect } from "./controls";
+import type { SelectProps } from "./controls";
+import { TopBar } from "./shell";
 
+/** A panel (DESIGN v3 §4.5): 12 px corners and padding on the page. */
 export function Card({ className, ...p }: HTMLAttributes<HTMLElement>) {
-  return <section className={cn("rounded-[var(--radius-card)] bg-surface p-5 shadow-card",
+  return <section className={cn("rounded-panel bg-surface p-3 shadow-card",
     className)} {...p} />;
 }
 
+/** A panel's one-line header: 12 px uppercase muted title, actions on the right (DESIGN v3 §5.4). */
 export function CardTitle({ children, aside, id }: { children: ReactNode; aside?: ReactNode; id?: string }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-base font-bold text-ink">{children}</h2>
+    <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
+      <h2 id={id} className="panel-title">{children}</h2>
       {aside}
     </div>
   );
@@ -24,42 +29,45 @@ const TONES: Record<Tone, string> = {
   ink: "bg-ink text-paper",
 };
 
-/** Tags are flat fills with a short radius, so they never look like pills or buttons (BRAND.md §2). */
+/** The one pill style (DESIGN v3 §6): a soft tint, matching text, a 1 px translucent border, 20 px tall. */
 export function Badge({ tone = "neutral", className, ...p }: HTMLAttributes<HTMLSpanElement> & { tone?: Tone }) {
-  return <span className={cn("inline-flex items-center gap-1 rounded-[var(--radius-tag)] px-2 py-0.5 text-xs font-semibold",
+  return <span className={cn("inline-flex h-5 items-center gap-1 rounded-full border border-current/15 px-2 text-2xs font-semibold",
     TONES[tone], className)} {...p} />;
 }
 
-const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted " +
-  "focus:border-accent focus:outline-none";
+/* Inputs (DESIGN v3 §6): a 1 px line at rest, a 2 px accent line on focus. */
+const field = "w-full rounded-control border border-line bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-muted " +
+  "focus:border-accent focus:shadow-[inset_0_-1px_0_var(--color-accent)] focus:outline-none";
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
-  return <input className={cn(field, "h-10", className)} {...p} />;
+  return <input className={cn(field, "h-8", className)} {...p} />;
 }
 
 export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   return <textarea className={cn(field, "min-h-24 resize-y leading-relaxed", className)} {...p} />;
 }
 
-export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(field, "h-10", className)} {...p} />;
+/** The app's select (custom, `components/ui/controls.tsx`); takes `<option>` children like the native one. */
+export function Select({ className, ...p }: Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange" | "value" | "defaultValue" | "size"> & SelectProps) {
+  return <CustomSelect className={className} {...(p as SelectProps)} />;
 }
 
 export function Label({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("mb-1 block text-xs font-semibold text-ink-2", className)} {...p} />;
 }
 
+/** An empty list: one muted line, never a big box (DESIGN v3 §5.4). */
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg bg-paper-2 px-4 py-6 text-center text-sm text-muted">{children}</p>;
+  return <p className="px-2 py-2 text-sm text-muted">{children}</p>;
 }
 
 /* Kind marks (docs/BRAND.md §3): every item shows what it is with the same small mark everywhere, in the colour of
    its pastel card. */
 export type Kind = "task" | "reminder" | "alarm" | "event" | "done" | "parked";
 const KIND_DOT: Record<Kind, string> = {
-  task: "rounded-[3px] bg-tint-task-sub",
+  task: "rounded-inner bg-tint-task-sub",
   reminder: "rounded-full bg-tint-reminder-sub",
-  alarm: "rounded-full border-2 border-tint-alarm-sub",
+  alarm: "rounded-full border border-tint-alarm-sub",
   event: "rounded-full bg-event",
   done: "rounded-full bg-ok",
   parked: "rounded-full border-[1.5px] border-muted",
@@ -83,7 +91,8 @@ export function PieTimer({ remainingMs, totalMs, size = 104, tone = "timer", hub
   const a = left * 2 * Math.PI;
   const x = 50 + R * Math.sin(a);
   const y = 50 - R * Math.cos(a);
-  const fill = tone === "ok" ? "fill-ok" : "fill-timer";
+  // the running pie carries the live gradient (G2); a break is green; idle is flat
+  const fill = tone === "ok" ? "fill-ok" : "fill-[url(#pip-live)]";
   const ticks = Array.from({ length: 60 }, (_, i) => {
     const t = (i / 60) * 2 * Math.PI;
     const major = i % 5 === 0;
@@ -96,6 +105,8 @@ export function PieTimer({ remainingMs, totalMs, size = 104, tone = "timer", hub
       aria-label={ariaLabel ?? `${Math.round(left * 100)} percent of the step left`}>
       <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
         {ticks}
+        <defs><linearGradient id="pip-live" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: "var(--live-a)" }} /><stop offset="1" style={{ stopColor: "var(--live-b)" }} /></linearGradient></defs>
         <circle cx="50" cy="50" r={R} className="fill-paper-2" />
         {tone !== "idle" && left > 0 && (left >= 0.9995
           ? <circle cx="50" cy="50" r={R} className={fill} />
@@ -136,32 +147,27 @@ export function StepBars({ total, current }: { total: number; current: number })
   );
 }
 
-/** Section heading with a count chip ("Today  3"): sentence case, no tracked-out capitals (BRAND.md §4). */
+/** A group header inside a list ("OVERDUE 4"): the panel-title style with a muted count (DESIGN v3 §4.3, I4). */
 export function SectionTitle({ title, count, aside }: { title: string; count?: number; aside?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center gap-2">
-      <h2 className="text-lg font-bold text-ink">{title}</h2>
-      {count !== undefined && <span className="tabular rounded-[var(--radius-tag)] bg-paper-2 px-2 py-px text-xs font-semibold text-muted">{count}</span>}
-      {aside && <span className="ml-auto">{aside}</span>}
+    <div className="flex h-8 items-center gap-2 px-1">
+      <h2 className="panel-title">{title}</h2>
+      {count !== undefined && <span className="tabular font-mono text-xs text-muted">{count}</span>}
+      {aside && <span className="ml-auto flex items-center gap-1">{aside}</span>}
     </div>
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
-  return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="page-title">{title}</h1>
-        {subtitle && <p className="mt-1 text-base text-muted">{subtitle}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </header>
-  );
+/** A view's title: goes into the shell's top bar (DESIGN v3 §5.2). The subtitle becomes the title's tooltip. */
+export function PageHeader({ title, subtitle, actions, meta, tabs, primary }: {
+  title: string; subtitle?: string; actions?: ReactNode; meta?: ReactNode; tabs?: ReactNode; primary?: ReactNode;
+}) {
+  return <TopBar title={title} meta={meta} tip={subtitle} tabs={tabs} primary={primary}>{actions}</TopBar>;
 }
 
-/** The Today page's panel (BRAND.md §6): a large white panel on the paper page, generous padding. */
+/** A panel (DESIGN v3 §4.5): 12 px corners, 12 px padding. */
 export function Sheet({ className, ...p }: HTMLAttributes<HTMLElement>) {
-  return <section className={cn("flex min-w-0 flex-col rounded-[var(--radius-card)] bg-surface p-6 text-ink sm:p-7",
+  return <section className={cn("flex min-w-0 flex-col rounded-panel bg-surface p-3 text-ink",
     className)} {...p} />;
 }
 
@@ -173,7 +179,7 @@ export function Sheet({ className, ...p }: HTMLAttributes<HTMLElement>) {
 export function LitDot({ off = false, className, label }: { off?: boolean; className?: string; label?: string }) {
   return <span role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
     className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full",
-      off ? "border-2 border-line-strong" : "bg-today ring-[3px] ring-today-soft", className)} />;
+      off ? "border border-line-strong" : "bg-today ring-[3px] ring-today-soft", className)} />;
 }
 
 /** A flat meter: a track in `line` and a fill in the signal red (or `ok` when it means progress done). */
@@ -198,15 +204,15 @@ export function FocusReadout({ label, hero, unit, title, caption, meter, meterLa
   testId?: string;
 }) {
   return (
-    <div data-testid={testId} className={cn("rounded-[18px] bg-paper-2 px-5 py-4", className)}>
+    <div data-testid={testId} className={cn("lit rounded-row bg-surface px-3 py-2", className)}>
       <p className="flex items-center gap-2 text-xs font-semibold text-today"><LitDot /> {label}</p>
       <div className="mt-2 flex flex-wrap items-end gap-x-5 gap-y-2">
-        <p className="tabular font-mono text-hero font-semibold leading-none text-ink">{hero}
+        <p className="tabular font-mono text-xl font-semibold leading-none text-ink">{hero}
           {unit && <span className="ml-1.5 font-sans text-sm font-semibold tracking-normal text-muted">{unit}</span>}</p>
         <div className="min-w-0 flex-1 pb-0.5">
           {title && (onOpen
-            ? <button type="button" onClick={onOpen} className="block max-w-full text-left text-lg font-bold leading-snug text-ink [overflow-wrap:anywhere] hover:underline">{title}</button>
-            : <p className="text-lg font-bold leading-snug text-ink [overflow-wrap:anywhere]">{title}</p>)}
+            ? <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-sm font-semibold text-ink hover:underline">{title}</button>
+            : <p className="truncate text-sm font-semibold text-ink">{title}</p>)}
           {caption && <p className="tabular mt-0.5 text-xs text-muted">{caption}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

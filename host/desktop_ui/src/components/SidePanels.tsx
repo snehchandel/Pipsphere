@@ -1,5 +1,5 @@
-import { AlarmClock, ArrowRight, Bell, CalendarArrowDown, CalendarArrowUp, CalendarDays, Check, ChevronDown, CircleParking,
-  GripVertical, ListPlus, Loader2, Play, Sparkles, Users, X } from "lucide-react";
+import { AlarmClock, ArrowRight, Bell, CalendarArrowDown, CalendarArrowUp, CalendarDays, ChevronDown, CircleParking, Crosshair,
+  GripVertical, ListPlus, Loader2, Play, Repeat, Sparkles, Users, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { DragEvent } from "react";
@@ -10,9 +10,11 @@ import { KIND_NAME, type KindName, useAgenda } from "../lib/agenda";
 import { homeOf, hrefOf, meetingHref } from "../lib/links";
 import { shortTitle, trackPlanning } from "../lib/planning";
 import { cn, todayIso } from "../lib/utils";
-import { Button } from "./ui/button";
-import { Pill } from "./ui/pill";
-import { Card, Empty, SectionTitle } from "./ui/primitives";
+import { IconButton, KindCheck } from "./ui/controls";
+import { ListRow } from "./ui/listrow";
+import { Card, Empty } from "./ui/primitives";
+import { PanelHeader } from "./ui/shell";
+import { formatTime } from "../lib/format";
 
 /* A row of the day list. The items come from the host (lib/agenda.ts: the same list as the Calendar, Upcoming and
    PIP's board); a row only adds what the state knows about them (the meeting a reminder came from). */
@@ -36,7 +38,7 @@ function rowOf(i: CalItem, s: FullState): Row {
 function clock(hhmm: string): string {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
   if (!m) return "";
-  return new Date(2000, 0, 1, Number(m[1]), Number(m[2])).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatTime(new Date(2000, 0, 1, Number(m[1]), Number(m[2])));
 }
 
 /** Items that can be dragged to another day or parked (an alarm that repeats is edited in Alarms). */
@@ -44,12 +46,6 @@ function movable(r: Row): r is Row & { kind: "task" | "reminder" | "alarm" } {
   return r.kind === "task" || r.kind === "reminder" || (r.kind === "alarm" && !r.recurring);
 }
 
-/* The checkbox at the start of a row, in the kind's colour (BRAND.md §5): square for a task, round for a reminder;
-   an alarm has its clock instead (it rings, it isn't ticked off). Important tasks get a red box. */
-const BOX: Partial<Record<KindName, string>> = {
-  task: "rounded-[5px] border-tint-task-sub",
-  reminder: "rounded-full border-tint-reminder-sub",
-};
 const ICON: Partial<Record<KindName, { icon: typeof AlarmClock; cls: string }>> = {
   alarm: { icon: AlarmClock, cls: "text-tint-alarm-sub" },
   meeting: { icon: Users, cls: "text-muted" },
@@ -60,7 +56,6 @@ function meetingName(cue: string | null | undefined): string | undefined {
   const m = cue && /^From meeting '(.+?)'/.exec(cue);
   return m ? m[1] : undefined;
 }
-const rowAction = "h-7 px-2 text-muted hover:bg-surface hover:text-ink";
 
 /* Drag and drop between Today, Tomorrow and Parked tangents (the row buttons do the same from the keyboard). */
 const MIME = "application/x-pip-item";
@@ -136,13 +131,22 @@ function reopenRow(r: Row, day: string) {
   return api.patchTask(r.id, { status: "SCHEDULED" });
 }
 
-export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveLabel, flush = false, hideTitle = false }: {
+/** A panel that folds to its header; the choice is remembered per panel (DESIGN v3 §5.4). A drop opens it. */
+function useFold(key: string, start = false): [boolean, (v: boolean) => void] {
+  const [open, setOpen] = useState(() => { const v = localStorage.getItem(`pip-fold-${key}`); return v === null ? start : v === "1"; });
+  return [open, (v: boolean) => { localStorage.setItem(`pip-fold-${key}`, v ? "1" : "0"); setOpen(v); }];
+}
+
+export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveLabel, flush = false, hideTitle = false, fold,
+  litFirst = false }: {
   title: string; offset?: number; day?: string; items?: CalItem[]; moveTo?: string; moveLabel?: string; flush?: boolean;
-  hideTitle?: boolean;
+  hideTitle?: boolean; fold?: string; litFirst?: boolean;
 }) {
   const { state, run } = useLive();
   const nav = useNavigate();
   const day = dayProp ?? todayIso(offset);
+  const [open, setOpen] = useFold(fold ?? "", false);
+  const shown = !fold || open;
   // click a name to open it in its home tab (lib/links.ts): Tasks, Reminders, Alarms, its meeting; an outside event
   // on its day in the Calendar
   const edit = (r: Row) => nav(hrefOf({ kind: r.kind, id: r.id, meeting_id: r.meetingId }, day));
@@ -153,6 +157,7 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
   const drop = useDropZone((d) => d.from !== day && (d.kind !== "parked" || isRealToday),
     (d) => {
       const kind = d.kind;
+      if (fold) setOpen(true);
       if (kind === "parked") void promoteParked(run, state?.parked.find((x) => x.id === d.id), d.id);
       else void run(() => api.agendaMove(kind, d.id, day));
     });
@@ -160,85 +165,54 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
   const rows = (items ?? own.byDay[day] ?? []).map((i) => rowOf(i, state));
   const decide = (r: Row, as: "task" | "reminder") => run(() => api.convertActions(r.meetingId ?? "",
     [{ index: r.index ?? 0, as, date: day }]));
+  const firstOpen = litFirst && !state.active_task ? rows.find((r) => !r.done && (r.kind === "task" || r.kind === "reminder")) : undefined;
   const Shell = flush ? "section" : Card;
   return (
-    <Shell aria-label={title} {...drop.props} className={cn(!flush && "rounded-[var(--radius-card)]", drop.over && "rounded-[14px] ring-2 ring-today")}>
-      {!hideTitle && <SectionTitle title={title} count={rows.length} />}
-      {rows.length === 0 ? <Empty>{drop.over ? "Drop it here." : "Nothing here. That's okay."}</Empty> : (
-        <ul className="space-y-0.5">
+    <Shell aria-label={title} {...drop.props} className={cn(!flush && "rounded-panel p-2", drop.over && "rounded-row ring-1 ring-accent")}>
+      {!hideTitle && <PanelHeader title={title} count={rows.filter((r) => !r.done).length} open={shown}
+        onToggle={fold ? () => setOpen(!open) : undefined} />}
+      {!shown ? null : rows.length === 0 ? <Empty>{drop.over ? "Drop it here." : "Nothing here. That's okay."}</Empty> : (
+        <ul>
           {rows.map((r) => {
             const inFocus = state.active_task?.id === r.id;
             const drag = movable(r) && !r.done;
             const icon = ICON[r.kind];
             const Icon = icon?.icon;
+            const check = Icon
+              ? <span className={cn("grid h-4 w-4 shrink-0 place-items-center", icon.cls)} title={r.kind === "meeting" ? "Meeting item to decide" : r.kind === "event" ? "Event" : "Alarm"}><Icon size={15} aria-hidden /></span>
+              : <KindCheck kind={r.kind === "reminder" ? "reminder" : "task"} checked={r.done} important={r.important}
+                  disabled={inFocus && !r.done} label={r.done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
+                  onChange={() => void run(() => (r.done ? reopenRow(r, day) : finishRow(r, day)))} />;
             return (
-              <li key={`${r.kind}:${r.id}`} draggable={drag}
+              <ListRow key={`${r.kind}:${r.id}`} draggable={drag}
                 onDragStart={drag ? (e) => startDrag(e, { kind: r.kind as Dragged["kind"], id: r.id, from: day }) : undefined}
-                data-testid="agenda-row" title={drag ? "Drag onto Now focusing, another day, or Parked" : undefined}
-                className={cn("group flex items-start gap-3 rounded-[10px] px-2 py-2 hover:bg-paper-2",
-                  drag && "cursor-grab active:cursor-grabbing")}>
-                {Icon ? (
-                  <span className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center", icon.cls)} aria-hidden><Icon size={16} /></span>
-                ) : (
-                  <button type="button" disabled={inFocus && !r.done}
-                    aria-label={r.done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
-                    title={inFocus && !r.done ? "In focus: finish it in Now focusing" : r.done ? "Mark not done" : "Mark done"}
-                    onClick={() => void run(() => (r.done ? reopenRow(r, day) : finishRow(r, day)))}
-                    className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center border-2 disabled:cursor-not-allowed",
-                      BOX[r.kind], r.important && !r.done && "border-today",
-                      r.done ? "border-ink bg-ink text-paper" : "text-transparent hover:text-muted")}>
-                    <Check size={12} strokeWidth={3} aria-hidden /></button>
-                )}
-                <div className="min-w-0 flex-1">
-                  <button type="button" onClick={() => edit(r)} title={`Open in ${homeOf(r.kind)}`}
-                    className={cn("block text-left text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere] hover:underline",
-                      r.done && "text-done line-through")}>{r.title}</button>
-                  {/* what it is, at a glance: time, then one coloured pill per fact (kind, repeats, important, focus, meeting) */}
-                  <div className={cn("mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted", r.done && "opacity-60")}>
-                    {r.when && <span className="tabular mr-0.5">{r.when}</span>}
-                    <Pill kind={r.kind} to={hrefOf({ kind: r.kind, id: r.id, meeting_id: r.meetingId }, day)}
-                      title={`Open in ${homeOf(r.kind)}`}>{r.kind === "meeting" ? "To decide" : undefined}</Pill>
-                    {r.recurring && <Pill kind="repeat" />}
-                    {r.important && !r.done && <Pill kind="important" />}
-                    {inFocus && <Pill kind="focus" />}
-                    {r.meeting && <Pill kind="meeting" icon={r.kind !== "meeting"} title={`Open the meeting ${r.meeting}`}
-                      to={meetingHref(r.meetingId, r.meeting)}
-                      className="max-w-[16rem]">{r.meeting}</Pill>}
-                    {r.owner && <span>{r.owner}'s</span>}
-                    {r.kind === "event" && r.source && <span className="capitalize">{r.source}</span>}
-                  </div>
-                </div>
-                {!r.done && <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                data-testid="agenda-row" lit={firstOpen === r || inFocus}
+                className={cn(drag && "cursor-grab active:cursor-grabbing")}
+                check={check} done={r.done} onOpen={() => edit(r)} titleText={`${r.title} · open in ${homeOf(r.kind)}`}
+                title={<>{r.title}{r.owner && <span className="ml-1.5 text-xs font-normal text-muted">{r.owner}'s</span>}</>}
+                icons={[
+                  r.recurring && { icon: Repeat, label: "Repeats" },
+                  inFocus && { icon: Crosshair, label: "In focus", tone: "today" as const },
+                  !!r.meeting && { icon: Users, label: `From the meeting ${r.meeting}` },
+                ]}
+                time={r.when || (r.kind === "task" || r.kind === "reminder" ? "" : undefined)}
+                actions={!r.done ? <>
                   {r.kind === "task" && isRealToday && !inFocus && (
-                    <Button size="sm" variant="ghost" aria-label={`Focus on ${r.title}`} title="Start this in Now focusing"
-                      className={rowAction} onClick={() => void focusItem(run, r)}><Play size={14} aria-hidden /> Focus</Button>
-                  )}
+                    <IconButton label={`Focus on ${r.title}`} title="Start this in Now focusing" onClick={() => void focusItem(run, r)}><Play size={14} aria-hidden /></IconButton>)}
                   {r.kind === "task" && !r.recurring && (
-                    <Button size="sm" variant="ghost" aria-label={`Break ${r.title} into steps`}
-                      title="Break into small steps with AI" className={rowAction}
-                      onClick={() => void breakDown(run, r.id, r.title)}><Sparkles size={14} aria-hidden /> Steps</Button>
-                  )}
+                    <IconButton label={`Break ${r.title} into steps`} title="Break into small steps with AI" onClick={() => void breakDown(run, r.id, r.title)}><Sparkles size={14} aria-hidden /></IconButton>)}
                   {r.kind === "reminder" && isRealToday && (
-                    <Button size="sm" variant="ghost" aria-label={`Make ${r.title} a focus task`}
-                      title="Make it a task and focus on it (the reminder is removed)"
-                      className={rowAction} onClick={() => void focusItem(run, r)}><Play size={14} aria-hidden /></Button>
-                  )}
+                    <IconButton label={`Make ${r.title} a focus task`} title="Make it a task and focus on it (the reminder is removed)" onClick={() => void focusItem(run, r)}><Play size={14} aria-hidden /></IconButton>)}
                   {r.kind === "meeting" && r.meetingId && <>
-                    <Button size="sm" variant="ghost" aria-label={`Remind me: ${r.title}`} title="Make it a reminder on this day"
-                      className={rowAction} onClick={() => void decide(r, "reminder")}><Bell size={14} aria-hidden /></Button>
-                    <Button size="sm" variant="ghost" aria-label={`Make ${r.title} a task`} title="Make it a task on this day"
-                      className={rowAction} onClick={() => void decide(r, "task")}><ListPlus size={14} aria-hidden /></Button>
+                    <IconButton label={`Remind me: ${r.title}`} title="Make it a reminder on this day" onClick={() => void decide(r, "reminder")}><Bell size={14} aria-hidden /></IconButton>
+                    <IconButton label={`Make ${r.title} a task`} title="Make it a task on this day" onClick={() => void decide(r, "task")}><ListPlus size={14} aria-hidden /></IconButton>
                   </>}
                   {movable(r) && <>
-                    <Button size="sm" variant="ghost" aria-label={`Move ${r.title} to ${otherName}`}
-                      title={`Move to ${otherName}`} className={rowAction}
-                      onClick={() => run(() => api.agendaMove(r.kind, r.id, other))}>
-                      {other > day ? <CalendarArrowDown size={14} aria-hidden /> : <CalendarArrowUp size={14} aria-hidden />}</Button>
-                    <Button size="sm" variant="ghost" aria-label={`Park ${r.title}`} title="Park for later" className={rowAction}
-                      onClick={() => run(() => api.agendaPark(r.kind, r.id))}><CircleParking size={14} aria-hidden /></Button>
+                    <IconButton label={`Move ${r.title} to ${otherName}`} title={`Move to ${otherName}`} onClick={() => run(() => api.agendaMove(r.kind, r.id, other))}>
+                      {other > day ? <CalendarArrowDown size={14} aria-hidden /> : <CalendarArrowUp size={14} aria-hidden />}</IconButton>
+                    <IconButton label={`Park ${r.title}`} title="Park for later" onClick={() => run(() => api.agendaPark(r.kind, r.id))}><CircleParking size={14} aria-hidden /></IconButton>
                   </>}
-                </span>}
-              </li>
+                </> : undefined} />
             );
           })}
         </ul>
@@ -268,7 +242,7 @@ function ParkedSource({ id, text, open, onToggle }: { id: string; text: string |
         !open && "line-clamp-2")}>“{body}”</p>}
       {(m || long) && (
         <button type="button" aria-expanded={open} aria-controls={`src-${id}`} onClick={onToggle}
-          className="mt-2 inline-flex h-7 items-center gap-1 rounded-[8px] border border-line-strong bg-surface px-2.5 text-xs font-semibold
+          className="mt-2 inline-flex h-7 items-center gap-1 rounded-row border border-line-strong bg-surface px-2.5 text-xs font-semibold
             text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:border-ink hover:bg-paper-2">
           {open ? "Show less" : m ? "Show the full item" : "Show all"}
           <ChevronDown size={13} aria-hidden className={cn("transition-transform", open && "rotate-180")} /></button>
@@ -277,13 +251,16 @@ function ParkedSource({ id, text, open, onToggle }: { id: string; text: string |
   );
 }
 
-export function ParkedPanel({ flush = false }: { flush?: boolean } = {}) {
+export function ParkedPanel({ flush = false, fold }: { flush?: boolean; fold?: string } = {}) {
   const { state, run } = useLive();
   const nav = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [shown, setShown] = useFold(fold ?? "", false);
+  const visible = !fold || shown;
   const drop = useDropZone((d) => d.kind !== "parked", (d) => {
     const kind = d.kind;
+    if (fold) setShown(true);
     if (kind !== "parked") void run(() => api.agendaPark(kind, d.id));
   });
   if (!state) return null;
@@ -294,37 +271,33 @@ export function ParkedPanel({ flush = false }: { flush?: boolean } = {}) {
   };
   const Shell = flush ? "section" : Card;
   return (
-    <Shell aria-label="Parked tangents" {...drop.props} className={cn(!flush && "rounded-[var(--radius-card)]", drop.over && "rounded-[14px] ring-2 ring-today")}>
-      <SectionTitle title="Parked" count={state.parked.length} aside={<span className="text-xs text-muted">safe for later</span>} />
-      {state.parked.length === 0 ? <Empty>{drop.over ? "Drop it here - it waits safely."
-        : "No tangents parked. Your lane is clear. Drag anything here to park it."}</Empty> : (
-        <ul className="space-y-2">
+    <Shell aria-label="Parked tangents" {...drop.props} className={cn(!flush && "rounded-panel p-2", drop.over && "rounded-row ring-1 ring-accent")}>
+      <PanelHeader title="Parked" count={state.parked.length} open={visible} onToggle={fold ? () => setShown(!shown) : undefined}
+        note={visible ? "safe for later" : undefined} />
+      {!visible ? null : state.parked.length === 0 ? <Empty>{drop.over ? "Drop it here. It waits safely."
+        : "Nothing parked. Drag anything here to park it."}</Empty> : (
+        <ul>
           {state.parked.map((p) => (
             <li key={p.id} draggable onDragStart={(e) => startDrag(e, { kind: "parked", id: p.id, from: "parked" })}
               title="Drag onto Today to start it" data-testid="parked-row"
-              className="group flex cursor-grab items-start gap-2 rounded-lg bg-paper-2 px-3 py-2.5 transition-shadow
-                hover:bg-surface hover:shadow-card active:cursor-grabbing">
-              <GripVertical size={14} aria-hidden className="-ml-1.5 mt-1 shrink-0 text-muted opacity-50 group-hover:opacity-100" />
+              className="group/row relative flex min-h-8 cursor-grab items-center gap-2 rounded-row px-2 py-1 hover:bg-paper-2 active:cursor-grabbing">
+              <GripVertical size={13} aria-hidden className="shrink-0 text-muted opacity-0 group-hover/row:opacity-100" />
               <div className="min-w-0 flex-1">
-                {/* The whole title wraps (meeting action items are long sentences); the source note folds open. */}
                 {p.task_id
-                  ? <button type="button" onClick={() => nav(hrefOf({ kind: "task", id: p.task_id ?? "" }))} title="Open in Tasks"
-                      className="block text-left text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:underline">{p.title}</button>
-                  : <p className="text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{p.title}</p>}
-                <ParkedSource id={p.id} text={p.source_text} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} />
-                {/* hover action: into Today (a parked task resumes with its steps; a thought is planned by Kimi first) */}
-                <div className={cn("mt-1.5 flex items-center gap-1 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100",
-                  busy === p.id ? "opacity-100" : "opacity-0")}>
-                  <button type="button" disabled={busy !== null} onClick={() => void promote(p.id)}
-                    title={p.task_id ? "Carries on where you left off" : "Kimi breaks it into concrete steps"}
-                    aria-label={p.task_id ? `Resume ${p.title} today` : `Move ${p.title} to today`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50">
-                    {busy === p.id ? <><Loader2 size={13} className="animate-spin" aria-hidden /> Planning…</>
-                      : <>Move to today <ArrowRight size={13} aria-hidden /></>}</button>
-                </div>
+                  ? <button type="button" onClick={() => nav(hrefOf({ kind: "task", id: p.task_id ?? "" }))} title={`${p.title} · open in Tasks`}
+                      className="block w-full cursor-pointer truncate text-left text-sm font-medium text-ink">{p.title}</button>
+                  : <p className="truncate text-sm font-medium text-ink" title={p.title}>{p.title}</p>}
+                {open === p.id && <ParkedSource id={p.id} text={p.source_text} open onToggle={() => setOpen(null)} />}
               </div>
-              <Button size="sm" variant="ghost" className="-mr-1.5 h-7 px-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                onClick={() => run(() => api.dismissParked(p.id))} aria-label={`Let go of ${p.title}`}><X size={14} aria-hidden /></Button>
+              {p.source_text && FROM_MEETING.test(p.source_text) && <Users size={14} aria-label="From a meeting" role="img" className="shrink-0 text-muted" />}
+              <span className={cn("row-actions absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-control bg-paper-2 pl-1", busy === p.id && "!opacity-100")}>
+                {p.source_text && <IconButton label={open === p.id ? "Hide where it came from" : "Show where it came from"}
+                  onClick={() => setOpen(open === p.id ? null : p.id)}><ChevronDown size={14} aria-hidden className={cn(open === p.id && "rotate-180")} /></IconButton>}
+                <IconButton label={p.task_id ? `Resume ${p.title} today` : `Move ${p.title} to today`} disabled={busy !== null}
+                  title={p.task_id ? "Carries on where you left off" : "Kimi breaks it into concrete steps"} onClick={() => void promote(p.id)}>
+                  {busy === p.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ArrowRight size={14} aria-hidden />}</IconButton>
+                <IconButton label={`Let go of ${p.title}`} onClick={() => run(() => api.dismissParked(p.id))}><X size={14} aria-hidden /></IconButton>
+              </span>
             </li>
           ))}
         </ul>

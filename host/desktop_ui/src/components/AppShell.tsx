@@ -1,5 +1,5 @@
-import { AlarmClock, Bell, CalendarDays, Check, Cpu, Crosshair, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, NotebookTabs, Search, Settings, Sun, Sunrise, Users, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { AlarmClock, Bell, CalendarDays, Check, ChevronDown, ChevronRight, Cpu, Crosshair, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, Star, Sun, Sunrise, Users, X } from "lucide-react";
+import { createContext, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -8,14 +8,16 @@ import { deleteChat, openChat, useChats } from "../lib/chats";
 import { useTheme } from "../lib/theme";
 import { usePlanJob } from "../lib/planning";
 import { cn } from "../lib/utils";
-import { AskPipDock } from "./AskPipDock";
+import { AskPipPanel } from "./AskPipDock";
+import { IconButton } from "./ui/controls";
+import { ToastRegion, TopBarSlot } from "./ui/shell";
 import { ErrorReportDialog } from "./ErrorReport";
 import { openErrorReport } from "../api/updates";
 import { PipMark } from "./PipMark";
 import { PlanningNotice } from "./PlanningNotice";
 import { SearchPalette, useSearchHotkey } from "./SearchPalette";
-import { StatusPill } from "./StatusPill";
 import { Button } from "./ui/button";
+import { formatTime } from "../lib/format";
 
 export const NAV = [
   { to: "/", label: "Today", icon: House },
@@ -38,11 +40,14 @@ export function navFor(pipKnown: boolean) {
   return NAV.filter((n) => pipKnown || !("pip" in n));
 }
 
+/** Favourites and recent chats/pages, deduplicated, in a section folded by default; only on the expanded rail
+ *  (DESIGN v3 §5.1). Search (Ctrl+K) shows the same list before you type. */
 function NoteRail() {
   const loc = useLocation();
   const nav = useNavigate();
   const { threads, openId } = useChats();
   const { state } = useLive();
+  const [open, setOpen] = useState(() => localStorage.getItem("pip-rail-recent") === "1");
   const [notes, setNotes] = useState<{ id: string; title: string; starred?: number; folder?: string | null }[]>([]);
   const rev = state?.revision;
   useEffect(() => {
@@ -53,38 +58,37 @@ function NoteRail() {
     return () => { alive = false; };
   }, [loc.pathname, rev]);
   const fav = notes.filter((n) => n.starred);
-  const recent = notes.filter((n) => !n.starred).slice(0, 4);
+  const seen = new Set<string>();
+  const chats = threads.filter((t) => { const k = t.title.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+  const recent = notes.filter((n) => !n.starred && !seen.has(n.title.trim().toLowerCase())).slice(0, 4);
+  const row = "flex h-7 min-w-0 items-center gap-1.5 rounded-control px-2 text-xs text-side-ink-2 hover:bg-side-hover hover:text-side-ink";
+  if (!fav.length && !chats.length && !recent.length) return null;
   return (
-    <div className="mt-4 hidden min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-t border-side-line pt-3 lg:flex">
-      {fav.length > 0 && <div>
-        <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Favorites</p>
+    <div className="mt-2 flex min-h-0 flex-1 flex-col border-t border-side-line pt-2">
+      <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); localStorage.setItem("pip-rail-recent", open ? "0" : "1"); }}
+        className="flex h-7 cursor-pointer items-center gap-1 px-2 text-side-muted hover:text-side-ink">
+        {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+        <span className="panel-title !text-side-muted">Pinned and recent</span></button>
+      {open && <div className="min-h-0 flex-1 overflow-y-auto scroll-soft">
         {fav.map((n) => (
-          <NavLink key={n.id} to={`/notes/${n.id}`} title={n.title}
-            className="block truncate rounded-[10px] px-3 py-1 text-xs text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
-            {n.title}</NavLink>))}
-      </div>}
-      {(threads.length > 0 || recent.length > 0) && <div>
-        <p className="px-3 pb-1 text-xs font-semibold text-side-muted">Recent</p>
-        {threads.slice(0, 8).map((t) => (
-          <div key={t.id} className="flex items-center gap-0.5 pr-1">
-            {/* every chat opens on a page of its own: questions about meetings under Meetings, Ask PIP chats and day readouts on /chat */}
+          <NavLink key={n.id} to={`/notes/${n.id}`} title={n.title} className={row}>
+            <Star size={12} aria-hidden className="shrink-0 text-side-muted" /><span className="truncate">{n.title}</span></NavLink>))}
+        {chats.map((t) => (
+          <div key={t.id} className="group/row flex items-center">
             <button type="button" title={t.kind === "meeting" ? `Meetings · ${t.title}` : t.title}
               onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : `/chat/${encodeURIComponent(t.id)}`); }}
-              className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-3 py-1 text-left text-xs hover:bg-side-hover hover:text-side-ink",
-                openId === t.id ? "font-semibold text-side-today" : "text-side-ink-2")}>
-              {t.kind === "meeting" && <Users size={12} aria-hidden className="shrink-0 text-side-muted" />}
-              {t.kind === "ask" && <MessagesSquare size={12} aria-hidden className="shrink-0 text-side-muted" />}
-              {t.kind === "day" && <Sun size={12} aria-hidden className="shrink-0 text-side-muted" />}
+              className={cn(row, "flex-1 cursor-pointer text-left", openId === t.id && "bg-side-active font-semibold text-side-ink")}>
+              {t.kind === "meeting" ? <Users size={12} aria-hidden className="shrink-0 text-side-muted" />
+                : t.kind === "day" ? <Sun size={12} aria-hidden className="shrink-0 text-side-muted" />
+                : <MessagesSquare size={12} aria-hidden className="shrink-0 text-side-muted" />}
               <span className="truncate">{t.title}</span></button>
             <button type="button" aria-label={`Delete ${t.title}`} title="Delete this chat"
-              className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-side-muted hover:bg-side-hover hover:text-side-ink"
-              onClick={() => void deleteChat(t.id)}>
-              <X size={13} aria-hidden /></button>
+              className="row-actions grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-control text-side-muted hover:bg-side-hover hover:text-side-ink"
+              onClick={() => void deleteChat(t.id)}><X size={12} aria-hidden /></button>
           </div>))}
         {recent.map((n) => (
-          <NavLink key={n.id} to={`/notes/${n.id}`} title={n.folder ? `${n.folder} · ${n.title}` : n.title}
-            className="block truncate rounded-[10px] px-3 py-1 text-xs text-side-ink-2 hover:bg-side-hover hover:text-side-ink">
-            {n.folder ? <span className="text-side-muted">{n.folder} · </span> : null}{n.title}</NavLink>))}
+          <NavLink key={n.id} to={`/notes/${n.id}`} title={n.folder ? `${n.folder} · ${n.title}` : n.title} className={row}>
+            <NotebookPen size={12} aria-hidden className="shrink-0 text-side-muted" /><span className="truncate">{n.title}</span></NavLink>))}
       </div>}
     </div>
   );
@@ -102,14 +106,14 @@ function AlarmBanner() {
   if (!r) return null;
   const left = r.test && r.expires_at_ms ? Math.max(0, Math.ceil((r.expires_at_ms - now) / 1000)) : null;
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-accent-soft px-4 py-3 shadow-raised">
-      <p className="text-sm font-semibold text-accent-ink">
-        {r.test ? "Test alarm" : "Alarm"} · {r.hhmm} — {r.title}
+    <div role="alert" className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 rounded-row border border-line
+      bg-surface px-3 py-2 shadow-raised">
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink"><AlarmClock size={15} aria-hidden className="text-tint-alarm-sub" />
+        {r.test ? "Test alarm" : "Alarm"} · {formatTime(r.hhmm)} — {r.title}
         {left !== null && <span className="ml-2 font-normal">(closes by itself in {left} s)</span>}</p>
       <div className="flex gap-2">
-        {!r.test && <Button size="sm" onClick={() => run(() => api.ackAlarm(true))}>Snooze 5 min</Button>}
-        <Button size="sm" variant="primary" onClick={() => run(() => api.ackAlarm(false))}>Dismiss</Button>
+        {!r.test && <Button size="sm" variant="ghost" onClick={() => run(() => api.ackAlarm(true))}>Snooze 5 min</Button>}
+        <Button size="sm" variant="secondary" onClick={() => run(() => api.ackAlarm(false))}>Dismiss</Button>
       </div>
     </div>
   );
@@ -120,12 +124,12 @@ function ErrorBanner() {
   const e = state?.error;
   if (!e) return null;
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-danger-soft px-4 py-3 shadow-raised">
+    <div role="alert" className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 rounded-row border border-danger-line
+      bg-surface px-3 py-2 shadow-raised">
       <p className="text-sm"><span className="font-semibold text-danger">{e.title}.</span> {e.text}</p>
-      <div className="flex gap-2">
-        <Button size="sm" onClick={() => openErrorReport(`${e.title}. ${e.text}`)}>Send error report</Button>
-        <Button size="sm" variant="primary" onClick={() => run(() => api.dismissError())}>Dismiss</Button>
+      <div className="flex gap-1">
+        <Button size="sm" variant="ghost" onClick={() => openErrorReport(`${e.title}. ${e.text}`)}>Send error report</Button>
+        <Button size="sm" variant="secondary" onClick={() => run(() => api.dismissError())}>Dismiss</Button>
       </div>
     </div>
   );
@@ -145,9 +149,9 @@ function AckBanner() {
   // a plan's outcome card already says what was added ("Added to today: ..." would repeat it)
   if (!a || hidden === a.id || plan) return null;
   return (
-    <div role="status" className="flex items-center gap-2 rounded-xl bg-ok-soft px-4 py-3 shadow-raised">
-      <Check size={16} aria-hidden className="text-ok" />
-      <p className="text-sm font-semibold text-ok">{a.text}</p>
+    <div role="status" className="pointer-events-auto flex max-w-[360px] items-center gap-2 rounded-row bg-ink px-3 py-2 text-paper shadow-raised">
+      <Check size={15} aria-hidden className="text-ok-line" />
+      <p className="truncate text-sm" title={a.text}>{a.text}</p>
     </div>
   );
 }
@@ -177,13 +181,13 @@ function RecordingBanner() {
   if (!rec) return null;
   const hms = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-danger-soft px-4 py-3 shadow-raised">
-      <p className="flex items-center gap-2 text-sm font-semibold text-danger">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
+    <div role="status" className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 rounded-row border border-line
+      bg-surface px-3 py-2 shadow-raised">
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-grad-live" aria-hidden />
         PIP is recording a meeting · <span className="tabular">{hms}</span>
-        <span className="font-normal text-ink-2">— hold KEY on PIP to stop; the transcript appears in Meetings.</span></p>
-      <NavLink to="/meetings" className="text-sm font-semibold underline">Open Meetings</NavLink>
+        <span className="font-normal text-muted">Hold KEY on PIP to stop.</span></p>
+      <NavLink to="/meetings" className="text-sm font-semibold underline-offset-2 hover:underline">Open</NavLink>
     </div>
   );
 }
@@ -193,115 +197,199 @@ function ConfirmBanner() {
   const p = state?.pending_confirmation;
   if (!p) return null;
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl
-      bg-surface px-4 py-3 shadow-raised">
+    <div role="status" className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 rounded-row border border-line
+      bg-surface px-3 py-2 shadow-raised">
       <p className="text-sm"><span className="font-semibold">Confirm time:</span> {p.question}</p>
-      <div className="flex gap-2">
-        <Button size="sm" onClick={() => run(() => api.dismissConfirm())}>Not now — park it</Button>
-        <Button size="sm" variant="primary" onClick={() => run(() => api.confirm())}>Confirm</Button>
+      <div className="flex gap-1">
+        <Button size="sm" variant="ghost" onClick={() => run(() => api.dismissConfirm())}>Not now, park it</Button>
+        <Button size="sm" variant="secondary" onClick={() => run(() => api.confirm())}>Confirm</Button>
       </div>
     </div>
   );
 }
 
-/** Tool button at the foot of the sidebar (BRAND.md §5): quiet icon, the current page tinted like a nav item. */
-const tile = "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]";
+/* The rail (DESIGN v3 §5.1): 48 px of icons with tooltips, the selected view in the one selected style with a 2 px
+   indicator. Ctrl+B (or the pin) opens it to labels; the choice is remembered. */
+const tile = "relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors";
 const tileIdle = "text-side-muted hover:bg-side-hover hover:text-side-ink";
-const tileOn = "bg-side-active text-side-today";
+const tileOn = "bg-side-active text-side-ink";
 
-function ThemeTool() {
+function ThemeTool({ wide }: { wide: boolean }) {
   const [pref, setPref] = useTheme();
   const dark = pref === "dark" || (pref === "system" && document.documentElement.dataset.theme === "dark");
   const label = dark ? "Switch to light mode" : "Switch to dark mode";
   return (
     <button type="button" aria-label={label} title={label} onClick={() => setPref(dark ? "light" : "dark")}
-      className={cn(tile, tileIdle)}>{dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</button>
+      className={cn(tile, tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>{dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+      {wide && <span className="text-sm">{dark ? "Light mode" : "Dark mode"}</span>}</button>
   );
+}
+
+/** The link as an icon with a status dot at the foot of the rail. */
+function LinkTool({ wide }: { wide: boolean }) {
+  const { health, conn } = useLive();
+  const offline = conn === "offline" || !health;
+  const linked = !offline && health.link_state === "TETHERED";
+  const label = offline ? "Service offline" : linked ? `Linked · ${health.device_transport === "SIMULATOR" ? "Simulator" : "PIP device"}` : "Standalone / Disconnected";
+  return (
+    <NavLink to="/device" aria-label={`PIP device: ${label}`} title={label}
+      className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
+      <Cpu size={16} aria-hidden />
+      <span aria-hidden className={cn("absolute left-[21px] top-[5px] h-2 w-2 rounded-full ring-1 ring-side",
+        linked ? "bg-side-ok" : offline ? "bg-side-danger" : "bg-side-muted")} />
+      {wide && <span className="text-sm">PIP device</span>}
+      <span role="status" aria-live="polite" className="sr-only">{label}</span>
+    </NavLink>
+  );
+}
+
+/** Ask PIP and the side panel share this: which right-hand panel is open (DESIGN v3 §5.3). */
+export const SidePanelCtx = createContext<{ ask: boolean; setAsk: (v: boolean) => void }>({ ask: false, setAsk: () => undefined });
+
+function isTyping(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { error } = useLive();
   const pip = usePip();
+  const loc = useLocation();
   const nav = navFor(pip.known);
   const [help, setHelp] = useState(false);
   const [search, setSearch] = useState(false);
+  const [wide, setWide] = useState(() => localStorage.getItem("pip-rail") === "open");
+  const [ask, setAskRaw] = useState(false);
+  const [left, setLeft] = useState<HTMLElement | null>(null);
+  const [right, setRight] = useState<HTMLElement | null>(null);
+  const setAsk = useCallback((v: boolean) => { setAskRaw(v); if (!v) openChat(null); }, []);
   const openSearch = useCallback(() => setSearch(true), []);
   useSearchHotkey(openSearch);
-  // number keys follow the order of navFor(): views first, then the tools
+  const pin = useCallback(() => setWide((w) => { localStorage.setItem("pip-rail", w ? "closed" : "open"); return !w; }), []);
+  const chatPage = loc.pathname.startsWith("/chat/") || loc.pathname.startsWith("/meetings/ask");
+  /* Rows (DESIGN v3 §7): j / k move between the view's list rows, Delete or Backspace presses the focused row's own
+     delete action (never while typing; the item goes at once with Undo). A view with its own row keys handles them
+     first (Upcoming). */
+  const rowKey = (e: KeyboardEvent) => {
+    const here = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-listrow]") ?? null;
+    if (e.key === "j" || e.key === "k") {
+      const rows = [...document.querySelectorAll<HTMLElement>("main [data-listrow]")].filter((r) => r.offsetParent !== null);
+      if (!rows.length) return;
+      const at = here ? rows.indexOf(here) : -1;
+      const next = rows[Math.max(0, Math.min(rows.length - 1, at < 0 ? 0 : at + (e.key === "j" ? 1 : -1)))];
+      e.preventDefault();
+      next.focus();
+      next.scrollIntoView({ block: "nearest" });
+    } else if ((e.key === "Delete" || e.key === "Backspace") && here) {
+      const del = here.querySelector<HTMLButtonElement>('button[aria-label^="Delete "], button[aria-label^="Let go of "]');
+      if (del) { e.preventDefault(); del.click(); }
+    }
+  };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "b" && !isTyping(e.target)) { e.preventDefault(); pin(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key === "\\") { e.preventDefault(); setAsk(!ask); }
+      // "/" opens Ask PIP; a page with its own "/" search (Upcoming) handles the key first and marks it
+      else if (e.key === "/" && !e.defaultPrevented && !isTyping(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey && !chatPage) { e.preventDefault(); setAsk(true); }
+      else if (!e.defaultPrevented && !isTyping(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) rowKey(e);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [pin, ask, setAsk, chatPage]);
+  useEffect(() => { // G5 borders stop while the window is not focused (DESIGN v3 §4.7)
+    const blur = () => document.documentElement.classList.add("window-blur");
+    const focus = () => document.documentElement.classList.remove("window-blur");
+    window.addEventListener("blur", blur); window.addEventListener("focus", focus);
+    return () => { window.removeEventListener("blur", blur); window.removeEventListener("focus", focus); };
+  }, []);
   const keyOf = (to: string) => nav.findIndex((n) => n.to === to) + 1;
+  const label = (to: string, l: string) => (keyOf(to) <= 9 ? `${l} (Ctrl+${keyOf(to)})` : l);
   return (
-    <div className="flex min-h-full">
-      {/* The coloured sidebar: where you are (BRAND.md §5) */}
-      <aside aria-label="Sidebar" className="sticky top-0 z-30 flex h-screen w-[68px] shrink-0 flex-col border-r border-side-line bg-side px-2 py-4
-        text-side-ink-2 lg:w-[212px] lg:px-3">
-        <div className="mb-6 flex items-center gap-2.5 px-1.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-side-ink">
-            <PipMark size={26} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
-          <div className="hidden leading-tight lg:block">
-            <p className="text-lg font-extrabold text-side-ink">PIP</p>
-            <p className="text-xs text-side-muted">Plan, focus, achieve</p>
-          </div>
+    <SidePanelCtx.Provider value={{ ask, setAsk }}>
+    <TopBarSlot.Provider value={{ left, right }}>
+    <div className="flex h-screen min-h-0 overflow-hidden">
+      <aside aria-label="Sidebar" className={cn("z-30 flex h-screen shrink-0 flex-col border-r border-side-line bg-side py-2 text-side-ink-2 transition-[width] duration-150 ease-out",
+        wide ? "w-[200px] px-2" : "w-12 items-center px-2")}>
+        <div className={cn("mb-2 flex h-8 items-center", wide ? "justify-between px-1" : "justify-center")}>
+          <span className="flex items-center gap-2" title="PIP">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-side-ink">
+              <PipMark size={20} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
+            {wide && <span className="text-sm font-extrabold text-side-ink">PIP</span>}</span>
+          {wide && <button type="button" onClick={pin} aria-label="Collapse the sidebar" title="Collapse the sidebar (Ctrl+B)"
+            className={cn(tile, tileIdle)}><PanelLeftClose size={15} aria-hidden /></button>}
         </div>
-        {/* search everything (Ctrl+K): each hit opens in its home tab */}
-        <button type="button" onClick={openSearch} aria-label="Open search" title="Search (Ctrl+K)" aria-keyshortcuts="Control+K"
-          className="mb-3 flex items-center justify-center gap-3 rounded-[10px] bg-side-hover px-2 py-2 text-sm font-medium text-side-muted
-            hover:text-side-ink lg:justify-start lg:px-3">
-          <Search size={18} aria-hidden /> <span className="hidden flex-1 text-left lg:inline">Search</span>
-          <kbd className="hidden text-xs font-semibold lg:inline">Ctrl K</kbd></button>
         <SearchPalette open={search} onOpenChange={setSearch} />
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
+        <nav aria-label="Main" className={cn("flex flex-col gap-0.5", wide ? "" : "items-center")}>
           {nav.filter((n) => !("tool" in n)).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-keyshortcuts={keyOf(n.to) <= 9 ? String(keyOf(n.to)) : undefined}
-              title={keyOf(n.to) <= 9 ? `${n.label} (${keyOf(n.to)})` : n.label}
-              className={({ isActive }) => cn("flex items-center justify-center gap-3 rounded-[10px] px-2 py-2 text-sm lg:justify-start lg:px-3",
-                isActive ? "bg-side-active font-semibold text-side-today"
-                  : "font-medium text-side-ink-2 hover:bg-side-hover hover:text-side-ink")}>
-              <n.icon size={18} aria-hidden /> <span className="hidden lg:inline">{n.label}</span>
+            <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-label={label(n.to, n.label)}
+              aria-keyshortcuts={keyOf(n.to) <= 9 ? `Control+${keyOf(n.to)}` : undefined} title={label(n.to, n.label)}
+              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
+              {({ isActive }) => <>
+                {isActive && <span aria-hidden className={cn("absolute top-1.5 bottom-1.5 w-0.5 rounded-full bg-side-ink", wide ? "-left-2" : "-left-2")} />}
+                <n.icon size={16} aria-hidden />{wide && <span className={cn("truncate text-sm", isActive ? "font-semibold" : "font-medium")}>{n.label}</span>}
+              </>}
             </NavLink>
           ))}
         </nav>
-        <NoteRail />
-        <div className="flex-1 lg:hidden" aria-hidden />
-        {/* Link status right under the menu (BRAND.md §5) */}
-        {pip.known && <div className="mt-4 border-t border-side-line pt-3"><StatusPill /></div>}
-        {/* Tools at the foot of the sidebar: the device, settings, light/dark and the shortcuts (BRAND.md §5) */}
-        <nav aria-label="Tools" className="relative mt-3 flex flex-col items-center gap-1 border-t border-side-line pt-3
-          lg:flex-row lg:justify-between lg:px-1">
-          {nav.filter((n) => "tool" in n).map((n) => (
+        {wide ? <NoteRail /> : <div className="flex-1" aria-hidden />}
+        <nav aria-label="Tools" className={cn("relative mt-2 flex flex-col gap-0.5 border-t border-side-line pt-2", wide ? "" : "items-center")}>
+          {!wide && <button type="button" onClick={pin} aria-label="Expand the sidebar" title="Expand the sidebar (Ctrl+B)"
+            className={cn(tile, tileIdle)}><PanelLeftOpen size={16} aria-hidden /></button>}
+          {pip.known && <LinkTool wide={wide} />}
+          {nav.filter((n) => "tool" in n && !("pip" in n)).map((n) => (
             <NavLink key={n.to} to={n.to} aria-label={n.label} title={n.label}
-              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle)}>
-              <n.icon size={18} aria-hidden />
+              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
+              <n.icon size={16} aria-hidden />{wide && <span className="text-sm">{n.label}</span>}
             </NavLink>
           ))}
-          <ThemeTool />
+          <ThemeTool wide={wide} />
           <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts" className={cn(tile, help ? tileOn : tileIdle)}>
-            <Keyboard size={18} aria-hidden /></button>
-          {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-12 left-0 z-40 w-64 rounded-xl bg-surface p-3 text-xs text-ink shadow-raised">
-            <p><kbd>Space</kbd> start / pause the timer</p><p><kbd>N</kbd> brain dump · <kbd>S</kbd> split the step</p>
-            <p><kbd>1</kbd>–<kbd>9</kbd> switch the first views</p>
-            <p className="mt-1 text-muted">In a meeting: <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5 s · <kbd>/</kbd> search · <kbd>N</kbd> next match</p>
+            title="Keyboard shortcuts" className={cn(tile, help ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
+            <Keyboard size={16} aria-hidden />{wide && <span className="text-sm">Shortcuts</span>}</button>
+          {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-0 left-full z-40 ml-2 w-72 space-y-1 rounded-row border border-line bg-surface p-3 text-xs text-ink shadow-raised">
+            <p className="panel-title mb-1">Shortcuts</p>
+            <p><kbd>Ctrl</kbd>+<kbd>K</kbd> search · <kbd>/</kbd> Ask PIP · <kbd>Ctrl</kbd>+<kbd>{"\\"}</kbd> side panel</p>
+            <p><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> views · <kbd>Ctrl</kbd>+<kbd>B</kbd> sidebar · <kbd>Ctrl</kbd>+<kbd>Tab</kbd> tabs</p>
+            <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo a delete · <kbd>Esc</kbd> one level back</p>
+            <p><kbd>Space</kbd> start / pause the timer · <kbd>N</kbd> brain dump · <kbd>S</kbd> split the step</p>
+            <p className="text-muted">In a meeting: <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5 s · <kbd>/</kbd> search · <kbd>N</kbd> next match</p>
           </div>}
         </nav>
       </aside>
-      <main className="w-full min-w-0 flex-1 px-4 py-6 sm:px-6">
-        <div className="pointer-events-none fixed top-4 z-40 flex w-max max-w-[min(40rem,calc(100%-6rem))] flex-col gap-2
-          left-[5.25rem] lg:left-[14.5rem]">
-          <div className="pointer-events-auto flex w-max max-w-full flex-col gap-2">
-            <AlarmBanner />
-            <PlanningNotice />
-            <ErrorBanner />
-            <AckBanner />
-            <ConfirmBanner />
-            <RecordingBanner />
-            {error && <p role="alert" className="rounded-xl bg-surface px-4 py-2 text-sm text-ink-2 shadow-raised">
-              {error} <button type="button" className="ml-1 font-semibold underline" onClick={() => openErrorReport(error)}>Send error report</button></p>}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-10 shrink-0 items-center gap-3 border-b border-line bg-paper pl-3 pr-2">
+          <div ref={setLeft} className="flex h-full min-w-0 flex-1 items-center" />
+          <div ref={setRight} className="flex shrink-0 items-center" />
+          <div className="flex shrink-0 items-center gap-1 border-l border-line pl-2">
+            <IconButton label="Open search" shortcut="Ctrl+K" onClick={openSearch}><Search size={15} aria-hidden /></IconButton>
+            {!chatPage && <button type="button" onClick={() => setAsk(!ask)} aria-pressed={ask} aria-keyshortcuts="/" title="Ask PIP (/)"
+              className={cn("flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm font-semibold transition-colors",
+                ask ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
+              <PipMark size={16} ink="currentColor" face="var(--color-paper)" />Ask PIP</button>}
           </div>
+        </header>
+        <div className="flex min-h-0 flex-1">
+          <main className="scroll-soft min-w-0 flex-1 overflow-y-auto px-3 py-3">
+            {children}
+          </main>
+          {ask && !chatPage && <AskPipPanel onClose={() => setAsk(false)} />}
         </div>
-        {children}
         <ErrorReportDialog />
-        <AskPipDock />
-      </main>
+        <div className={cn("pointer-events-none fixed bottom-4 z-[60] flex w-[min(400px,calc(100vw-2rem))] flex-col items-end gap-2",
+          ask && !chatPage ? "right-[392px]" : "right-4")}>
+          <AlarmBanner />
+          <PlanningNotice />
+          <ErrorBanner />
+          <ConfirmBanner />
+          <RecordingBanner />
+          <AckBanner />
+          {error && <p role="alert" className="pointer-events-auto max-w-[360px] rounded-row bg-ink px-3 py-2 text-sm text-paper shadow-raised">
+            {error} <button type="button" className="ml-1 font-semibold underline" onClick={() => openErrorReport(error)}>Send error report</button></p>}
+        </div>
+        <ToastRegion />
+      </div>
     </div>
+    </TopBarSlot.Provider>
+    </SidePanelCtx.Provider>
   );
 }

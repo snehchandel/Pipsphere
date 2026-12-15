@@ -63,10 +63,10 @@ function AppearanceCard() {
   return (
     <Card aria-label="Appearance">
       <CardTitle>Appearance</CardTitle>
-      <div role="radiogroup" aria-label="Colour theme" className="inline-flex rounded-[10px] bg-paper-2 p-0.5">
+      <div role="radiogroup" aria-label="Colour theme" className="inline-flex rounded-control bg-paper-2 p-0.5">
         {THEMES.map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={pref === t.id} onClick={() => setPref(t.id)}
-            className={cn("flex items-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold",
+            className={cn("flex items-center gap-1.5 rounded-row px-3.5 py-1.5 text-sm font-semibold",
               pref === t.id ? "bg-surface text-ink" : "text-ink-2 hover:text-ink")}>
             <t.icon size={15} aria-hidden /> {t.label}</button>
         ))}
@@ -141,7 +141,7 @@ export default function SettingsView() {
               <p className="text-sm text-muted">Something not working? Export a report and send it with a description of what happened.
                 It contains settings and logs, never your transcripts or keys.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" onClick={() => openErrorReport()}><Bug size={14} aria-hidden /> Send error report</Button>
+                <Button size="sm" variant="secondary" onClick={() => openErrorReport()}><Bug size={14} aria-hidden /> Send error report</Button>
                 <Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export a report</Button>
               </div>
             </Card>
@@ -168,7 +168,7 @@ export default function SettingsView() {
               <CardTitle>No PIP connected yet</CardTitle>
               <p className="text-sm text-muted">PIP is an optional desk companion: one focus step at a time on its screen, a room microphone for
                 meetings, alarms that ring even when the PC is off. Everything else in this app works without it.</p>
-              <Button variant="primary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={14} aria-hidden /> Connect a PIP</Button>
+              <Button variant="secondary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={14} aria-hidden /> Connect a PIP</Button>
             </Card>))}
           {sec === "weather" && <WeatherCard />}
           {sec === "updates" && <><UpdatesCard /><ErrorReportCard /></>}

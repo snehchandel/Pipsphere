@@ -17,7 +17,7 @@ export function ProgressBars({ stats }: { stats: FocusStats }) {
           <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1"
             title={`${dayName(d.date)}: ${d.steps} step${d.steps === 1 ? "" : "s"}, ${d.minutes} min`}>
             <div className="flex h-20 w-full items-end">
-              <div className={cn("w-full rounded-t-[4px]", d.steps ? (today ? "bg-accent" : "bg-ok") : "bg-paper-2")}
+              <div className={cn("w-full rounded-t-inner", d.steps ? (today ? "bg-accent" : "bg-ok") : "bg-paper-2")}
                 style={{ height: `${d.steps ? Math.max(10, (d.steps / top) * 100) : 6}%` }} />
             </div>
             <span className={cn("tabular text-xs", today ? "font-semibold text-ink" : "text-muted")}>
@@ -38,7 +38,7 @@ export function WeekNumbers({ stats }: { stats: FocusStats }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {n.map(([v, label]) => (
-        <div key={label} className="rounded-[10px] bg-paper-2 px-3 py-2.5">
+        <div key={label} className="rounded-control bg-paper-2 px-3 py-2.5">
           <dt className="text-xs text-muted">{label}</dt>
           <dd className="tabular font-mono text-2xl font-bold text-ink">{v}</dd>
         </div>))}
@@ -61,7 +61,7 @@ export function ProgressCard({ stats }: { stats: FocusStats | null }) {
       {stats.finished.length === 0 ? <Empty>No whole task finished yet this week. Every step still counts.</Empty> : (
         <ul className="space-y-0.5">
           {stats.finished.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 hover:bg-paper-2">
+            <li key={t.id} className="flex items-center gap-3 rounded-control px-2 py-1.5 hover:bg-paper-2">
               <span className="tabular w-24 shrink-0 text-xs text-muted">{dayName(t.day)}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={t.title}>{t.title}</span>
             </li>))}

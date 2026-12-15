@@ -89,7 +89,7 @@ export function useMentionMenu<T extends Field>({ value, setValue, field, placem
 
   const menu = open ? (
     <div id={id} role="listbox" aria-label="Mention a person or meeting" onMouseDown={(e) => e.preventDefault()}
-      className={cn("absolute left-0 z-40 max-h-80 w-[min(26rem,100%)] overflow-y-auto rounded-[12px] bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]",
+      className={cn("absolute left-0 z-40 max-h-80 w-[min(26rem,100%)] overflow-y-auto rounded-row bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]",
         placement === "above" ? "bottom-full mb-1" : "top-full mt-1")}>
       {shown.map((it, k) => {
         const Icon = ICON[it.kind];
@@ -99,7 +99,7 @@ export function useMentionMenu<T extends Field>({ value, setValue, field, placem
             {head && <p className="px-2 pb-0.5 pt-1.5 text-xs font-semibold text-muted">{head}</p>}
             <button id={`${id}-${k}`} type="button" role="option" aria-selected={k === sel} tabIndex={-1}
               onClick={() => pick(it)} onMouseEnter={() => setIndex(k)}
-              className={cn("flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm text-ink", k === sel && "bg-paper-2")}>
+              className={cn("flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-sm text-ink", k === sel && "bg-paper-2")}>
               <Icon size={14} aria-hidden className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
               <span className="shrink-0 text-xs text-muted">{it.hint}</span>

@@ -641,8 +641,8 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
           <div className="flex gap-2">
             <button type="button" role="checkbox" aria-checked={!!b.checked} aria-label={`Done: ${b.body || "to-do"}`}
               onClick={() => patch(b.id, { checked: !b.checked })}
-              className={cn("mt-[0.3em] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px]",
-                b.checked ? "bg-ok text-on-accent" : "border-2 border-line-strong hover:bg-paper-2")}>
+              className={cn("mt-[0.3em] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-inner",
+                b.checked ? "bg-ok text-on-accent" : "border border-line-strong hover:bg-paper-2")}>
               {b.checked && <Check size={13} strokeWidth={3} aria-hidden />}</button>
             {body(b, b.checked ? "text-done line-through" : undefined)}
           </div>);
@@ -650,12 +650,12 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
         return <div className="border-l-[3px] border-ink-2 pl-3">{body(b)}</div>;
       case "callout":
         return (
-          <div className="flex gap-3 rounded-[10px] bg-paper-2 px-4 py-3">
+          <div className="flex gap-3 rounded-control bg-paper-2 px-4 py-3">
             <Lightbulb size={18} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />{body(b)}</div>);
       case "divider":
         return (
           <div role="separator" tabIndex={0} data-edit={b.id} aria-label="Divider (Backspace removes it)"
-            className="rounded-[6px] py-2 outline-none focus:bg-paper-2"
+            className="rounded-control py-2 outline-none focus:bg-paper-2"
             onKeyDown={(e) => {
               if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); remove(i); if (i > 0) focusAt(blocks[i - 1].id); }
               if (e.key === "Enter") { e.preventDefault(); insertAfter(i, blank()); }
@@ -663,7 +663,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
             <hr className="border-line-strong" /></div>);
       case "code":
         return (
-          <div className="rounded-[10px] bg-paper-2 px-4 py-3">
+          <div className="rounded-control bg-paper-2 px-4 py-3">
             <input aria-label="Code language" value={b.lang ?? ""} placeholder="language" onChange={(e) => patch(b.id, { lang: e.target.value })}
               className="mb-1 w-28 bg-transparent text-xs text-muted outline-none" />
             {body(b)}
@@ -675,7 +675,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
             <div className="flex gap-1">
               <button type="button" aria-expanded={isOpen} aria-label={isOpen ? "Fold" : "Unfold"}
                 onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(b.id)) n.delete(b.id); else n.add(b.id); return n; })}
-                className="mt-[0.25em] flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-muted hover:bg-paper-2">
+                className="mt-[0.25em] flex h-5 w-5 shrink-0 items-center justify-center rounded-inner text-muted hover:bg-paper-2">
                 <ChevronRight size={15} aria-hidden className={cn("transition-transform", isOpen && "rotate-90")} /></button>
               {body(b)}
             </div>
@@ -708,32 +708,32 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
   };
 
   const blockMenuFor = (b: Block, i: number) => (
-    <div role="menu" aria-label="Block menu" className="absolute left-0 top-7 z-30 w-60 rounded-[12px] bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
+    <div role="menu" aria-label="Block menu" className="absolute left-0 top-7 z-30 w-60 rounded-row bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
       onMouseDown={(e) => e.preventDefault()}>
       {!SOLID_KINDS.includes(b.kind) && <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-muted">Turn into</p>}
       <div className="grid grid-cols-2 gap-0.5">
         {COMMANDS.filter((c) => !SOLID_KINDS.includes(c.kind) && !SOLID_KINDS.includes(b.kind)).map((c) => (
           <button key={c.kind} type="button" role="menuitem" onClick={() => { set(blocks.map((x) => (x.id === b.id ? turnInto(x, c.kind) : x))); setBlockMenu(null); }}
-            className={cn("rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2", b.kind === c.kind && "bg-paper-2 font-semibold")}>{c.label}</button>))}
+            className={cn("rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2", b.kind === c.kind && "bg-paper-2 font-semibold")}>{c.label}</button>))}
       </div>
       <div className="my-1 h-px bg-line" />
       {([["Move up", () => moveBy(i, -1), i === 0], ["Move down", () => moveBy(i, 1), i === blocks.length - 1]] as const).map(([label, run, off]) => (
         <button key={label} type="button" role="menuitem" disabled={off} onClick={() => { run(); setBlockMenu(null); }}
-          className="block w-full rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2 disabled:opacity-40">{label}</button>))}
+          className="block w-full rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2 disabled:opacity-40">{label}</button>))}
       <button type="button" role="menuitem" onClick={() => { insertAfter(i, { ...b, id: blank().id }); setBlockMenu(null); }}
-        className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2"><Copy size={13} aria-hidden />Duplicate</button>
+        className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2"><Copy size={13} aria-hidden />Duplicate</button>
       {b.body.trim() && b.kind !== "code" && !isItem(b.kind) && !SOLID_KINDS.includes(b.kind) && (["task", "reminder", "event"] as const).map((as) => (
         <button key={as} type="button" role="menuitem" onClick={() => { onPromote(b.body.trim(), as); setBlockMenu(null); }}
-          className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs hover:bg-paper-2">
+          className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2">
           {as === "task" ? <SquareCheck size={13} aria-hidden /> : as === "reminder" ? <Bell size={13} aria-hidden /> : <CalendarPlus size={13} aria-hidden />}
           Make {as === "event" ? "a calendar item" : `a ${as}`}</button>))}
       <button type="button" role="menuitem" onClick={() => { remove(i); setBlockMenu(null); }}
-        className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-xs text-danger hover:bg-danger-soft"><Trash2 size={13} aria-hidden />Delete</button>
+        className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs text-danger hover:bg-danger-soft"><Trash2 size={13} aria-hidden />Delete</button>
     </div>
   );
 
   return (
-    <div ref={root} className={cn("relative", allSel && "rounded-[8px] bg-accent-soft")} onDragEnd={() => { setDragId(null); setDropAt(null); }}
+    <div ref={root} className={cn("relative", allSel && "rounded-row bg-accent-soft")} onDragEnd={() => { setDragId(null); setDropAt(null); }}
       onDragOver={(e: DragEvent) => { if (!dragId && e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e: DragEvent) => {
         if (dragId || !e.dataTransfer.files.length) return;
@@ -745,7 +745,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
         onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void addImages(f, imageFor); }} />
       {blocks.map((b, i) => (
         <div key={b.id} data-block={b.kind} data-block-id={b.id}
-          className={cn("group relative -ml-14 flex items-start gap-1 rounded-[8px] py-0.5 pl-14", dragId === b.id && "opacity-40",
+          className={cn("group relative -ml-14 flex items-start gap-1 rounded-row py-0.5 pl-14", dragId === b.id && "opacity-40",
             b.kind === "h1" ? "mt-5" : b.kind === "h2" ? "mt-4" : b.kind === "h3" ? "mt-3" : "")}
           style={LIST_KINDS.includes(b.kind) && b.indent ? { paddingLeft: `${3.5 + 1.5 * b.indent}rem` } : undefined}
           onDragOver={(e) => {
@@ -765,25 +765,25 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
           {dropAt === blocks.length && i === blocks.length - 1 && <span aria-hidden className="absolute -bottom-px left-14 right-0 h-0.5 rounded-full bg-today" />}
           <span className="absolute left-0 top-0.5 flex gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
             <button type="button" aria-label="Add a block below" title="Add a block below"
-              onClick={() => insertAfter(i, blank())} className="flex h-6 w-6 items-center justify-center rounded-[6px] text-muted hover:bg-paper-2">
+              onClick={() => insertAfter(i, blank())} className="flex h-6 w-6 items-center justify-center rounded-control text-muted hover:bg-paper-2">
               <Plus size={15} aria-hidden /></button>
             <button type="button" draggable aria-label="Drag to move, click for options" title="Drag to move, click for options"
               aria-haspopup="menu" aria-expanded={blockMenu === b.id}
               onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", b.id); setDragId(b.id); setBlockMenu(null); }}
               onClick={() => setBlockMenu((m) => (m === b.id ? null : b.id))}
-              className="flex h-6 w-5 cursor-grab items-center justify-center rounded-[6px] text-muted hover:bg-paper-2">
+              className="flex h-6 w-5 cursor-grab items-center justify-center rounded-control text-muted hover:bg-paper-2">
               <GripVertical size={15} aria-hidden /></button>
           </span>
           {blockMenu === b.id && blockMenuFor(b, i)}
           <div className="min-w-0 flex-1">{content(b, i)}</div>
           {menu?.id === b.id && items.length > 0 && (
             <div role="listbox" aria-label={menu.type === "slash" ? "Blocks" : menu.type === "link" ? "Link a page" : "Mention a task or reminder"}
-              className="absolute left-14 top-full z-30 mt-1 max-h-72 w-72 overflow-y-auto rounded-[12px] bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
+              className="absolute left-14 top-full z-30 mt-1 max-h-72 w-72 overflow-y-auto rounded-row bg-surface p-1.5 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
               onMouseDown={(e) => e.preventDefault()}>
               {items.map((it, k) => (
                 <button key={it.key} type="button" role="option" aria-selected={k === menu.index} onClick={it.run}
                   onMouseEnter={() => setMenu({ ...menu, index: k })}
-                  className={cn("flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm text-ink",
+                  className={cn("flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-sm text-ink",
                     k === menu.index && "bg-paper-2")}>
                   <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{it.label}</span>
                   {it.hint && <span className="shrink-0 text-xs text-muted">{it.hint}</span>}
@@ -792,10 +792,10 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
         </div>))}
       {ctx && (
         <div role="menu" aria-label="Edit" style={{ left: ctx.x, top: ctx.y }} onMouseDown={(e) => e.stopPropagation()}
-          className="fixed z-50 w-44 rounded-[10px] bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
+          className="fixed z-50 w-44 rounded-control bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
           {([["cut", "Cut", "Ctrl+X"], ["copy", "Copy", "Ctrl+C"], ["paste", "Paste", "Ctrl+V"], ["all", "Select all", "Ctrl+A"]] as const).map(([k, label, hint]) => (
             <button key={k} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => void ctxAction(k)}
-              className="flex w-full items-center justify-between rounded-[7px] px-2.5 py-1.5 text-left text-xs text-ink hover:bg-paper-2">
+              className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-xs text-ink hover:bg-paper-2">
               {label}<span className="text-xs text-muted">{hint}</span></button>))}
         </div>)}
       {copied && <p role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">{copied}</p>}

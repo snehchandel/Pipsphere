@@ -15,6 +15,8 @@ import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Menu } from "./ui/menu";
 import { Badge, Empty, Input, Label, Select, Textarea } from "./ui/primitives";
+import { Checkbox } from "./ui/controls";
+import { AudioPlayer } from "./ui/listrow";
 
 /* One meeting, laid out like a document editor: the transcript on the left (its own toolbar, the recording, and a box
    for context the AI should know), the summary on the right as a page (toolbar: Generate note, AI model, Template,
@@ -51,18 +53,18 @@ function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; 
     reload();
   };
   return (
-    <li className="rounded-xl bg-paper-2 p-2.5">
+    <li className="rounded-row bg-paper-2 p-2">
       <div className="flex items-center gap-2">
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: speakerColor(sp.key) }} aria-hidden />
         <Input aria-label={`Name for ${sp.name}`} value={name} className="h-8" onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void save(); }} />
-        <Button size="sm" variant={dirty ? "primary" : "outline"} disabled={!dirty} onClick={() => void save()}>Save</Button>
+        <Button size="sm" variant={dirty ? "secondary" : "outline"} disabled={!dirty} onClick={() => void save()}>Save</Button>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs text-muted">
         <span className="tabular">{sp.segments} lines · {clock(sp.talk_s)}</span>
         {sp.auto && <Badge tone="ok" title="Named from a voice PIP remembers">recognised</Badge>}
-        {dirty && <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remember this voice" checked={remember}
-          onChange={(e) => setRemember(e.target.checked)} /> Remember this voice</label>}
+        {dirty && <label className="flex items-center gap-1"><Checkbox label="Remember this voice" checked={remember}
+          onChange={(checked: boolean) => setRemember(checked)} /> Remember this voice</label>}
         {others.length > 0 && (
           <Select aria-label={`Merge ${sp.name} into another speaker`} className="ml-auto h-7 w-auto py-0 text-xs" value=""
             onChange={async (e) => {
@@ -93,27 +95,31 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
     }
   };
   return (
-    <li className={cn("group grid grid-cols-[46px_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-2 [content-visibility:auto] [contain-intrinsic-size:auto_60px]",
-      playing ? "bg-accent-soft/70" : hit ? "bg-highlight" : "hover:bg-paper-2/60")} data-testid="segment">
-      <button className="tabular pt-1 text-left text-xs text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
-        aria-label={`Play from ${clock(seg.start_s)}`}>[{clock(seg.start_s)}]</button>
-      <div className="min-w-0">
-        <select aria-label="Speaker of this line" value={seg.speaker_key}
-          className="-ml-1 h-6 max-w-full rounded-md border border-transparent bg-transparent px-1 text-xs font-bold hover:border-line focus:border-accent"
-          style={{ color: speakerColor(seg.speaker_key) }} onChange={async (e) => {
+    <li className={cn("group/row relative grid grid-cols-[44px_128px_minmax(0,1fr)] items-start gap-x-2 rounded-row px-2 py-1 [content-visibility:auto] [contain-intrinsic-size:auto_32px]",
+      playing ? "bg-accent-soft" : hit ? "bg-highlight" : "hover:bg-paper-2")} data-testid="segment">
+      {playing && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-accent" />}
+      <button className="tabular h-6 cursor-pointer text-left font-mono text-2xs text-muted hover:text-ink" onClick={() => onSeek(seg.start_s)}
+        aria-label={`Play from ${clock(seg.start_s)}`}>{clock(seg.start_s)}</button>
+      <span className="flex min-w-0 items-center gap-1.5">
+        {/* the speaker's colour is data (one per voice), so the dot carries it; the picker stays the app's own */}
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: speakerColor(seg.speaker_key) }} />
+        <Select aria-label="Speaker of this line" value={seg.speaker_key} size="sm"
+          className="h-6 min-w-0 border-transparent bg-transparent px-1 text-xs font-semibold hover:border-line" onChange={async (e) => {
             await run(() => api.patchSegment(m.id, seg.id, { speaker_key: e.target.value }));
             reload();
           }}>
           {speakers.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
-        </select>
+        </Select>
+      </span>
+      <div className="min-w-0">
         {edit ? (
           <Textarea autoFocus value={text} className="min-h-16" onChange={(e) => setText(e.target.value)} onBlur={() => void save()}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void save(); } if (e.key === "Escape") { setText(seg.text); setEdit(false); } }} />
         ) : (
-          <p className="flex gap-1 text-sm leading-relaxed">
+          <p className="flex gap-1 text-sm leading-6">
             <span className="flex-1">{seg.text}</span>
-            <button className="h-6 shrink-0 rounded p-1 text-muted opacity-0 hover:text-ink group-hover:opacity-100 focus:opacity-100"
-              aria-label="Edit this line" onClick={() => setEdit(true)}><Pencil size={13} /></button>
+            <button className="row-actions grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-control text-muted hover:bg-surface hover:text-ink"
+              aria-label="Edit this line" title="Edit this line" onClick={() => setEdit(true)}><Pencil size={13} aria-hidden /></button>
           </p>
         )}
       </div>
@@ -214,7 +220,7 @@ function TrimDialog({ m, at, seek, onOpenChange, onDone }: {
         <TimeFields label="The meeting ended at" value={to} onChange={setTo} at={at} onListen={() => seek(Math.max(0, end - 8))} />
         <div role="presentation" title="Where people spoke. Click to move the nearer edge." onClick={strip}
           className="relative h-9 cursor-pointer overflow-hidden rounded-lg border border-line bg-paper-2">
-          {m.segments.map((x) => <span key={x.id} className="absolute top-2 h-5 rounded-[1px]"
+          {m.segments.map((x) => <span key={x.id} className="absolute top-2 h-5 rounded-inner"
             style={{ left: pct(x.start_s), width: `max(1px, calc(${pct(x.end_s)} - ${pct(x.start_s)}))`, background: speakerColor(x.speaker_key) }} />)}
           <span className="absolute inset-y-0 left-0 bg-paper/80" style={{ width: pct(start) }} />
           <span className="absolute inset-y-0 right-0 bg-paper/80" style={{ left: pct(end) }} />
@@ -352,7 +358,6 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const [matchAt, setMatchAt] = useState(0);
   const [now, setNow] = useState(0);
   const [follow, setFollow] = useState(true);
-  const [rate, setRate] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
   const [engine, setEngine] = useState<Engine>("local");
   const [pane, setPane] = useState<"transcript" | "summary">("transcript");
@@ -373,7 +378,6 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   useEffect(() => { void api.templates().then((r) => setTemplates(r.templates)).catch(() => undefined); }, []);
   const liveProgress = meetingEvt.id === id && meetingEvt.status === "TRANSCRIBING" && meetingEvt.progress !== undefined;
   useEffect(() => { if (meetingEvt.id === id && !liveProgress) reload(); }, [meetingEvt, id, liveProgress, reload]);
-  useEffect(() => { if (audio.current) audio.current.playbackRate = rate; }, [rate]);
 
   const names = useMemo(() => Object.fromEntries((data?.speakers ?? []).map((s) => [s.key, s.name.toLowerCase()])), [data]);
   const matches = useMemo(() => {
@@ -470,13 +474,10 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
       </div>
       {m.status !== "RECORDING" && (
         <div className="flex items-center gap-2 border-b border-line py-2">
-          <audio ref={audio} controls preload="metadata" className="h-8 min-w-0 flex-1" src={api.meetingAudioUrl(m.id, false, `${m.duration_s}:${aside}`)}
-            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} aria-label="Meeting recording" />
-          <Select aria-label="Playback speed" value={rate} onChange={(e) => setRate(Number(e.target.value))} className="h-8 w-16 py-0 text-xs">
-            {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={r}>{r}×</option>)}
-          </Select>
+          <AudioPlayer audioRef={audio} className="min-w-0 flex-1" src={api.meetingAudioUrl(m.id, false, `${m.duration_s}:${aside}`)}
+            onTime={setNow} label="Meeting recording" />
           <label className="flex items-center gap-1 text-xs text-muted" title="Scroll the transcript with the audio">
-            <input type="checkbox" aria-label="Follow along" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow</label>
+            <Checkbox label="Follow along" checked={follow} onChange={(checked: boolean) => setFollow(checked)} /> Follow</label>
         </div>)}
       {!ready ? <div className="flex-1 p-4 text-sm text-muted">{m.trimming ? "Trimming the recording… (a note being written steps aside first)"
         : m.status === "TRANSCRIBING" ? "Transcribing… the transcript appears here when it's done."
@@ -499,7 +500,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const summaryPane = (
     <section aria-label="Summary" className={cn("flex min-w-0 flex-col", paneH)}>
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line pb-2">
-        <Button size="sm" variant="primary" disabled={!ready || busy !== null || summarizing} onClick={generate}>
+        <Button size="sm" variant="secondary" disabled={!ready || busy !== null || summarizing} onClick={generate}>
           {busy === "local" || busy === "kimi" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
           {m.summary ? "Generate again" : "Generate note"}</Button>
         <Menu label={<>{engine === "local" ? <Cpu size={13} aria-hidden /> : <Bot size={13} aria-hidden />} {ENGINES[engine]}</>} items={[
@@ -560,9 +561,9 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
       <div className="mb-2 flex gap-1 lg:hidden" role="tablist" aria-label="Review">
         {([["transcript", "Transcript"], ["summary", "Note"]] as const).map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={pane === k} onClick={() => setPane(k)}
-            className={cn("rounded-[8px] px-3 py-1 text-sm font-semibold", pane === k ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
+            className={cn("rounded-row px-3 py-1 text-sm font-semibold", pane === k ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>{label}</button>))}
       </div>
-      <div ref={split} className="flex min-h-0 rounded-2xl bg-surface shadow-card p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
+      <div ref={split} className="flex min-h-0 rounded-panel bg-surface shadow-card p-3 lg:gap-0" style={{ "--tw": `${ratio * 100}%` } as CSSProperties}>
         <div className={cn("min-w-0 flex-1 lg:block lg:w-[var(--tw)] lg:flex-none", pane === "transcript" ? "block" : "hidden")}>{transcriptPane}</div>
         <div role="separator" aria-orientation="vertical" aria-label="Resize transcript and note" tabIndex={0}
           aria-valuenow={Math.round(ratio * 100)} aria-valuemin={30} aria-valuemax={62} onPointerDown={drag}

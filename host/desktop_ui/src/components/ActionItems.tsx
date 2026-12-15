@@ -5,7 +5,8 @@ import { useLive } from "../api/live";
 import type { ActionItem, MadeItem, MeetingDetail } from "../api/types";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
-import { Badge, Input } from "./ui/primitives";
+import { Badge } from "./ui/primitives";
+import { Checkbox, DateInput, TimeInput } from "./ui/controls";
 
 /* A meeting's action items, decided one by one or in bulk: tick the ones you want, then make them tasks (on their
    date), reminders (a ping at that date/time) or parked tangents - or say "not for me". Items with a date also
@@ -78,7 +79,7 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
             <li key={i} className={cn("rounded-lg border bg-surface/60 px-2.5 py-2", picked.has(i) && !decided ? "border-ink" : "border-line",
               decided && "opacity-70")}>
               <div className="flex items-start gap-2">
-                <input type="checkbox" className="mt-1" aria-label={`Select: ${a.task}`} disabled={decided}
+                <Checkbox label={`Select: ${a.task}`} disabled={decided}
                   checked={picked.has(i) && !decided} onChange={() => toggle(i)} />
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm leading-snug", a.done && "line-through")}>
@@ -95,9 +96,9 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
                 </div>
                 {!decided && (
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <Input type="date" aria-label={`Date for ${a.task}`} value={w.d} className="h-7 w-36 py-0 text-xs"
+                    <DateInput aria-label={`Date for ${a.task}`} value={w.d} className="h-7 w-36 py-0 text-xs"
                       onChange={(e) => setDates((x) => ({ ...x, [i]: { ...w, d: e.target.value } }))} onBlur={() => void saveDate(i)} />
-                    <Input type="time" aria-label={`Time for ${a.task}`} value={w.t} className="h-7 w-36 py-0 text-xs"
+                    <TimeInput aria-label={`Time for ${a.task}`} value={w.t} className="h-7 w-36 py-0 text-xs"
                       onChange={(e) => setDates((x) => ({ ...x, [i]: { ...w, t: e.target.value } }))} onBlur={() => void saveDate(i)} />
                     {a.due_date && a.due_exact === false && !a.due_user && <span className="text-xs text-muted">approximate</span>}
                   </div>
@@ -109,7 +110,7 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
       </ul>
       <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Do with the selected items">
         <span className="text-xs text-muted">{sel.length ? `${sel.length} selected:` : "Tick items, then:"}</span>
-        <Button size="sm" variant="primary" disabled={busy || !sel.length} onClick={() => void convert("task")}
+        <Button size="sm" variant="secondary" disabled={busy || !sel.length} onClick={() => void convert("task")}
           title="A task on its date (today if it has none)"><CalendarPlus size={14} aria-hidden /> Make tasks</Button>
         <Button size="sm" disabled={busy || !sel.length} onClick={() => void convert("reminder")}
           title="A ping on its date and time (09:00 if no time)"><Bell size={14} aria-hidden /> Reminders</Button>

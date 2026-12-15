@@ -25,7 +25,7 @@ export function TableBlock({ id, rows, onChange }: { id: string; rows: string[][
   };
   return (
     <div ref={box} className="group/table relative pb-7 pr-8">
-      <div className="overflow-x-auto rounded-[12px] border border-line">
+      <div className="overflow-x-auto rounded-row border border-line">
         <table aria-label="Table" className="w-full border-collapse text-base">
           <tbody>
             {rows.map((row, r) => (
@@ -52,10 +52,10 @@ export function TableBlock({ id, rows, onChange }: { id: string; rows: string[][
         </table>
       </div>
       <button type="button" onClick={() => addCol()} aria-label="Add a column" title="Add a column"
-        className="absolute right-0 top-0 bottom-7 grid w-6 place-items-center rounded-[8px] text-muted opacity-0 transition-opacity hover:bg-paper-2
+        className="absolute right-0 top-0 bottom-7 grid w-6 place-items-center rounded-row text-muted opacity-0 transition-opacity hover:bg-paper-2
           hover:text-ink focus-visible:opacity-100 group-hover/table:opacity-100"><Plus size={14} aria-hidden /></button>
       <button type="button" onClick={() => addRow()} aria-label="Add a row" title="Add a row"
-        className="absolute inset-x-0 bottom-0 mr-8 grid h-6 place-items-center rounded-[8px] text-muted opacity-0 transition-opacity hover:bg-paper-2
+        className="absolute inset-x-0 bottom-0 mr-8 grid h-6 place-items-center rounded-row text-muted opacity-0 transition-opacity hover:bg-paper-2
           hover:text-ink focus-visible:opacity-100 group-hover/table:opacity-100"><Plus size={14} aria-hidden /></button>
     </div>
   );

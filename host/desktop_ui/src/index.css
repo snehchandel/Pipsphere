@@ -40,7 +40,7 @@
   /* Day sidebar is light (owner's choice, ADR-052). Night (below) turns it black. */
   --color-side: #fbfbfc;
   --color-side-hover: #eef0f3;
-  --color-side-active: #f6e2df;
+  --color-side-active: #eceef2;
   --color-side-ink: #17191d;
   --color-side-ink-2: #3a3e46;
   --color-side-muted: #585e69;
@@ -66,23 +66,69 @@
   --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
   /* The one type scale (BRAND.md §4), the Today page's sizes: every view reads text-xs / text-sm / text-base the same. */
-  --text-xs: 13px;
+  /* Compact scale (DESIGN v3 §4.3, ADR-069): 12 px metadata, 14 px rows, 15 px body and editor text, 15 px view
+     title in the top bar, 28 px hero numerals for live values only. */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 1.4;
+  --text-xs: 12px;
   --text-xs--line-height: 1.45;
-  --text-hero: 40px;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.45;
+  --text-base: 15px;
+  --text-base--line-height: 1.55;
+  --text-lg: 16px;
+  --text-lg--line-height: 1.4;
+  --text-xl: 18px;
+  --text-xl--line-height: 1.35;
+  --text-hero: 28px;
   --text-hero--line-height: 1;
-  --text-sm: 15px;
-  --text-sm--line-height: 1.5;
-  /* Corners (BRAND.md §4): paper panels 26 px, rows and inputs 10 px, tags a short radius (never a pill).
-     rounded-xl/2xl are remapped so existing panels follow the brand. */
-  --radius-card: 26px;
-  --radius-lg: 10px;
-  --radius-xl: 10px;
-  --radius-2xl: 26px;
-  --radius-3xl: 26px;
-  --radius-tag: 7px;
+  /* Corners, concentric (DESIGN v3 §4.4): panel 12, a row or card inside it 8, a control 6, a part inside a control 4,
+     pills and dots fully round. Use rounded-panel / -row / -control / -inner; the old names map onto the same scale. */
+  --radius-panel: 12px;
+  --radius-row: 8px;
+  --radius-control: 6px;
+  --radius-inner: 4px;
+  --radius-card: 12px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-tag: 9999px;
+  /* Spacing (DESIGN v3 §4.2): 4 px grid; rows 32 px, panel padding 12, gutters 8-12. */
+  --spacing-row: 32px;
+  --spacing-bar: 40px;
+  --spacing-rail: 48px;
   /* The panel is the depth: white on the day page, a lifted dark panel at night. Dialogs still lift. */
   --shadow-card: none;
-  --shadow-raised: 0 18px 50px rgb(0 0 0 / 0.35);
+  --shadow-raised: 0 8px 28px rgb(0 0 0 / 0.18);
+}
+
+/* Gradients are a signal (DESIGN v3 §4.7): three tokens, warm family only, measured.
+   --grad-action: the one primary button. White text: 7.4:1 at the dark stop, 4.9:1 at the light stop.
+   --grad-live: a running timer, a recording, a moving meter and the lit border of the one active item.
+   --grad-live-ok: the same on a break or when done. --grad-glow: the faint halo behind the active item. */
+:root {
+  --grad-action: linear-gradient(135deg, #a81d14 0%, #c42318 55%, #d6300e 100%);
+  --grad-action-hover: linear-gradient(135deg, #951910 0%, #b3201a 55%, #c42c0d 100%);
+  --grad-live: linear-gradient(90deg, #c42318 0%, #e0390a 55%, #f24a00 100%);
+  --grad-live-conic: conic-gradient(from 0deg, #c42318, #e0390a, #f24a00, #e0390a, #c42318);
+  --grad-live-ok: linear-gradient(90deg, #11632f 0%, #167a3e 60%, #2a9a55 100%);
+  --grad-glow: radial-gradient(closest-side, rgb(242 74 0 / 0.10), transparent);
+  --color-on-action: #ffffff;
+  --live-a: #c42318;
+  --live-b: #f24a00;
+}
+:root[data-theme="dark"] {
+  /* Dark text on the light coral stops: 6.7:1 at the weakest. */
+  --grad-action: linear-gradient(135deg, #ff6a5c 0%, #ff6a3a 55%, #ff6a1f 100%);
+  --grad-action-hover: linear-gradient(135deg, #ff7d70 0%, #ff7a4c 55%, #ff7a33 100%);
+  --grad-live: linear-gradient(90deg, #ff6a5c 0%, #ff6a3a 55%, #ff6a1f 100%);
+  --grad-live-conic: conic-gradient(from 0deg, #ff6a5c, #ff6a3a, #ff6a1f, #ff6a3a, #ff6a5c);
+  --grad-live-ok: linear-gradient(90deg, #2f9e5c 0%, #4ade80 100%);
+  --grad-glow: radial-gradient(closest-side, rgb(255 106 31 / 0.10), transparent);
+  --color-on-action: #1a0c0a;
+  --live-a: #ff6a5c;
+  --live-b: #ff6a1f;
 }
 
 :root[data-theme="dark"] {
@@ -100,9 +146,9 @@
   --color-accent: #f3f3ef;
   --color-accent-hover: #ffffff;
   --color-on-accent: #171715;
-  --color-accent-soft: #2a2422;
-  --color-accent-line: #4a3a36;
-  --color-accent-ink: #ffb0a6;
+  --color-accent-soft: #262624;
+  --color-accent-line: #3d3d38;
+  --color-accent-ink: #f3f3ef;
   --color-today: #ff6a5c;
   --color-today-soft: #3a221e;
   --color-on-today: #1a0c0a;
@@ -120,7 +166,7 @@
   --color-selection: #2b5f93;
   --color-side: #080808;
   --color-side-hover: #161616;
-  --color-side-active: #242422;
+  --color-side-active: #222220;
   --color-side-ink: #f7f7f5;
   --color-side-ink-2: #c8c8c2;
   --color-side-muted: #8d8d86;
@@ -139,7 +185,7 @@
   --color-tint-alarm-sub: #e5c27a;
   --color-timer: #ff6a1f;
   --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06);
-  --shadow-raised: 0 18px 50px rgb(0 0 0 / 0.55);
+  --shadow-raised: 0 8px 28px rgb(0 0 0 / 0.5);
 }
 
 :root {
@@ -163,7 +209,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-today);
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
@@ -171,20 +217,21 @@ body {
    scroll inside a panel (.scroll-soft) show the thumb only while the pointer is over them or they are scrolled by keys.
    Chromium (WebView2) uses the ::-webkit-scrollbar rules, other browsers the standard properties. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   border-radius: 999px;
   background: var(--color-line-strong);
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
+  border-width: 0.5px;
   background-color: var(--color-muted);
 }
 ::-webkit-scrollbar-button {
@@ -200,6 +247,7 @@ body {
   background-color: var(--color-line-strong);
 }
 .scroll-soft:hover::-webkit-scrollbar-thumb:hover {
+  border-width: 0.5px;
   background-color: var(--color-muted);
 }
 @supports not selector(::-webkit-scrollbar) {
@@ -215,19 +263,28 @@ body {
   color: var(--color-ink);
 }
 
-/* Page title: the same on every tab (BRAND.md §4). */
+/* View title: one per view, in the top bar (DESIGN v3 §4.3). */
 .page-title {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.15;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
   color: var(--color-ink);
+}
+
+/* Panel title: 12 px uppercase, tracked, muted (DESIGN v3 §4.3, decision D3: panel titles only). */
+.panel-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-muted);
 }
 
 /* The title of the one thing open in a panel (a note page, a meeting): one size everywhere, under the page title. */
 .doc-title {
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
   color: var(--color-ink);
 }
 
@@ -256,10 +313,9 @@ body {
   to { transform: translateX(290%); }
 }
 
-/* Small secondary labels ("Step 2 of 5", the date over the greeting): sentence case, never tracked-out capitals
-   (BRAND.md §2). */
+/* Micro-labels and metadata (DESIGN v3 §4.3): 12 px, muted, always beside a higher-contrast value. */
 .meta {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--color-muted);
 }
@@ -306,3 +362,52 @@ body {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 0.2; }
 }
+
+/* The one primary button (G1) and live parts (G2/G3). Idle and disabled are flat (DESIGN v3 §4.7). */
+.bg-grad-action { background-image: var(--grad-action); color: var(--color-on-action); }
+.bg-grad-action:hover { background-image: var(--grad-action-hover); }
+.bg-grad-action:disabled, .bg-grad-action[aria-disabled="true"] { background-image: none; background-color: var(--color-paper-2); color: var(--color-muted); }
+.bg-grad-live { background-image: var(--grad-live); }
+.bg-grad-live-ok { background-image: var(--grad-live-ok); }
+
+/* G5: the one active item of a view. A 1.5 px gradient border that travels slowly, and a faint glow behind it. It
+   stops when reduced motion is asked for (rule above) and when the window is not focused (html.window-blur). */
+@property --lit-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.lit {
+  position: relative;
+  isolation: isolate;
+}
+.lit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--lit-angle), #c42318, #f24a00, #c42318 50%, #f24a00, #c42318);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: lit-turn 5s linear infinite;
+}
+:root[data-theme="dark"] .lit::before {
+  background: conic-gradient(from var(--lit-angle), #ff6a5c, #ff6a1f, #ff6a5c 50%, #ff6a1f, #ff6a5c);
+}
+.lit::after {
+  content: "";
+  position: absolute;
+  inset: -10px -24px;
+  z-index: -1;
+  background: var(--grad-glow);
+  pointer-events: none;
+}
+html.window-blur .lit::before { animation-play-state: paused; }
+@keyframes lit-turn { to { --lit-angle: 360deg; } }
+
+/* Hover-revealed row actions: shown on hover or keyboard focus inside the row (DESIGN v3 §6 ListRow). */
+.row-actions { opacity: 0; pointer-events: none; transition: opacity 120ms ease-out; }
+.group\/row:hover .row-actions, .group\/row:focus-within .row-actions { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .row-actions { opacity: 1; pointer-events: auto; } }
+
+/* The gliding tab indicator (DESIGN v3 §4.8). */
+.tab-ind { transition: transform 160ms ease-out, width 160ms ease-out; }

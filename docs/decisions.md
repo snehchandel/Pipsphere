@@ -927,7 +927,7 @@ random picks from a library.
 - **Verified:** firmware 1.11.0 on the board via OTA: a just-passed end time hid TODAY and moved today's open item
   into COMING UP within a few seconds; at the start time the normal board came back with the real date.
 
-## ADR-052 — Brand: ink and white panels, signal red for today (replaces ADR-049)
+## ADR-052 — Brand: ink and white panels, signal red for today (replaces ADR-049; replaced by ADR-069)
 - **Why:** the owner asked for a Teenage Engineering principle — the thing in focus (today) gets one distinct colour —
   and a layout closer to a reference planner (black chrome, large light panels, an upcoming feed, soft tags), while
   keeping the written avoid-list: no cream, no terracotta, no indigo-to-purple, no Inter, no SaaS card shadow, no
@@ -1448,3 +1448,29 @@ often the small model reports changes that were only discussed (the check pass i
   whose arrow offers Upload audio. Text: one page title (34 px), one title for the thing open in a panel
   (`.doc-title`, 28 px), section headings 18 px, body 15 px, small text 13 px.
   Pills naming a task, reminder or meeting link to it.
+
+## ADR-069 — Desktop redesign v3: rail, one top bar, compact rows, one of each component (replaces ADR-052)
+- **Why:** the owner gave a v3 redesign brief (rail + top bar, compact density, one focal point per view, one
+  component of each kind, hard limits) and asked for an audit first (`docs/design_audit.md`, 15 Dec 2026), then to
+  build it with the default for every open decision.
+- **Choice:** a 48 px icon rail (Ctrl+B widens it to 200 px with labels and a folded "Pinned and recent" list) and
+  one 40 px top bar per view: title + muted meta, tabs, ghost actions and the view's **one** primary button
+  (`TopBar`, portaled into the shell). Panels 12 px corners and padding, 32 px `ListRow`s, uppercase panel titles
+  only (`PanelHeader`). Ask PIP became a 380 px side panel that pushes the view, collapsed by default everywhere;
+  notices and toasts moved to the bottom right. Selected is always `accent-soft` + a 2 px indicator; today is a red
+  numeral with an underline and the now-line, never a filled block. A red-to-orange gradient marks only G1 the
+  primary button, G2 a running timer, G3 a recording, G4 a moving meter, G5 the lit next row. Single deletes (task,
+  reminder, alarm, note page) happen at once with an Undo toast (6.5 s, Ctrl+Z; `deleteWithUndo`), no dialog; the
+  folder delete keeps its confirm. Every native select, date/time input, checkbox and visible audio player was
+  replaced by the app's own controls; times and dates come from `lib/format.ts` and follow the Windows clock.
+  Keyboard: Ctrl+K, Ctrl+N, Ctrl+Z, Delete/Backspace on a focused row (never while typing), Ctrl+\\ and `/` Ask PIP,
+  Ctrl+B, Ctrl+1–9, Ctrl+Tab, j/k between rows, Esc.
+- **Decisions (owner: "use the default for every decision"):** D1 the rail; D2 measured gradient stops (white text
+  ≥ 4.9:1, so the light action gradient stops at `#d6300e`); D3 uppercase panel titles only; D4 no new native
+  dependency; D5 compact density only (no comfortable mode); D6 Backspace/Delete, never while typing; D7 Ask PIP
+  collapsed everywhere; D8 kind pills removed from rows (the checkbox shape and colour say the kind); D9 the hero
+  readouts of ADR-052's focus treatment removed (the next row is lit instead); D10 the Windows regional clock.
+- **Changed with it:** the Calendar's floating New bar became a split button in the top bar; hours are 44 px with no
+  zoom; overlapping blocks share lanes per overlap cluster. The Notes format bar is docked under the page's bar.
+  Brain Dump's plan panel appears only while planning or with a plan. Meeting transcripts are one line per line.
+- **Not changed:** data, the host API, the 1-bit device UI, the device mirror, meeting speaker colours.

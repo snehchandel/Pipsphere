@@ -17,7 +17,7 @@ export function EditableText({ value, onSave, label, className, inputClassName, 
   if (editing) {
     return (
       <input autoFocus defaultValue={value} maxLength={maxLength} aria-label={label}
-        className={cn("min-w-0 flex-1 rounded-[8px] border border-line-strong bg-surface px-2 py-0.5 text-ink", inputClassName)}
+        className={cn("min-w-0 flex-1 rounded-row border border-line-strong bg-surface px-2 py-0.5 text-ink", inputClassName)}
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
           if (e.key === "Enter") finish(e.currentTarget.value);
@@ -28,7 +28,7 @@ export function EditableText({ value, onSave, label, className, inputClassName, 
   }
   return (
     <button type="button" onClick={() => setEditing(true)} title={`${label}: click to rename`} aria-label={`${label}: ${value}. Rename`}
-      className={cn("group/edit inline-flex min-w-0 items-start gap-1.5 rounded-[6px] text-left hover:bg-paper-2", className)}>
+      className={cn("group/edit inline-flex min-w-0 items-start gap-1.5 rounded-control text-left hover:bg-paper-2", className)}>
       <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
       <Pencil size={13} className="mt-1 shrink-0 text-muted opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" aria-hidden />
     </button>

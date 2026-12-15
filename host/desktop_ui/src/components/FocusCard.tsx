@@ -36,10 +36,10 @@ function StepLength({ step, label, children }: { step: Step; label: string; chil
     <div className="mt-5 border-t border-line pt-4">
       <p className="meta mb-1.5">{label}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-[10px] bg-paper-2 p-0.5" role="radiogroup" aria-label={label}>
+        <div className="inline-flex rounded-control bg-paper-2 p-0.5" role="radiogroup" aria-label={label}>
           {LENGTHS.map((m) => (
             <button key={m} type="button" role="radio" aria-checked={step.duration_min === m} onClick={() => set(m)}
-              className={cn("tabular h-8 min-w-11 rounded-[8px] px-2 font-mono text-sm font-semibold transition-colors",
+              className={cn("tabular h-8 min-w-11 rounded-row px-2 font-mono text-sm font-semibold transition-colors",
                 step.duration_min === m ? "bg-surface text-ink" : "text-muted hover:text-ink")}>
               {m}</button>
           ))}
@@ -47,7 +47,7 @@ function StepLength({ step, label, children }: { step: Step; label: string; chil
         <label className="flex items-center gap-1.5 text-sm text-muted">
           <input key={`${step.id}:${step.duration_min}`} type="number" min={1} max={480} defaultValue={step.duration_min}
             aria-label="Minutes for this step"
-            className={cn("tabular h-9 w-16 rounded-[10px] border bg-surface px-2 text-center font-mono text-sm text-ink",
+            className={cn("tabular h-9 w-16 rounded-control border bg-surface px-2 text-center font-mono text-sm text-ink",
               custom ? "border-ink" : "border-line-strong")}
             onKeyDown={(e) => { if (e.key === "Enter") set(Number((e.target as HTMLInputElement).value)); }}
             onBlur={(e) => set(Number(e.target.value))} />
@@ -157,7 +157,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
               <span>Done: <span className="line-through decoration-1">{state.done_title}</span></span></p>
             {step ? (
               /* the step that comes next is the one thing to look at: a lit key, an ink frame, its number and length in mono */
-              <section aria-label="Up next" className="mt-3 rounded-[14px] border-2 border-ink bg-surface px-4 py-3.5">
+              <section aria-label="Up next" className="mt-3 rounded-row border border-ink bg-surface px-4 py-3.5">
                 <p className="flex items-center gap-2 text-xs font-semibold text-today"><LitDot /> Up next</p>
                 <div className="mt-2 flex items-start gap-3">
                   <span aria-hidden className="tabular font-mono text-3xl font-semibold leading-none text-muted">

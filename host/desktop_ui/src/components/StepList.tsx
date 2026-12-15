@@ -7,7 +7,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { EditableText } from "./ui/editable";
 
-const mins = "tabular h-7 w-11 rounded-[8px] border bg-transparent px-1 text-right font-mono text-xs text-ink";
+const mins = "tabular h-7 w-11 rounded-row border bg-transparent px-1 text-right font-mono text-xs text-ink";
 
 /** Ordered micro-steps with keyboard-accessible reordering (Alt+Up / Alt+Down or the arrow buttons). A done step can
  *  be redone: it becomes the current step again with its full time, and the step you were on waits next. Steps are

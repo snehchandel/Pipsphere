@@ -9,6 +9,7 @@ import { hrefOf, type HomeKind } from "../lib/links";
 import { shortDay } from "../lib/taskView";
 import { cn } from "../lib/utils";
 import { Pill, type PillKind } from "./ui/pill";
+import { formatTime } from "../lib/format";
 
 /* Search everything (Ctrl+K, or the magnifier in the sidebar): tasks, reminders, alarms, notes and meetings by
    name (and a task's or reminder's note), each opening in its home tab, deep-linked to the item (lib/links.ts).
@@ -45,7 +46,7 @@ export function SearchPalette({ open, onOpenChange }: { open: boolean; onOpenCha
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-40 bg-ink/25" />
         <D.Content aria-label="Search" className="fixed left-1/2 top-[12vh] z-50 w-[min(92vw,600px)] -translate-x-1/2 overflow-hidden
-          rounded-[var(--radius-card)] bg-surface shadow-raised focus:outline-none">
+          rounded-panel bg-surface shadow-raised focus:outline-none">
           <D.Title className="sr-only">Search</D.Title>
           <D.Description className="sr-only">Find a task, reminder, alarm, note or meeting and open it.</D.Description>
           <Body close={() => onOpenChange(false)} />
@@ -73,12 +74,12 @@ function Body({ close }: { close: () => void }) {
   const hits = useMemo((): Hit[] => {
     const all = [
       ...data.tasks.map((t) => ({ kind: "task" as const, id: t.id, title: t.title, done: t.status === "COMPLETED",
-        sub: `${shortDay(t.target_date)}${t.start_hhmm ? ` · ${t.start_hhmm}` : ""}`, text: t.note ?? "" })),
+        sub: `${shortDay(t.target_date)}${t.start_hhmm ? ` · ${formatTime(t.start_hhmm)}` : ""}`, text: t.note ?? "" })),
       ...data.reminders.map((r) => ({ kind: "reminder" as const, id: r.id, title: r.title, done: !!r.done,
-        sub: `${shortDay(localDay(r.due_utc))} · ${new Date(r.due_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+        sub: `${shortDay(localDay(r.due_utc))} · ${formatTime(new Date(r.due_utc))}`,
         text: r.note ?? "" })),
       ...(state?.alarms ?? []).map((a) => ({ kind: "alarm" as const, id: a.id, title: a.title, done: !a.enabled,
-        sub: `${a.local_hhmm}${a.schedule_kind === "RECURRING" ? ` · ${(a.rrule_days ?? "").replaceAll(",", " ")}` : ""}`, text: "" })),
+        sub: `${formatTime(a.local_hhmm)}${a.schedule_kind === "RECURRING" ? ` · ${(a.rrule_days ?? "").replaceAll(",", " ")}` : ""}`, text: "" })),
       ...data.notes.map((n) => ({ kind: "note" as const, id: n.id, title: n.title || "Untitled", done: false,
         sub: n.folder ? `${n.folder} · ${shortDay(n.updated_at.slice(0, 10))}` : shortDay(n.updated_at.slice(0, 10)), text: "" })),
       ...data.meetings.map((m) => ({ kind: "meeting" as const, id: m.id, meeting_id: m.id, title: m.title, done: false,
@@ -113,15 +114,15 @@ function Body({ close }: { close: () => void }) {
                 if (e.key === "Enter") { e.preventDefault(); go(hits[sel]); }
               }}
               className="min-w-0 flex-1 bg-transparent text-lg text-ink placeholder:text-muted focus:outline-none" />
-            <kbd className="rounded-[var(--radius-tag)] bg-paper-2 px-1.5 py-0.5 text-xs font-semibold text-muted">Esc</kbd>
+            <kbd className="rounded-full bg-paper-2 px-1.5 py-0.5 text-xs font-semibold text-muted">Esc</kbd>
           </div>
           {q.trim() && (
             <ul ref={list} role="listbox" aria-label="Results" className="max-h-[55vh] overflow-y-auto px-3 pb-3">
-              {hits.length === 0 && <li className="rounded-[10px] bg-paper-2 px-4 py-6 text-center text-sm text-muted">Nothing found for “{q.trim()}”.</li>}
+              {hits.length === 0 && <li className="rounded-control bg-paper-2 px-4 py-6 text-center text-sm text-muted">Nothing found for “{q.trim()}”.</li>}
               {hits.map((h, i) => (
                 <li key={`${h.kind}:${h.id}`} data-i={i} role="option" aria-selected={i === sel}>
                   <button type="button" onClick={() => go(h)} onMouseMove={() => setSel(i)} data-testid="search-hit"
-                    className={cn("flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left", i === sel && "bg-paper-2")}>
+                    className={cn("flex w-full items-center gap-3 rounded-control px-3 py-2 text-left", i === sel && "bg-paper-2")}>
                     <span className="min-w-0 flex-1">
                       <span className={cn("block truncate text-sm font-medium text-ink", h.done && "text-done line-through")}>{h.title}</span>
                       <span className="tabular block truncate text-xs text-muted">{h.sub}</span>

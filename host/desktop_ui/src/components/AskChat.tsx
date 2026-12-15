@@ -82,21 +82,21 @@ export function AskChat({ chatId, initial = [], onSaved, big = false }: {
           <div ref={end} />
         </div>
       )}
-      <form className="mt-3 flex items-center gap-2 rounded-[14px] bg-paper-2 py-1.5 pl-4 pr-1.5"
+      <form className="mt-3 flex items-center gap-2 rounded-row bg-paper-2 py-1.5 pl-4 pr-1.5"
         onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
         <input ref={box} aria-label="Ask PIP" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about today…"
           className="min-w-0 flex-1 bg-transparent py-2 text-sm text-ink outline-none placeholder:text-muted" />
         <button type="submit" aria-label="Ask" disabled={busy || q.trim().length < 3}
-          className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-accent text-on-accent disabled:opacity-45">
+          className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-control bg-accent text-on-accent disabled:opacity-45">
           <ArrowUp size={18} aria-hidden /></button>
       </form>
       <div className="mt-2 flex items-center gap-2 text-sm text-muted">
         <span>Answered by</span>
-        <div role="group" aria-label="Who answers" className="flex rounded-[10px] bg-paper-2 p-0.5">
+        <div role="group" aria-label="Who answers" className="flex rounded-control bg-paper-2 p-0.5">
           {([["local", "this PC"], ["kimi", "Kimi"]] as const).map(([k, label]) => (
             <button key={k} type="button" aria-pressed={engine === k} onClick={() => setEngine(k)}
-              className={engine === k ? "rounded-[8px] bg-surface px-2.5 py-0.5 text-sm font-semibold text-ink"
-                : "cursor-pointer rounded-[8px] px-2.5 py-0.5 text-sm font-semibold text-muted hover:text-ink"}>{label}</button>))}
+              className={engine === k ? "rounded-row bg-surface px-2.5 py-0.5 text-sm font-semibold text-ink"
+                : "cursor-pointer rounded-row px-2.5 py-0.5 text-sm font-semibold text-muted hover:text-ink"}>{label}</button>))}
         </div>
       </div>
     </div>

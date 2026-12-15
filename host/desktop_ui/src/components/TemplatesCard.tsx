@@ -42,7 +42,7 @@ function Editor({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: 
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <Button onClick={close}>Cancel</Button>
-        <Button variant="primary" disabled={!valid} onClick={async () => {
+        <Button variant="secondary" disabled={!valid} onClick={async () => {
           const r = await run(() => api.saveTemplate({ name: name.trim(), description: desc.trim(), sections: secs.map((s) => ({ ...s, title: s.title.trim(), instruction: s.instruction.trim() })) }));
           if (r) { close(); onSaved(); }
         }}>Save</Button>

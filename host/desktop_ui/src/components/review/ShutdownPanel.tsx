@@ -7,6 +7,8 @@ import { dayName, review } from "../../api/review";
 import { Button } from "../ui/button";
 import { Pill, PILL_OF_KIND } from "../ui/pill";
 import { Card, CardTitle, Empty, Input, Label, Textarea } from "../ui/primitives";
+import { formatTime } from "../../lib/format";
+import { Checkbox, Select, TimeInput } from "../ui/controls";
 
 /* End-of-day shutdown (docs/productivity_research.md #1): see what got done, give every open item a place, write
    where you left off and plan the first thing for tomorrow as "when-then". A plan for an unfinished task is what
@@ -15,7 +17,7 @@ import { Card, CardTitle, Empty, Input, Label, Textarea } from "../ui/primitives
 const KIND = ["Task", "Reminder", "Alarm"];
 
 function doneAt(utc?: string): string {
-  return utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  return utc ? formatTime(new Date(utc)) : "";
 }
 
 function OpenRow({ item, today, tomorrow, onDone }: { item: ReviewItem; today: string; tomorrow: string;
@@ -31,7 +33,7 @@ function OpenRow({ item, today, tomorrow, onDone }: { item: ReviewItem; today: s
     onDone(what);
   };
   return (
-    <li className="group flex flex-wrap items-center gap-2 rounded-[10px] px-2 py-1.5 hover:bg-paper-2">
+    <li className="group flex flex-wrap items-center gap-2 rounded-control px-2 py-1.5 hover:bg-paper-2">
       <span className="tabular w-12 shrink-0 text-sm font-semibold text-muted">{item.hhmm || "any"}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={item.title}>{item.title}</span>
       {item.overdue && item.date && <span className="shrink-0 text-xs text-muted">from {dayName(item.date)}</span>}
@@ -72,7 +74,7 @@ export function ShutdownPanel() {
       first_hhmm: hhmm || null, first_where: where || null,
     }));
     if (!r) return;
-    const first = r.first ? ` First thing tomorrow${r.first.hhmm ? ` at ${r.first.hhmm}` : ""}: ${r.first.title}.` : "";
+    const first = r.first ? ` First thing tomorrow${r.first.hhmm ? ` at ${formatTime(r.first.hhmm)}` : ""}: ${r.first.title}.` : "";
     const moved = r.moved.length ? ` ${r.moved.length} moved to tomorrow.` : "";
     setSaved(`Shutdown complete.${moved}${first}`);
     setTitle("");
@@ -87,7 +89,7 @@ export function ShutdownPanel() {
             <CardTitle aside={<span className="text-xs text-muted">{dayName(f.previous.period)}</span>}>Last time</CardTitle>
             {f.previous.left_off && <p className="text-sm text-ink-2">You stopped at: {f.previous.left_off}</p>}
             {f.previous.first && <p className="mt-1 text-sm text-ink-2">
-              First thing was: {f.previous.first.title}{f.previous.first.hhmm ? ` (${f.previous.first.hhmm})` : ""}</p>}
+              First thing was: {f.previous.first.title}{f.previous.first.hhmm ? ` (${formatTime(f.previous.first.hhmm)})` : ""}</p>}
           </Card>)}
         <Card aria-label="Done today">
           <CardTitle aside={f.minutes_done > 0 ? <span className="tabular text-xs text-muted">
@@ -114,7 +116,7 @@ export function ShutdownPanel() {
             </ul>)}
           {f.open.some((i) => !i.recurring) && (
             <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
-              <input type="checkbox" aria-label="Move whatever is still open to tomorrow when I shut down" checked={carry} onChange={(e) => setCarry(e.target.checked)} className="h-4 w-4 accent-accent" />
+              <Checkbox label="Move whatever is still open to tomorrow when I shut down" checked={carry} onChange={(checked: boolean) => setCarry(checked)} />
               Move whatever is still open to tomorrow when I shut down</label>)}
           {(f.parked_today.length > 0 || f.loose_ends > 0) && <p className="mt-3 text-xs text-muted">
             {f.parked_today.length > 0 && `${f.parked_today.length} thought${f.parked_today.length === 1 ? "" : "s"} parked today. `}
@@ -129,15 +131,15 @@ export function ShutdownPanel() {
             placeholder="The next sentence of the intro; the totals still need checking" className="min-h-20" />
           <h3 className="mt-4 mb-1 text-xs font-semibold text-ink-2">First thing tomorrow</h3>
           {tasks.length > 0 && (
-            <select aria-label="Pick an open task" value={pick} onChange={(e) => setPick(e.target.value)}
+            <Select aria-label="Pick an open task" value={pick} onChange={(e) => setPick(e.target.value)}
               className="mb-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink">
               <option value="">Something new…</option>
               {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-            </select>)}
+            </Select>)}
           {!pick && <Input aria-label="First thing tomorrow" value={title} maxLength={120}
             onChange={(e) => setTitle(e.target.value)} placeholder="Open the draft and write one line" />}
           <div className="mt-2 grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
-            <Input type="time" aria-label="Start time tomorrow" value={hhmm} onChange={(e) => setHhmm(e.target.value)} />
+            <TimeInput aria-label="Start time tomorrow" value={hhmm} onChange={(e) => setHhmm(e.target.value)} />
             <Input aria-label="Where" value={where} maxLength={60} onChange={(e) => setWhere(e.target.value)}
               placeholder="Where (my desk)" />
           </div>
@@ -145,10 +147,10 @@ export function ShutdownPanel() {
             {(pick ? tasks.find((t) => t.id === pick)?.title : title)?.trim()
               ? `PIP will cue you: "When it's ${hhmm || "morning"}${where.trim() ? ` at ${where.trim()}` : ""}, I'll start: ${(pick ? tasks.find((t) => t.id === pick)?.title : title)?.trim()}"`
               : "A when-and-where plan makes starting tomorrow much easier."}</p>
-          <Button variant="primary" className="mt-4 w-full" onClick={() => void close()}>
+          <Button variant="secondary" className="mt-4 w-full" onClick={() => void close()}>
             <Moon size={16} aria-hidden /> Shut down for today</Button>
           {f.timer_running && <p className="mt-2 text-xs text-muted">The timer is running; it pauses when you shut down.</p>}
-          {(saved || f.record) && <p role="status" className="mt-3 rounded-[10px] bg-ok-soft px-3 py-2 text-sm text-ok">
+          {(saved || f.record) && <p role="status" className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">
             {saved || `Shutdown complete at ${doneAt(f.record?.done_at)}. You can redo it any time.`}</p>}
         </Card>
         <Card aria-label="Tomorrow">
@@ -156,7 +158,7 @@ export function ShutdownPanel() {
           {f.tomorrow_items.length === 0 ? <Empty>Nothing planned yet. A gentle start.</Empty> : (
             <ul className="space-y-0.5">
               {f.tomorrow_items.map((i) => (
-                <li key={i.id + i.hhmm} className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 hover:bg-paper-2">
+                <li key={i.id + i.hhmm} className="flex items-center gap-3 rounded-control px-2 py-1.5 hover:bg-paper-2">
                   <span className="tabular w-12 shrink-0 text-sm font-semibold text-muted">{i.hhmm || "any"}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={i.title}>{i.title}</span>
                   <Pill kind={PILL_OF_KIND[i.kind] ?? "neutral"} className="shrink-0">{KIND[i.kind] ?? "Item"}</Pill>

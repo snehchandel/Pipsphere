@@ -6,6 +6,7 @@ import type { AwayInfo, DayEndInfo, FirmwareInfo, NetworkInfo, WakeInfo, WifiSca
 import { useLive } from "../api/live";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select } from "./ui/primitives";
+import { Checkbox, TimeInput } from "./ui/controls";
 
 const VIA_LABEL: Record<string, string> = { WIFI: "Home Wi-Fi", WIFI_AWAY: "Away link (internet)", USB_HARDWARE: "USB cable" };
 
@@ -39,7 +40,7 @@ export function ConnectionCard() {
         <dt className="text-muted">Paired with this PC</dt><dd>{paired ? "Yes" : "Not yet: plug PIP in with the USB cable once"}</dd>
         {(w.networks?.length ?? 0) > 0 && <><dt className="text-muted">{n?.linked ? "Saved networks" : "Saved (last report)"}</dt>
           <dd><ul aria-label="Saved networks" className="flex flex-wrap gap-1.5">{w.networks!.map((x) => (
-            <li key={x} className="inline-flex items-center gap-1 rounded-[var(--radius-tag)] border border-line px-2 py-0.5 text-xs">
+            <li key={x} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs">
               {x}{x === w.ssid && state === "UP" ? " · in use" : ""}
               <button type="button" aria-label={`Forget ${x}`} title={`Forget ${x}`} disabled={busy || !n?.linked}
                 className="text-muted hover:text-ink disabled:opacity-40"
@@ -60,7 +61,7 @@ export function ConnectionCard() {
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Kind of network">
           {([[false, "Wi-Fi (home, office)"], [true, "My phone's hotspot"]] as const).map(([v, label]) => (
             <button key={label} type="button" role="radio" aria-checked={hotspot === v} onClick={() => setHotspot(v)}
-              className={`rounded-[var(--radius-tag)] border px-3 py-1 text-xs font-semibold ${hotspot === v ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink-2"}`}>
+              className={`rounded-full border px-3 py-1 text-xs font-semibold ${hotspot === v ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink-2"}`}>
               {label}</button>))}
         </div>
         {hotspot && <ul className="list-disc space-y-1 pl-5 text-xs text-ink-2" aria-label="Phone hotspot tips">
@@ -78,7 +79,7 @@ export function ConnectionCard() {
             onChange={(e) => setPw(e.target.value)} /></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" disabled={!ssid.trim() || busy || !n?.linked}>{busy ? "Saving on PIP…" : "Save on PIP"}</Button>
+          <Button type="submit" variant="secondary" disabled={!ssid.trim() || busy || !n?.linked}>{busy ? "Saving on PIP…" : "Save on PIP"}</Button>
           {w.configured && <Button disabled={busy || !n?.linked} onClick={async () => { const r = await run(() => api.forgetWifi()); if (r) setN(r); }}>Forget all networks</Button>}
         </div>
         {hotspot && ssid.includes("'") && <p className="text-xs text-danger">This name has a straight apostrophe ('). If your phone shows a
@@ -280,7 +281,7 @@ export function AwayCard({ onGuide }: { onGuide?: () => void } = {}) {
               placeholder={a.relay_key_set ? "Saved - type to replace" : "From the relay's key file"} onChange={(e) => setRelayKey(e.target.value)} /></div>
         </div>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" disabled={busy || !host.trim()}>{a.enabled ? "Save" : "Turn on"}</Button>
+          <Button type="submit" variant="secondary" disabled={busy || !host.trim()}>{a.enabled ? "Save" : "Turn on"}</Button>
           {a.enabled && <Button disabled={busy} onClick={() => void save(false)}>Turn off</Button>}
           {onGuide && <Button variant="ghost" onClick={onGuide}>Guided setup</Button>}
         </div>
@@ -372,16 +373,16 @@ export function DayEndCard() {
       <CardTitle aside={<Badge tone={d.enabled ? "ok" : "neutral"}>{d.enabled ? `Ends ${d.end}` : "Off"}</Badge>}>
         <span className="inline-flex items-center gap-1.5"><Moon size={15} aria-hidden /> End of day</span></CardTitle>
       <div className="mb-3 flex items-center gap-2 text-sm">
-        <input id="day-end-on" type="checkbox" className="h-4 w-4 accent-ink" checked={d.enabled} disabled={same}
-          onChange={(e) => void save(e.target.checked)} />
+        <Checkbox id="day-end-on" checked={d.enabled} disabled={same}
+          onChange={(checked: boolean) => void save(checked)} />
         <label htmlFor="day-end-on">After my day ends, show only what's coming up on PIP</label>
       </div>
       <div className="grid gap-2 sm:grid-cols-[9rem_9rem_auto] sm:items-end">
         <div><Label htmlFor="day-end">My day ends at</Label>
-          <Input id="day-end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+          <TimeInput id="day-end" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
         <div><Label htmlFor="day-start">Next day starts at</Label>
-          <Input id="day-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></div>
-        {d.enabled && <Button variant="primary" className="sm:justify-self-start" disabled={!changed || same || !end || !start} onClick={() => void save(true)}>Save</Button>}
+          <TimeInput id="day-start" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+        {d.enabled && <Button variant="secondary" className="sm:justify-self-start" disabled={!changed || same || !end || !start} onClick={() => void save(true)}>Save</Button>}
       </div>
       {same && <p className="mt-2 text-xs text-danger" role="alert">The day can't end at the same time it starts.</p>}
       <p className="mt-2 text-xs text-muted">From {end || "--:--"} until {start || "--:--"} PIP hides today's list: the board and the
@@ -404,8 +405,8 @@ export function WakeWordCard() {
       <CardTitle aside={<Badge tone={w.device.ready ? "ok" : "neutral"}>{w.device.ready ? "Listening on PIP" : health?.link_state === "TETHERED" ? "Not ready" : "PIP offline"}</Badge>}>
         Wake word</CardTitle>
       <div className="mb-3 flex items-center gap-2 text-sm">
-        <input id="wake-on" type="checkbox" className="h-4 w-4 accent-ink" checked={w.enabled}
-          onChange={(e) => void save(e.target.checked, w.word)} />
+        <Checkbox id="wake-on" checked={w.enabled}
+          onChange={(checked: boolean) => void save(checked, w.word)} />
         <label htmlFor="wake-on">Say a wake word instead of holding KEY</label>
       </div>
       <Label htmlFor="wake-word">Word</Label>

@@ -64,22 +64,22 @@ export function TagInput({ value, onChange, all: seed, id, limit }: {
                 if (pick) add(pick.name);
               } else if (e.key === "Escape") { e.stopPropagation(); close(); }
             }}
-            className="h-8 w-44 rounded-[10px] border border-line-strong bg-surface px-2.5 text-xs text-ink outline-none focus:border-ink-2" />
+            className="h-8 w-44 rounded-control border border-line-strong bg-surface px-2.5 text-xs text-ink outline-none focus:border-ink-2" />
           {options.length > 0 && (
             <ul id={listId} role="listbox" aria-label="Tags"
-              className="absolute left-0 top-9 z-30 max-h-60 w-56 overflow-y-auto rounded-[12px] bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
+              className="absolute left-0 top-9 z-30 max-h-60 w-56 overflow-y-auto rounded-row bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]"
               onMouseDown={(e) => e.preventDefault()}>
               {options.map((o, k) => (
                 <li key={o.key} role="option" aria-selected={k === index}>
                   <button type="button" onClick={() => add(o.name)} onMouseEnter={() => setIndex(k)}
-                    className={cn("flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-xs text-ink", k === index && "bg-paper-2")}>
+                    className={cn("flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs text-ink", k === index && "bg-paper-2")}>
                     {o.create ? <Plus size={13} aria-hidden className="text-muted" /> : <TagIcon size={13} aria-hidden className="text-muted" />}
                     <span className="truncate">{o.create ? `Create “${o.name}”` : o.name}</span></button></li>))}
             </ul>)}
         </span>
       ) : (
         <button type="button" id={id} onClick={() => setOpen(true)}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[10px] border border-dashed border-line-strong px-2.5 text-xs text-muted hover:bg-paper-2 hover:text-ink">
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-control border border-dashed border-line-strong px-2.5 text-xs text-muted hover:bg-paper-2 hover:text-ink">
           <TagIcon size={13} aria-hidden />Add a tag</button>)}
     </div>
   );

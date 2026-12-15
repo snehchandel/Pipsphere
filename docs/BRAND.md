@@ -1,70 +1,62 @@
 # PIP brand guidelines
 
 PIP is a desk companion for people whose attention wanders. The brand has one job: make the next small step feel
-calm, obvious and doable. Everything below serves that job. Decision record: ADR-052 in `docs/decisions.md`
-(it replaced ADR-049, ADR-048 and ADR-047).
+calm, obvious and doable. Everything below serves that job. Decision record: **ADR-069** in `docs/decisions.md` (the
+v3 desktop redesign; it replaced ADR-052, which had replaced ADR-049, ADR-048 and ADR-047). The audit before and
+after the redesign is in `docs/design_audit.md`.
 
-**Look:** in day mode, a light sidebar and white panels on a cool near-white page, dark type, and one signal-red
-mark for today (ADR-052). Pastel fills still say what a thing is. Friendly and organised, never a generic SaaS
-dashboard. **Night:** both flip: a black sidebar and dark panels with light type. The same token names work in both,
-so text never sits on a background of the same colour.
+**Look:** a compact desktop tool. A 48 px icon rail, one 40 px top bar per view, white panels with 12 px corners on a
+cool near-white page, dark type, and **one** warm signal: the red-to-orange gradient that marks the main action and
+whatever is live right now. Pastel kind colours say what a thing is. **Night:** the same token names on a black
+page with dark panels and light type, so text never sits on a background of its own colour.
 
 ---
 
 ## 1. Principles
 
-1. **One thing at a time.** Each screen has one focal point. On Today it is the step in focus: the most raised card,
-   with the timer ring. Ask PIP sits beside it and never competes with it.
-2. **Colour tells you what a thing is.** Pastel cards say the kind at a glance (task, reminder, alarm, event); ink
-   marks the one main action and the running timer; signal red marks today and where you are. Green only means done
-   or linked.
-3. **Panels, not outlines.** Content sits on white panels; items inside them are soft fills. Lines are rare and faint.
-4. **Hover reveals.** Rows show their actions (start, move, park) on hover or keyboard focus, so a list reads as a
-   list first, and every row reacts to the pointer.
-5. **Numbers never jump.** Timers, times and counts use tabular figures in a mono face.
-6. **Kind, never loud.** Short, warm copy ("Nothing here. That's okay."), errors say what to do next, no exclamation
-   marks, no guilt about unfinished tasks.
-7. **PIP is the playful part.** The robot carries the humour; the interface stays calm so the mascot can shine.
+1. **One focal point per view.** Each view has one primary button (in its top bar) and at most one lit row (the next
+   thing to do). Everything else is quiet: ghost buttons, muted metadata, no competing colour.
+2. **Compact.** Rows are 32 px, panels have 12 px padding (8 px when they only hold a list), the gap between panels is
+   12 px. The first item of a list sits within ~120 px of the top of the window.
+3. **One of each kind.** One top bar, one panel, one panel header, one list row, one tab style, one segmented control,
+   one button set, one checkbox, one select, one time input, one pill, one audio player, one toast, one time and date
+   format. Build with them (§5); never make a second.
+4. **Colour tells you what a thing is.** Kind pastels (task mint, reminder rose, alarm sun, event sky) on checkboxes
+   and calendar blocks; the warm gradient only for the main action and live state; green only for done or linked.
+5. **Hover reveals.** Rows show their actions on hover or keyboard focus; a list reads as a list first.
+6. **Numbers never jump.** Times, durations, dates and counts use tabular mono figures.
+7. **Kind, never loud.** Short, warm copy, errors say what to do next, no exclamation marks, no guilt.
+8. **PIP is the playful part.** The robot carries the humour; the interface stays calm so the mascot can shine.
 
-## 2. Never (the avoid-list)
+## 2. Hard limits
 
-These are the habits generic, AI-made interfaces fall back on. Check every change against them.
+Every change is checked against these. They are not taste; they are the brief.
 
-**Colour**
-1. Warm parchment, cream or stone backgrounds (`#f6efe8`, `#faf8f5`, `#fffdf9`, `#f5f5f4`). Neutrals are cool.
-2. Terracotta, rust, burnt orange or brown accents (`#c4572e`, `#d97757`, `#b45309`). The one orange is the bright
-   signal `timer` (§3), and only on the timer.
-3. Muddy, washed-out grey or brown secondary text. Every text colour passes 4.5:1 on its background (§3).
-4. A visible border around every card, input and panel. Use the card shadow and soft fills (§4).
-5. Indigo-to-purple gradients, or any decorative gradient, on dark slate. No gradients at all.
+1. **No confirm dialog for one deletion.** A task, reminder, alarm or note goes at once and a toast offers **Undo**
+   (also Ctrl+Z) for 6.5 s (`deleteWithUndo` in `lib/toast.ts`). Deleting a folder, a meeting or anything that takes
+   other things with it may still ask.
+2. **No focus stealing.** A view never moves the keyboard focus by itself except into a field the user just opened.
+3. **No auto-dismiss while hovered.** Toasts pause while the pointer is on them.
+4. **No borders of 2 px or more.** Lines are 1 px `line`; the lit row's edge is 2 px of gradient, not a border.
+5. **Gradients only in G1–G5** (§3.2). Nowhere else, including no decorative gradient.
+6. **Never two filled buttons in one view.** The primary lives in the top bar; everything in the view is `secondary`
+   (soft fill), `outline` or `ghost`. A dialog may have its own one primary.
+7. **Nothing floats over content.** No floating action bars, pills or format bars. Toasts and notices sit in the
+   bottom-right region; Ask PIP is a side panel that pushes the view; popovers open from what you clicked.
+8. **Tokens only.** No hex, no `rounded-[Npx]`, no `text-[Npx]` in components (geometry such as grid positions may
+   be inline styles). Meeting speaker colours are data and stay in `lib/meetingFormat.ts`.
+9. **No browser-default controls.** No native `<select>`, date/time input, checkbox or `<audio controls>`: use
+   `Select`, `DateInput`, `TimeInput`, `Checkbox`/`KindCheck`, `AudioPlayer`.
+10. **No spinners for quick actions.** A save, tick, move or delete updates the view at once (optimistic) and rolls
+    back with a toast if it fails. Spinners are for work that takes seconds (planning, transcribing, importing).
 
-**Type**
-6. Serif headings anywhere in the interface.
-7. A flat type scale. Use the weight ladder (400 body, 500 secondary, 600 labels, 700 titles, 800 the greeting).
-8. Proportional digits on timers, times or counters (`.tabular`, `font-mono`).
-9. Tiny tracked-out CAPITAL labels over headings and cards. Labels are sentence case (`.meta`).
-
-**Layout**
-10. Wireframe grids with lines between every box.
-11. Sharp corners (0–2 px) on cards, buttons or inputs.
-12. A flat hierarchy where inputs, lists and the main card look the same: the focus card is raised, lists are flat
-    panels.
-13. Cramped padding: cards have 20–24 px, rows 10–14 px.
-14. Equal 3-column bento grids by default. Columns follow priority (Today is the wide one).
-
-**Components**
-15. Tags that look like buttons. Kind pills and tags are borderless soft fills (round, with a small icon) that
-    are never clicked; buttons and segmented controls have 10 px corners. Round shapes are kept for pills, dots,
-    progress bars, avatars and the reminder checkbox.
-16. A heavy solid block for the active item. The current page is a soft red-tinted square in the sidebar (red text),
-    a soft fill in lists and segmented controls.
-17. Lists without hover states. Every row reacts on hover and reveals its actions.
-18. Emoji as icons or bullets. Icons are Lucide, 16–18 px, 1.75–2 px stroke.
-
-Also never: a colour written inline in a component (add a token with a job), another company's look, logo, product
-names or fonts, film or game characters as PIP's friends (ADR-025).
+Also never: serif headings, warm cream or stone backgrounds, terracotta, indigo-to-purple, tracked-out capitals
+anywhere except panel titles (§4), emoji as icons, another company's look, logo or names, film or game characters as
+PIP's friends (ADR-025).
 
 ## 3. Colour
+
+### 3.1 Tokens
 
 Colours are named by **job**, so one component works in both palettes. They are Tailwind tokens in
 `host/desktop_ui/src/index.css` (`bg-paper`, `text-muted`, `bg-tint-task`, ...).
@@ -72,148 +64,137 @@ Colours are named by **job**, so one component works in both palettes. They are 
 | Token | Job | Light | Dark |
 |---|---|---|---|
 | `paper` | The page behind the panels | `#f3f4f6` | `#0c0c0c` |
-| `paper-2` | Soft fills inside a panel | `#e9ebef` | `#1c1c1a` |
+| `paper-2` | Soft fills, hover, secondary buttons | `#e9ebef` | `#1c1c1a` |
 | `surface` | Panels, inputs, menus, dialogs | `#ffffff` | `#171715` |
-| `ink` | Headings, titles, the main action | `#17191d` | `#f3f3ef` |
-| `ink-2` | Body and list text, tag text | `#3a3e46` | `#c8c8c2` |
-| `ink-3` | Text of outlined buttons | `#262a30` | `#e4e4de` |
-| `muted` | Secondary labels, metadata, placeholders | `#585e69` | `#9a9a92` |
-| `done` | Completed items (with strikethrough and a check) | `#626874` | `#8e8e86` |
-| `line` / `line-strong` | Faint dividers, inputs / outlined buttons | `#dfe2e7` / `#c6cbd3` | `#2a2a26` / `#3a3a34` |
-| `accent` | Main action (ink, not a SaaS blue) | `#17191d` | `#f3f3ef` |
-| `accent-hover` / `on-accent` | Hover of an accent fill / text on it | `#30343b` / `#f7f8fa` | `#ffffff` / `#171715` |
-| `accent-soft` / `accent-line` / `accent-ink` | Selected fills inside a panel | `#eceef2` / `#d1d5dc` / `#17191d` | `#2a2422` / `#4a3a36` / `#ffb0a6` |
-| `timer` | The time left: the timer's pie wedge and the current step's mark, nothing else. Signal orange, the one coloured control on an instrument | `#f24a00` | `#ff6a1f` |
-| `today` / `today-soft` / `side-today` | The one highlight: today, now, event dots | `#c42318` / `#f6e2df` | `#ff6a5c` / `#3a221e` |
-| `side` / `side-hover` / `side-active` | Sidebar / hover / the current page | `#fbfbfc` / `#eef0f3` / `#f6e2df` | `#080808` / `#161616` / `#242422` |
-| `side-ink` / `side-ink-2` / `side-muted` | Sidebar text: current / items / secondary | `#17191d` / `#3a3e46` / `#585e69` | `#f7f7f5` / `#c8c8c2` / `#8d8d86` |
-| `tint-task` (+ `-ink`, `-sub`) | Task cards: fill, title, secondary | `#c8efd9` `#15402b` `#29603f` | `#143b29` `#cdf3dd` `#93d6b0` |
-| `tint-event` | Calendar-event cards | `#cfe6fb` `#12355a` `#285781` | `#13304f` `#d5e9fb` `#9cc7ef` |
-| `tint-reminder` | Reminder cards | `#f7dcef` `#4a183c` `#7f2f6b` | `#321a2d` `#f7d5ed` `#e2a0cf` |
-| `tint-alarm` | Alarm cards | `#fbe6b8` `#4a3304` `#76520c` | `#3a2a08` `#fbe8bf` `#e5c27a` |
-| `ok` (+ `-soft`, `-line`) | Done, linked | `#167a3e` | `#4ade80` |
-| `danger` (+ `-soft`, `-line`) | Errors, delete, recording | `#c22a2a` | `#f87171` |
-| `event` (+ `-soft`, `-line`) | Calendar events in the calendar grid | `#1c6cab` | `#5cb8f5` |
-| `highlight` | Search matches in transcripts | `#fff1a8` | `#6b4f0c` |
+| `ink` | Headings, titles, selected text | `#17191d` | `#f3f3ef` |
+| `ink-2` | Body and list text | `#3a3e46` | `#c8c8c2` |
+| `muted` | Metadata, counts, placeholders | `#585e69` | `#9a9a92` |
+| `done` | Completed items (strikethrough + tick) | `#626874` | `#8e8e86` |
+| `line` / `line-strong` | 1 px dividers / input edges | `#dfe2e7` / `#c6cbd3` | `#2a2a26` / `#3a3a34` |
+| `accent-soft` | **The selected fill** (tab, segment, row, day, page) | `#eceef2` | `#262624` |
+| `accent` | The selected indicator (2 px) and focus ring | `#17191d` | `#f3f3ef` |
+| `timer` | The time left on the timer pie | `#f24a00` | `#ff6a1f` |
+| `today` | Today's date numeral and underline, the now-line | `#c42318` | `#ff6a5c` |
+| `side` / `side-ink` | The rail and its icons | `#fbfbfc` / `#17191d` | `#080808` / `#f7f7f5` |
+| `tint-task` / `-event` / `-reminder` / `-alarm` (+ `-ink`, `-sub`) | Kind fills: checkboxes, calendar blocks | mint / sky / rose / sun | deep versions |
+| `ok`, `danger`, `event`, `highlight` | Done/linked, errors/recording, synced events, search hits | | |
 
-**Contrast** (WCAG 2.1, measured with a script; keep it that way): every text pair passes AA 4.5:1. Light: headings
-17.6:1, body text 10.7:1, `muted` 5.5–6.5:1, `done` 4.7:1 on the grey fill, today red 5.8:1 on white and 4.7:1 on its
-soft fill, sidebar items 10.4:1 and its secondary text 6.3:1, each pastel's title ≥ 9.3:1 and secondary ≥ 5.7:1.
-Dark: everything ≥ 5.3:1.
+Contrast (WCAG 2.1 AA, measured with a script): every text pair passes 4.5:1 in both palettes; white text on the
+action gradient is at least 4.9:1 (light) and dark text 6.7:1 (dark).
 
-**Rules**
-- One solid accent button per area: Done / Start / Plan it. Everything else is outlined or ghost.
-- Accent text marks state or an action ("Move to today →"), never paragraphs.
-- Item kinds keep fixed colours everywhere: task mint, reminder rose, alarm sun, event sky, done grey with a check,
-  parked a soft grey card. Small marks (`KindDot`) use the same hue.
-- Meeting speaker colours (`lib/meetingFormat.ts`) are categorical, not brand colours.
+### 3.2 The warm gradient: G1–G5 only
 
-## 4. Type, shape, space, depth
+One gradient family, red `today` into orange `timer`, used for exactly five jobs:
 
-- **Font:** Figtree (variable, SIL OFL, bundled through `@fontsource-variable/figtree` so it works offline), fallback
-  Segoe UI. **Mono:** Cascadia Mono (fallback Consolas) with tabular figures for timers, times, dates and counts.
-- **Scale (one for every tab, the Today page's sizes; tokens in `index.css`):** page title 34 px / 700 (`.page-title`,
-  used by `PageHeader` and every view's `h1`; no tight tracking); page subtitle 16 px (`text-base`, `muted`); section
-  and card titles 18 px / 700 (`SectionTitle`); focus step 18 px / 700; body and list items 15 px (`text-sm`) / 400-600 /
-  line-height 1.5; secondary, pills and metadata 13 px (`text-xs`) / 500 (`.meta`, same 13 px: sentence case, `muted`). Never
-  write a size in px in a view: use `page-title`, `text-base`, `text-sm`, `text-xs`. Hero readouts (timer, alarm time)
-  are the only exceptions. Dense grids (`TimeGrid`) may go one step smaller. Section titles carry a count chip.
-- **Corners:** paper panels 26 px (`--radius-card`); rows, inputs and buttons 10 px; kind pills and user tags round
-  (`Pill`); small facts in a header (next alarm, weather) and `Badge` 7 px (`--radius-tag`).
-- **Space:** card padding 20–24 px; 20 px between sections; rows 8 px apart.
-- **Depth:** a white panel on the page (a dark panel at night) needs no shadow. Menus and dialogs use `shadow-raised`. No
-  decorative gradients, no blur, no indigo focus ring (focus is the today red).
+| | Job | Where |
+|---|---|---|
+| **G1** | The one primary button | `Button variant="primary"` (`bg-grad-action`) |
+| **G2** | A running timer | the timer pie / `Dial` |
+| **G3** | A recording in progress | the recording dot and level meter (`LiveMeter`) |
+| **G4** | A moving progress meter | step progress, transcription progress (`bg-grad-live`, `-ok` when done) |
+| **G5** | The lit row: the one next thing | `.lit`: a 2 px gradient edge + a faint glow (`--grad-glow`) |
 
-## 5. Components
+Motion stops when reduced motion is asked for and while the window is in the background (`html.window-blur`).
 
-- **Buttons** (`components/ui/button.tsx`): 10 px corners. `primary` = solid ink; `outline` = paper with a `line-strong`
-  border, `ink-3` text; `ghost` = text only; `danger` = outlined red. Height 32/40/48 px.
-- **Sidebar** (`AppShell.tsx`): `side` (light by day, black at night) with a faint right edge. PIP's mark, then the
-  views (icon + label, `side-ink-2`); the current page is a `side-active` square with signal-red text (`side-today`).
-  Below them **Favorites** and **Recent** (notes and past Ask PIP chats). **Link status** below a faint divider: a dot
-  and "Linked · PIP device / Simulator" (green dot), "Standalone / Disconnected" (grey), "Service offline" (red)
-  (`StatusPill.tsx`). **Tools** at the foot, one row of quiet 36 px icon buttons: PIP device, Settings, light/dark and
-  keyboard shortcuts; the current one is tinted like a nav item. Narrow window: icons and the dot alone, tools stacked.
-- **Timer pie** (`PieTimer`; `Dial` = the pie with the time on a hub in the middle): an instrument face of 60 ticks
-  (every fifth longer, `ink-2`; the rest `line-strong`) round a `paper-2` disc, a solid `timer` wedge for the time left
-  that shrinks back to twelve o'clock (orange running or paused: it is the most important thing on the page), a thin ink
-  index line at its edge and an ink centre dot. A break uses `ok`; with no timer the face is bare. On Focus the pie
-  stands beside the time in big mono, with the step's length as minute chips (5 10 15 25 45 60) and a minutes field.
-- **Step bars** (`StepBars`): one short bar per step, done = green, current = accent, to come = `line`.
-- **Kind pills** (`components/ui/pill.tsx`, `Pill`): every item says what it is with a round pill, a 12 px icon
-  and 12 px / 600 text, in the same colour on every page (Today, Upcoming, Calendar, Tasks): task mint, reminder
-  rose, alarm sun, event sky; meeting items, repeats and user tags neutral (a user tag may take a kind colour);
-  **important** is the signal red with a flag; "In focus" is ink. `PILL_OF_KIND` maps the calendar API's kinds.
-- **Checkboxes** in item lists take the kind's colour: a square for a task, a circle for a reminder (important
-  tasks: a red square); an alarm shows its clock instead. Done = filled ink with a tick.
-- **Other metadata** (`Badge`): borderless soft fills, 7 px radius, 12 px, 500–600: they are not buttons.
-- **Section titles** (`SectionTitle`): 16 px / 700 title, a grey count chip, an optional note on the right.
-- **Focus items** (`FocusReadout`, `LitDot`, `Meter` in `primitives.tsx`; the design audit is in `docs/design_audit.md`):
-  every tab gives its single most important item one treatment, taken from the *principles* of hardware instruments
-  (never anybody's look). The item gets the **one signal colour**, the today red, and nothing else on the page
-  uses it. Its **number or time is the hero readout**, in tabular mono figures (40 px). A **lit key** (`LitDot`, a
-  solid red dot with a soft halo) marks it, in its list too. A **meter** shows the time gone or left, or the steps
-  done, as a flat 6 px bar. **Everything else stays quiet**: no second accent, no badges competing with it. Per tab:
-  the step in focus (Today, Focus: the timer pie, which keeps its own orange), today's column (Calendar: the
-  reference, a lit date key, the time-gone lane and the now-line readout in `TimeGrid.tsx`), the task in focus or the
-  first task due (Tasks), the next reminder (Reminders), the next alarm (Alarms), the folder's next task (folder
-  pages). Status (linked, saved) keeps its green dot, never the red key. A picked row is marked with an ink ring, never red.
-- **Every item opens in its home tab** (`lib/links.ts`, `hrefOf`): a task in Tasks (`?open=`), a reminder in
-  Reminders (`?open=`), an alarm in Alarms (`?open=`), a meeting's action item in its meeting (`?id=`), an outside
-  event on its day in the Calendar, a note in Notes. Search (Ctrl+K) finds all of them.
+### 3.3 Selected, today, kinds
 
-- **The calendar** (`CalendarView.tsx`, `TimeGrid.tsx`, `CalendarCreate.tsx`) speaks the Today page's language and
-  has three panels, each with one job: **New** across the top (task / reminder / alarm, name, day, time, a task's
-  length and importance; a click on an empty hour fills in the day and time), the **calendar** (the widest), and the
-  **chosen day** beside it (‹ day ›, a pill per kind still open, the open items, done ones folded away, and the editor
-  of the item being changed, so it stays next to its card). The range is the page title ("Dec 7 – 13", 28 px) and
-  the views one segmented control. **No gridlines:** hours are spacing and their labels, the anytime band a soft
-  fill, and only the now-line (red) crosses the grid. Day heads "Today 7" in red with a small ring of how much is
-  done. Items are soft 10 px cards with Today's kind mark (tickable), the name at 12 px / 600 over the time at 11 px
-  (red while open); a card is at least 60 px tall (two lines of name + the time) and cards that would touch sit side
-  by side. Outside events take the sky tint; meeting items are dashed. 3 days is the first view; the last view picked
-  is kept. In a 7-day week the mark gives its room to the name.
+- **Selected** (a tab, segment, row, day, page, folder, menu item) is always the same: `accent-soft` fill, `ink`
+  text and a 2 px `accent` indicator (under a tab, left of a row or rail icon). Never red, never outlined, never a
+  white raised tile.
+- **Today** is a red numeral with a 2 px underline (date strip, calendar day header, month cell) and the red
+  now-line. Never a filled red block, never a tinted column.
+- **Kinds** keep fixed colours everywhere: the checkbox square (task) or circle (reminder) takes the kind's tint; an
+  alarm shows its clock, a meeting item its people icon, an event its calendar icon. Rows do **not** repeat the kind
+  as a pill (D8).
 
-## 6. The Today screen
+## 4. Type, shape, space
 
-Two columns on a wide window: the day panel (wide) and **Ask PIP** (sticky, the full height). On a narrow window Ask
-PIP sits between today and the later panel.
+- **Font:** Figtree (variable, SIL OFL, bundled through `@fontsource-variable/figtree`), fallback Segoe UI.
+  **Mono:** Cascadia Mono (fallback Consolas) with tabular figures for times, dates, durations and counts.
+- **Scale** (`index.css`): 11 px `text-2xs` (time columns, hour labels), 12 px `text-xs` (metadata, panel titles),
+  14 px `text-sm` (rows, body), 15 px `text-base`, 16/18 px `text-lg`/`text-xl` (the view title in the top bar
+  uses `.page-title`), 28 px `text-hero` (the running timer only). Weights: 400 body, 500 row titles, 600 titles.
+- **Panel titles** (`.panel-title`, `PanelHeader`) are the one place for capitals: 12 px / 600, uppercase, a little
+  tracking, `muted`, with a mono count after them (D3). Everything else is sentence case.
+- **Corners:** panels 12 px (`rounded-panel`), rows 8 px (`rounded-row`), controls 6 px (`rounded-control`),
+  inner marks 4 px (`rounded-inner`), pills and dots full.
+- **Space:** panel padding 12 px (8 px for a list), 12 px between panels, 32 px rows, 4–8 px inside a row.
+- **Depth:** panels are flat white on the grey page. Menus, popovers and toasts use `shadow-raised`. Focus is a 2 px
+  `accent` outline.
+- **Icons:** Lucide, 14–16 px, 1.75–2 px stroke.
 
-1. The title and date; on the right the next alarm and the weather as soft tags.
-2. **The date picker** (`DateStrip.tsx`): the month, then a week back / **Today** / a week on and a calendar button
-   that opens a month (Monday first) for any date. Below, a strip of days (a month back to three months ahead,
-   stretched around the chosen day) that scrolls sideways, also with the mouse wheel, and fades at its edges:
-   today filled red when chosen (a red ring otherwise), another chosen day filled ink, the month's short name over
-   the 1st, a dot under days with something open. The chosen day stays centred.
-3. **The summary line:** "Good morning, you have [2 reminders] [1 task] and [1 important]": kind pills counted from
-   the same rows as the list below.
-4. **Now focusing:** left: "Now focusing · step n of m", the step (18/700), step bars, the actions (running: **Done**
-   solid + **Pause** outlined; paused: **Start/Resume** solid + Done outlined; after a step: Start next step +
-   Break), Open Focus. Right: the timer ring.
-5. **The day's items:** a plain list. Each row: the kind-coloured checkbox, the title (15 px / 500), then a line
-   with the time and pills (kind, repeats, important, in focus, the meeting's name cut short with the full name on
-   hover). Focus, move and park show on hover. Done rows: a filled box and a struck-through title; the box ticks
-   them back.
-6. **Later** panel: **Parked  n** ("safe for later") and **Tomorrow  n**. Everything drags between the day, tomorrow,
-   Parked and Now focusing.
+## 5. Components (`host/desktop_ui/src/components/ui/`)
 
-## 7. Light and dark
+| Component | File | Use |
+|---|---|---|
+| `TopBar` | `shell.tsx` | Every view's one bar: title + muted meta (count or date), optional `tabs`, then ghost actions and the one `primary`. Portaled into the shell's 40 px header. |
+| `Panel`, `PanelHeader` | `shell.tsx` | The one surface (`list` for 8 px padding). Header: optional fold chevron, uppercase title, mono count, note, ghost actions. |
+| `ListRow` | `listrow.tsx` | 32 px row: check or icon, title, inline note, icon columns, mono time column, hover actions (`.row-actions`), `lit`. |
+| `Tabs` | `controls.tsx` | Views of the same content (List / Board / Table, kind filters). Selected = accent-soft + 2 px underline. Ctrl+Tab with `hotkeys`. |
+| `Segmented` | `controls.tsx` | A choice inside a form (destination, repeat). Same selected style. |
+| `Button` | `button.tsx` | `primary` (G1, one per view), `secondary` (soft fill), `outline`, `ghost`, `danger`. Heights 28/32/36. |
+| `IconButton` | `controls.tsx` | Ghost 28 px icon with a label and optional shortcut in its tooltip. |
+| `Checkbox`, `KindCheck` | `controls.tsx` | The only checkboxes (`role="checkbox"`); `KindCheck` takes the kind's tint and shape. |
+| `Select`, `Popover` | `controls.tsx` | Button + listbox; menus. Never a native select. |
+| `TimeInput`, `DateInput` | `controls.tsx` | Follow the Windows regional clock (D10). |
+| `Pill`, `Badge` | `pill.tsx`, `primitives.tsx` | User tags and the few status words. Not on every row. |
+| `AudioPlayer`, `LiveMeter` | `listrow.tsx` | The one player (play, scrub, time, speed); the recording level (G3). |
+| `ToastRegion`, `toast()` | `shell.tsx`, `lib/toast.ts` | Bottom-right, ink, pauses on hover, optional action (Undo). |
+| `formatTime`, `formatDate` | `lib/format.ts` | The only time and date formats. |
 
-The app follows Windows by default; **Settings → General → Appearance** pins Light or Dark, and the moon/sun button
-at the foot of the sidebar switches in one click (`localStorage` `pip-theme`, applied in `index.html` before the first paint).
-Both palettes share the token names, so components never check the theme; SVGs that must flip use
-`var(--color-…)` (the PIP mark, the meeting graph).
+## 6. The shell (`components/AppShell.tsx`)
 
-**The phone page** (`host/phone/`, plain HTML) uses the same colours as CSS variables, follows the phone's own
-light/dark setting, and ships Figtree next to it (`figtree.woff2` + `figtree-OFL.txt`) so it needs no internet.
+- **Rail:** 48 px of icons (Today, Upcoming, Calendar, Notes, Tasks, Reminders, Brain Dump, Focus, Review, Meetings,
+  Alarms), the current one with the selected style; at its foot the side-panel pin, PIP device (with its link dot:
+  green linked, grey standalone, red service offline), Settings, light/dark and the shortcut card. Ctrl+B or the pin
+  widens it to 200 px with labels and a folded **Pinned and recent** list (D1).
+- **Top bar:** 40 px. The view's `TopBar` on the left and right, then search (Ctrl+K) and **Ask PIP**.
+- **Ask PIP:** a 380 px side panel that pushes the view (Ctrl+\\ or `/`), collapsed by default everywhere (D7); on
+  Today it holds the day chat, elsewhere a new chat; "Open as page" moves it to its own page.
+- **Notices and toasts:** bottom right, never over the title; they move left of Ask PIP when it is open.
 
-## 8. Voice
+## 7. Keyboard
+
+Ctrl+K search · Ctrl+N new item in the current view · Ctrl+Z undo the last delete · Delete/Backspace on a selected
+row (never while typing, D6) · Ctrl+\\ Ask PIP · `/` Ask PIP (outside chat pages) · Ctrl+B rail · Ctrl+1–9 views ·
+Ctrl+Tab next tab · j/k next/previous row · Esc closes the popover, panel or editor. The `?` card at the foot of the
+rail lists them.
+
+## 8. View notes
+
+- **Today:** top bar "Today · date" with the counts, next alarm and weather as small mono facts; primary **Start
+  focus** (Open focus while running). One panel: a 32 px date strip, Now focusing as one 40–64 px row (`Dial` 56 px,
+  lit while running), the day's rows (first open one lit). Right: Parked and Tomorrow, folded panels.
+- **Upcoming:** kind tabs with counts, a search and a tag select; one list with sticky Overdue / Today / Tomorrow /
+  This week / Later headers; the next timed item lit. No hero readout (D9).
+- **Calendar:** range title, Previous / Today / Next, a view menu and filters; primary **New <kind>** with a menu of
+  kinds. 44 px an hour (no zoom), overlapping blocks share lanes per cluster, the time shows on blocks of 34 px or
+  more, today = red numeral + now-line.
+- **Tasks:** List / Board / Table tabs; primary **Add task** (inline composer); group, sort and filter as small
+  selects; the first open row lit; Done folded.
+- **Reminders, Alarms:** primary New; the next one lit; delete with Undo.
+- **Notes:** primary **New page** (Ctrl+N); the format bar is docked under the page's bar, never floating; page delete
+  with Undo.
+- **Meetings:** List / Graph tabs; primary **New recording**; one line per transcript line (time · speaker · text);
+  the shared `AudioPlayer`.
+- **Brain Dump:** primary **Break it down**, then **Accept all** once there is a plan; the destination is a
+  `Segmented`; the Parsed plan panel appears only while planning or with a plan.
+- **Focus, Review, PIP device, Settings, folders:** top bar title; one primary at most (Settings has none).
+
+## 9. Light and dark
+
+The app follows Windows by default; **Settings → General → Appearance** pins Light or Dark, and the moon/sun button at
+the foot of the rail switches in one click (`localStorage` `pip-theme`, applied in `index.html` before the first
+paint). Both palettes share the token names, so components never check the theme; SVGs that must flip use
+`var(--color-…)`. **The phone page** (`host/phone/`) uses the same colours as CSS variables and ships Figtree.
+
+## 10. Voice
 
 Short, plain and warm. Say what happened and what to do ("Couldn't reach Kimi. Your words are parked; try again in a
 minute."). Encourage without cheering ("Step done", not "AMAZING!!!"). Empty states reassure. Examples, tests and docs
 use fictional people and tasks (the repository is public).
 
-## 9. Not covered
+## 11. Not covered
 
 PIP's own 1-bit screen (DejaVu bitmap fonts, ASCII + mapped Latin-1), the device mirror (`RlcdMirror.tsx` draws the
 real board) and meeting speaker colours.

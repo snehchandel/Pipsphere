@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import type { Kind } from "./blocks";
 
-/* The notes toolbar (a pill floating at the bottom of the page): one click puts a block where you are - a task, an
+/* The notes toolbar (docked under the page's bar, DESIGN v3 §3: nothing floats over the text): one click puts a block where you are - a task, an
    event, a reminder, a page inside this one, a heading, a list, a table, a quote, a picture - and ... opens every
    block and every action a page has. The / menu inside the text does the same from the keyboard. */
 
@@ -62,15 +62,15 @@ function useClose(open: boolean, close: () => void) {
   return box;
 }
 
-const pop = "absolute bottom-full z-50 mb-3 rounded-[16px] bg-ink p-2 text-on-accent shadow-raised";
-const tile = "grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-on-accent/10";
+const pop = "absolute top-full z-50 mt-1 rounded-row border border-line bg-surface p-1 text-ink shadow-raised";
+const tile = "grid h-6 w-6 shrink-0 place-items-center rounded-inner bg-paper-2 text-ink-2";
 
 function Row({ t, onPick }: { t: Tool; onPick: (k: Insert) => void }) {
   return (
     <button type="button" role="menuitem" onClick={() => onPick(t.key)}
-      className="flex w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left hover:bg-on-accent/10 focus-visible:bg-on-accent/10">
+      className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-inner px-2 text-left hover:bg-paper-2 focus-visible:bg-paper-2">
       <span className={tile}><t.icon size={16} aria-hidden /></span>
-      <span className="min-w-0 flex-1 text-sm font-semibold">{t.label}</span>
+      <span className="min-w-0 flex-1 text-sm">{t.label}</span>
       {t.hint && <span className="shrink-0 text-xs opacity-60">{t.hint}</span>}
     </button>
   );
@@ -81,10 +81,10 @@ export function NotesToolbar({ onInsert, page }: { onInsert: (k: Insert) => void
   const close = () => setOpen(null);
   const box = useClose(open !== null, close);
   const pick = (k: Insert) => { setOpen(null); onInsert(k); };
-  const btn = "grid h-10 w-10 place-items-center rounded-full text-ink-2 hover:bg-paper-2 hover:text-ink aria-expanded:bg-paper-2 aria-expanded:text-ink";
+  const btn = "grid h-7 w-7 cursor-pointer place-items-center rounded-control text-ink-2 hover:bg-paper-2 hover:text-ink aria-expanded:bg-accent-soft aria-expanded:text-ink";
   return (
     <div ref={box} role="toolbar" aria-label="Add to the page" onMouseDown={(e) => e.preventDefault()}
-      className="relative flex items-center gap-0.5 rounded-full border border-line bg-surface/95 p-1.5 shadow-raised backdrop-blur">
+      className="relative flex items-center gap-0.5">
       {BAR.map((t) => t === "heading" ? (
         <div key="heading" className="relative">
           <button type="button" aria-label="Heading" title="Heading" aria-haspopup="menu" aria-expanded={open === "heading"}
@@ -97,11 +97,11 @@ export function NotesToolbar({ onInsert, page }: { onInsert: (k: Insert) => void
         </div>
       ) : (
         <button key={t.key} type="button" aria-label={t.label} title={t.label} onClick={() => pick(t.key)} className={btn}>
-          <t.icon size={18} aria-hidden /></button>
+          <t.icon size={15} aria-hidden /></button>
       ))}
-      <span aria-hidden className="mx-0.5 h-6 w-px bg-line" />
+      <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
       <button type="button" aria-label="Everything you can add" title="More" aria-haspopup="menu" aria-expanded={open === "more"}
-        onClick={() => setOpen(open === "more" ? null : "more")} className={btn}><MoreHorizontal size={18} aria-hidden /></button>
+        onClick={() => setOpen(open === "more" ? null : "more")} className={btn}><MoreHorizontal size={15} aria-hidden /></button>
       {open === "more" && (
         <div role="menu" aria-label="Everything you can add" className={cn(pop, "right-0 max-h-[min(70vh,560px)] w-80 overflow-y-auto")}>
           <p className="px-2 pb-1 pt-1 text-xs font-semibold opacity-60">Blocks</p>
@@ -111,10 +111,10 @@ export function NotesToolbar({ onInsert, page }: { onInsert: (k: Insert) => void
           {page.length > 0 && <p className="px-2 pb-1 pt-3 text-xs font-semibold opacity-60">This page</p>}
           {page.map((a) => (
             <button key={a.label} type="button" role="menuitem" onClick={() => { setOpen(null); a.run(); }}
-              className={cn("flex w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left hover:bg-on-accent/10",
-                a.danger && "text-today")}>
+              className={cn("flex h-8 w-full cursor-pointer items-center gap-2 rounded-inner px-2 text-left hover:bg-paper-2",
+                a.danger && "text-danger")}>
               <span className={tile}><a.icon size={16} aria-hidden /></span>
-              <span className="min-w-0 flex-1 text-sm font-semibold">{a.label}</span>
+              <span className="min-w-0 flex-1 text-sm">{a.label}</span>
               {a.hint && <span className="shrink-0 text-xs opacity-60">{a.hint}</span>}
             </button>))}
           <p className="px-2 pt-3 pb-1 text-xs leading-snug opacity-60">

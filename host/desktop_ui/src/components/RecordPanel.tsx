@@ -10,6 +10,7 @@ import { Dialog } from "./ui/dialog";
 import { Badge, Input, Label, Select } from "./ui/primitives";
 import { Choice } from "./ui/wizard";
 import { PhoneWizard } from "./wizards";
+import { Checkbox } from "./ui/controls";
 
 /* Recording a meeting: "New recording" asks where the sound comes from - this PC (any microphone, plus the PC's own
    sound for calls), PIP, or a phone - and the strip on top of Meetings shows a recording while it runs. Whatever
@@ -156,8 +157,8 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
                 {chosen?.bluetooth && <p className="mt-1 text-xs text-muted">A Bluetooth headset's microphone records at phone-call quality.</p>}
               </div>
               <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" aria-label="Also record what this PC plays" checked={pcSound}
-                  disabled={!src?.pc_sound.available} onChange={(e) => setPcSound(e.target.checked)} />
+                <Checkbox label="Also record what this PC plays" checked={pcSound}
+                  disabled={!src?.pc_sound.available} onChange={(checked: boolean) => setPcSound(checked)} />
                 <span><b>Also record what this PC plays</b> - the other people on a Teams, Zoom or Meet call.</span></label>
               <div><Label htmlFor="nr-title">What is it? <span className="normal-case text-muted">(optional)</span></Label>
                 <Input id="nr-title" value={title} placeholder="Named after your calendar if you leave it empty" onChange={(e) => setTitle(e.target.value)} /></div>

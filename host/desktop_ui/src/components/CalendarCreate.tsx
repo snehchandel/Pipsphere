@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, CalendarDays, Flag, MapPin, Plus, SquareCheck, X } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, ChevronDown, Flag, MapPin, Plus, SquareCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
@@ -7,8 +7,9 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { TagEditor } from "./TaskPanel";
 import { Input, Select, Textarea } from "./ui/primitives";
+import { DateInput, Popover, TimeInput } from "./ui/controls";
 
-/* Making something new, the same way on the Calendar, Tasks and Reminders: a bar floating at the bottom of the page
+/* Making something new, the same way on the Calendar and Reminders: the top bar's New button with a menu of kinds
    (Event, Task, Reminder, Alarm) and a "New" panel on the right with the name, the day, the time and what the
    kind needs. Clicking an empty hour in the calendar fills in the day and time. */
 
@@ -29,27 +30,34 @@ export function lastKind(fallback: NewKind = "task"): NewKind {
   } catch { return fallback; }
 }
 
-/** The bar at the bottom of a page: one button per kind, the page's own kinds first. */
-export function CreateBar({ onPick, kinds = ["event", "task", "reminder", "alarm"], active }: {
-  onPick: (k: NewKind) => void; kinds?: NewKind[]; active?: NewKind | null;
+/** The page's one primary button (DESIGN v3 §3: never a floating bar): "New <kind>" makes the page's own kind; the
+ *  chevron beside it opens a menu of the other kinds. Put it in the TopBar's `primary`. */
+export function CreateBar({ onPick, kinds = ["event", "task", "reminder", "alarm"], first }: {
+  onPick: (k: NewKind) => void; kinds?: NewKind[]; active?: NewKind | null; first?: NewKind;
 }) {
-  const btn = "flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors";
+  const [menu, setMenu] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const main = NEW_KINDS.find((x) => x.key === (first ?? kinds[0])) ?? NEW_KINDS[1];
   return (
-    <div className="pointer-events-none sticky bottom-4 z-30 mt-4 flex justify-center px-2">
-      <div role="toolbar" aria-label="Make something new"
-        className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-surface p-1 shadow-raised ring-1 ring-line">
-        <span className="flex items-center gap-1 pl-3 pr-1.5 text-sm font-bold text-ink"><Plus size={16} aria-hidden />New</span>
-        {kinds.map((key) => {
-          const k = NEW_KINDS.find((x) => x.key === key);
-          if (!k) return null;
-          return (
-            <button key={k.key} type="button" aria-pressed={active === k.key} aria-label={`New ${k.label.toLowerCase()}`}
-              onClick={() => onPick(k.key)}
-              className={cn(btn, active === k.key ? k.on : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
-              <k.icon size={16} aria-hidden />{k.label}</button>);
-        })}
-      </div>
-    </div>
+    <span className="flex items-center">
+      <Button variant="primary" className="rounded-r-none" aria-label={`New ${main.label.toLowerCase()}`} onClick={() => onPick(main.key)}>
+        <Plus size={14} aria-hidden /> New {main.label.toLowerCase()}</Button>
+      <Button ref={setAnchor} variant="primary" className="w-7 rounded-l-none border-l border-on-action/25 px-0" aria-haspopup="menu" aria-expanded={menu}
+        aria-label="Make something else" title="Event, task, reminder or alarm" onClick={() => setMenu(!menu)}>
+        <ChevronDown size={14} aria-hidden /></Button>
+      <Popover anchor={anchor} open={menu} onClose={() => setMenu(false)} align="end" className="w-44">
+        <div role="menu" aria-label="Make something new">
+          {kinds.map((key) => {
+            const k = NEW_KINDS.find((x) => x.key === key);
+            if (!k) return null;
+            return (
+              <button key={k.key} type="button" role="menuitem" onClick={() => { setMenu(false); onPick(k.key); }}
+                className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-inner px-2 text-left text-sm text-ink hover:bg-paper-2">
+                <k.icon size={14} aria-hidden className="text-muted" />{k.label}</button>);
+          })}
+        </div>
+      </Popover>
+    </span>
   );
 }
 
@@ -97,17 +105,17 @@ export function NewItemPanel({ kind, onKind, date, time, onDate, onTime, onMade,
   const field = "mb-1 block text-xs font-semibold text-ink-2";
   const shown = NEW_KINDS.filter((k) => !kinds || kinds.includes(k.key));
   return (
-    <section aria-label="New item" className="rounded-[14px] bg-paper-2 p-4">
+    <section aria-label="New item" className="rounded-row bg-paper-2 p-4">
       <div className="mb-3 flex items-center gap-2">
         <h2 className="text-lg font-bold text-ink">New {NEW_KINDS.find((k) => k.key === kind)?.label.toLowerCase()}</h2>
         <Button size="icon" variant="ghost" className="ml-auto -mr-2 h-8 w-8" aria-label="Close the new item" title="Close (Esc)"
           onClick={onClose}><X size={16} aria-hidden /></Button>
       </div>
       <form aria-label="Add to the calendar" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <div role="radiogroup" aria-label="Item type" className="grid grid-cols-4 gap-1 rounded-[12px] bg-surface p-1">
+        <div role="radiogroup" aria-label="Item type" className="grid grid-cols-4 gap-1 rounded-row bg-surface p-1">
           {shown.map((k) => (
             <button key={k.key} type="button" role="radio" aria-checked={kind === k.key} onClick={() => pick(k.key)}
-              className={cn("flex flex-col items-center gap-0.5 rounded-[9px] px-1 py-1.5 text-xs font-semibold",
+              className={cn("flex flex-col items-center gap-0.5 rounded-control px-1 py-1.5 text-xs font-semibold",
                 kind === k.key ? k.on : "text-muted hover:bg-paper-2 hover:text-ink")}>
               <k.icon size={15} aria-hidden />{k.label}</button>))}
         </div>
@@ -119,9 +127,9 @@ export function NewItemPanel({ kind, onKind, date, time, onDate, onTime, onMade,
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label><span className={field}>Day</span>
-            <Input type="date" aria-label="Day" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} /></label>
+            <DateInput aria-label="Day" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} /></label>
           <label><span className={field}>{kind === "event" ? "Starts (blank = all day)" : "Time"}</span>
-            <Input type="time" aria-label="Time" value={time} onChange={(e) => onTime(e.target.value)} /></label>
+            <TimeInput aria-label="Time" value={time} onChange={(e) => onTime(e.target.value)} /></label>
         </div>
         {(kind === "task" || (kind === "event" && time)) && (
           <div className="flex items-end gap-2">

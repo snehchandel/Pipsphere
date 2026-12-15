@@ -13,8 +13,11 @@ import { NewRecordingDialog, RecordingStrip } from "../components/RecordPanel";
 import { Button } from "../components/ui/button";
 import { Dialog } from "../components/ui/dialog";
 import { Empty, Input } from "../components/ui/primitives";
+import { IconButton, Tabs } from "../components/ui/controls";
+import { TopBar } from "../components/ui/shell";
 import { clock } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
+import { formatTime } from "../lib/format";
 
 /* Meetings: a sidebar to start a recording, find a meeting (words in any transcript, or a question) and pick one;
    the meeting itself on the right (MeetingReview). Everything is transcribed and summarised on this PC. */
@@ -54,7 +57,7 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
     <div className="space-y-2">
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <Input ref={box} aria-label="Search all meetings or ask a question" className="h-9 pl-8 pr-7 text-sm" value={q}
+        <Input ref={box} aria-label="Search all meetings or ask a question" className="h-8 pl-8 pr-7 text-sm" value={q}
           placeholder="Search or ask your meetings…  (@ for a person or meeting)" {...mention.fieldProps}
           onChange={(e) => { setQ(e.target.value); mention.track(); }}
           onKeyDown={(e) => {
@@ -69,7 +72,7 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
       {ok && <div className="flex flex-wrap gap-1">
         <Button size="sm" disabled={busy} onClick={() => void find()}>
           {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Search size={12} aria-hidden />} Find</Button>
-        <Button size="sm" variant="primary" disabled={q.trim().length < 3} onClick={() => ask("local")} title="Answer it from all your meetings, on this PC">
+        <Button size="sm" variant="secondary" disabled={q.trim().length < 3} onClick={() => ask("local")} title="Answer it from all your meetings, on this PC">
           <Cpu size={12} aria-hidden /> Ask</Button>
         <Button size="sm" variant="ghost" disabled={q.trim().length < 3} onClick={() => ask("kimi")} title="Ask Kimi instead (uses your AI budget)">
           <Sparkles size={12} aria-hidden /> Kimi</Button>
@@ -79,9 +82,9 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
         <span>{hits.length === 0 ? "Nothing found in your meetings." : `${hits.length} match${hits.length === 1 ? "" : "es"} in your meetings`}</span>
         <button aria-label="Close the results" title="Close" onClick={() => setHits(null)} className="rounded-full p-1 hover:bg-paper-2"><X size={13} /></button></div>}
       {hits && hits.length > 0 && (
-        <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1">
+        <ul className="max-h-[30vh] overflow-y-auto rounded-row border border-line bg-surface p-1">
           {hits.map((h, i) => (
-            <li key={i}><button className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
+            <li key={i}><button className="w-full cursor-pointer rounded-inner px-2 py-1.5 text-left text-xs hover:bg-paper-2/70" onClick={() => onOpen(h.meeting_id, h.start_s)}>
               <span className="font-semibold">{h.title}</span> <span className="text-muted">{h.date}{h.at && ` @ ${h.at}`}</span>
               <span className="block text-muted">{h.snippet.split("**").map((part, j) => (j % 2 ? <b key={j} className="text-ink">{part}</b> : <span key={j}>{part}</span>))}</span>
             </button></li>))}
@@ -94,11 +97,12 @@ function MeetingRow({ m, selected, onPick }: { m: MeetingListItem; selected: boo
   const Icon = SOURCE_ICON[m.source as keyof typeof SOURCE_ICON] ?? Mic;
   return (
     <button onClick={onPick} aria-pressed={selected}
-      className={cn("w-full rounded-xl px-2.5 py-2 text-left", selected ? "bg-accent-soft text-accent-ink" : "hover:bg-paper-2")}>
-      <p className="flex items-center gap-1.5 truncate text-sm font-semibold"><Icon size={12} className="shrink-0 opacity-60" aria-hidden />
+      className={cn("relative w-full cursor-pointer rounded-row px-2 py-1.5 text-left", selected ? "bg-accent-soft text-ink" : "hover:bg-paper-2")}>
+      {selected && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent" />}
+      <p className="flex items-center gap-1.5 truncate text-sm font-medium"><Icon size={12} className="shrink-0 text-muted" aria-hidden />
         <span className="truncate">{m.title}</span></p>
-      <p className={cn("text-xs", selected ? "text-ink-2" : "text-muted")}>
-        {new Date(m.started_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · <span className="tabular">{clock(m.duration_s)}</span>
+      <p className="pl-[18px] font-mono text-2xs text-muted">
+        {formatTime(new Date(m.started_at))} · <span className="tabular">{clock(m.duration_s)}</span>
         {m.speaker_names.length > 0 && <> · <Users size={10} className="inline" aria-hidden /> {m.speaker_names.length}</>}</p>
       {(m.status !== "READY" || m.summary_status === "QUEUED" || m.summary_status === "SUMMARIZING") && <div className="mt-1">
         {m.status !== "READY" ? <StatusBadge m={m} /> : <span className="text-xs">Writing the note…</span>}</div>}
@@ -192,36 +196,28 @@ export default function MeetingsView() {
   return (
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrop(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(false); }} onDrop={onDrop}
-      className="relative -my-1 grid gap-4 lg:h-[calc(100vh-40px)] lg:grid-cols-[288px_minmax(0,1fr)]">
-      {drop && <div className="pointer-events-none fixed inset-4 z-40 flex items-center justify-center rounded-3xl border-4 border-dashed border-accent bg-paper/80 text-xl font-bold">
+      className="relative grid gap-3 lg:h-[calc(100vh-64px)] lg:grid-cols-[272px_minmax(0,1fr)]">
+      <TopBar title="Meetings" meta={`${items.length}${list && list.status.queued > 0 ? ` · ${list.status.queued} waiting` : ""}`}
+        tip="Everything is transcribed and summarised on this PC. Drop an audio file on this page to transcribe it."
+        tabs={<Tabs label="Meetings view" value={tab} onChange={setTab}
+          tabs={[{ value: "list", label: "List", icon: <LayoutList size={14} aria-hidden /> }, { value: "graph", label: "Graph", icon: <Waypoints size={14} aria-hidden /> }]} />}
+        primary={!pcRec.active && <Button variant="primary" onClick={() => setRec(true)}><Plus size={14} aria-hidden /> New recording</Button>}>
+        <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.webm" className="hidden" aria-label="Audio file to transcribe"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+        <IconButton disabled={!!importing} onClick={() => input.current?.click()} title="Import a recording (or drop a file on this page)" label="Import a recording">
+          {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</IconButton>
+      </TopBar>
+      {drop && <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-panel border border-dashed border-accent bg-paper/85 text-lg font-semibold">
         Drop the recording to transcribe it</div>}
 
       {/* two panels: the meetings (making, finding, the list) and the one open; each scrolls on its own */}
-      <aside aria-label="Meetings" className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-card max-lg:max-h-[70vh]">
-        <h1 className="page-title">Meetings</h1>
-        <div className="min-w-0">
-          <div role="tablist" aria-label="Meetings view" className="grid grid-cols-2 rounded-[10px] bg-paper-2 p-1">
-            {([["list", "List", LayoutList], ["graph", "Graph", Waypoints]] as const).map(([t, name, Icon]) => (
-              <button key={t} id={`meetings-tab-${t}`} type="button" role="tab" aria-selected={tab === t} aria-controls={`meetings-panel-${t}`}
-                title={name} onClick={() => setTab(t)}
-                className={cn("inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-[8px] px-2 text-xs font-semibold", tab === t ? "bg-surface text-ink shadow-card" : "text-ink-2 hover:text-ink")}>
-                <Icon size={13} aria-hidden /> {name}</button>))}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="accent" className="flex-1" onClick={() => setRec(true)} disabled={pcRec.active}>
-            <Plus size={15} aria-hidden /> New recording</Button>
-          <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.flac,.webm" className="hidden" aria-label="Audio file to transcribe"
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-          <Button size="icon" disabled={!!importing} onClick={() => input.current?.click()} title="Import a recording (or drop a file on this page)" aria-label="Import a recording">
-            {importing ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}</Button>
-        </div>
+      <aside aria-label="Meetings" className="flex min-h-0 min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 shadow-card max-lg:max-h-[70vh]">
         <FindBox onOpen={open} onAsk={ask} />
         <nav aria-label="All meetings" className="scroll-soft -mx-2 min-h-[9rem] min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2">
           {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
-              <p className="px-2.5 pb-1 pt-2 text-xs font-semibold text-muted">{g}</p>
-              <ul className="space-y-0.5">{ms.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
+              <p className="panel-title px-2 pb-1 pt-2">{g}</p>
+              <ul>{ms.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
             </div>))}
           {archived.length > 0 && (
             <details className="mt-2 border-t border-line pt-2">
@@ -238,18 +234,17 @@ export default function MeetingsView() {
       <div className="scroll-soft min-h-0 min-w-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
         <RecordingStrip onOpen={(id) => { load(); open(id); }} />
         {tab === "graph" ? (
-          <div role="tabpanel" id="meetings-panel-graph" aria-labelledby="meetings-tab-graph">
+          <div role="tabpanel" id="meetings-panel-graph" aria-label="Graph">
             <MeetingGraphView selected={node} onSelect={pickNode} onOpenMeeting={(mid) => open(mid)} />
           </div>
         ) : (
-          <div role="tabpanel" id="meetings-panel-list" aria-labelledby="meetings-tab-list">
+          <div role="tabpanel" id="meetings-panel-list" aria-label="List">
             {sel ? <MeetingReview key={sel} id={sel} jumpTo={jump} onDeleted={() => { pick(null); load(); }}
               onShowInGraph={() => { setNode(`meeting:${sel}`); setTab("graph"); }} />
-              : <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl bg-surface text-center shadow-card">
-                <p className="text-lg font-bold">Record your first meeting</p>
-                <p className="max-w-md text-sm text-muted">With this PC's microphone (and the sound of a call), a phone{list?.meetings.length === 0 ? "" : ""} or PIP.
-                  It's transcribed and summarised on this PC - nothing leaves it.</p>
-                <Button variant="accent" size="lg" onClick={() => setRec(true)}><Plus size={16} aria-hidden /> New recording</Button>
+              : <div className="flex h-[60vh] flex-col items-center justify-center gap-2 rounded-panel bg-surface text-center shadow-card">
+                <p className="text-lg font-semibold">Record your first meeting</p>
+                <p className="max-w-md text-sm text-muted">Press New recording: this PC's microphone (and the sound of a call), a phone or PIP.
+                  It's transcribed and summarised on this PC. Nothing leaves it.</p>
               </div>}
           </div>
         )}

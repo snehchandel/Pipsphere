@@ -123,13 +123,13 @@ export function TextMenu() {
       {menu && (
         <div ref={box} role="menu" aria-label="Edit" onMouseDown={(e) => e.preventDefault()}
           style={{ left: Math.min(menu.x, window.innerWidth - w - 4), top: Math.min(menu.y, window.innerHeight - h - 4), width: w }}
-          className="fixed z-[60] rounded-[10px] bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
+          className="fixed z-[60] rounded-control bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
           {items.map((it) => (
             <button key={it.k} type="button" role="menuitem" disabled={!it.on} onClick={() => void act(it.k)}
-              className="flex w-full items-center justify-between rounded-[7px] px-2.5 py-1.5 text-left text-xs text-ink hover:bg-paper-2 disabled:opacity-40 disabled:hover:bg-transparent">
+              className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-xs text-ink hover:bg-paper-2 disabled:opacity-40 disabled:hover:bg-transparent">
               {it.label}<span className="text-xs text-muted">{it.hint}</span></button>))}
         </div>)}
-      {note && <p role="status" className="fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 rounded-[10px] bg-surface px-3 py-2 text-xs text-ink shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">{note}</p>}
+      {note && <p role="status" className="fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 rounded-control bg-surface px-3 py-2 text-xs text-ink shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">{note}</p>}
     </>
   );
 }

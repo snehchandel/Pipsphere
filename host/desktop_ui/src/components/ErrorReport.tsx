@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Card, CardTitle, Textarea } from "./ui/primitives";
+import { Checkbox } from "./ui/controls";
 
 /* Error reports (ADR-056): the user writes what happened, sees every file exactly as it would be sent (scrubbed on
    the PC), and only then saves the zip and opens a prefilled GitHub issue to attach it to. Nothing is sent by PIP. */
@@ -60,7 +61,7 @@ export function ErrorReportDialog() {
           <Textarea id="report-note" rows={4} value={note} maxLength={4000} placeholder="e.g. I stopped a meeting and the summary never appeared"
             onChange={(e) => setNote(e.target.value)} />
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="h-4 w-4 accent-ink" checked={logs} onChange={(e) => setLogs(e.target.checked)} />
+            <Checkbox checked={logs} onChange={(checked: boolean) => setLogs(checked)} />
             Include the end of PIP's main log (helps most)</label>
           <p className="flex items-start gap-2 rounded-xl bg-paper-2 p-3 text-xs text-ink-2">
             <ShieldCheck size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden />
@@ -124,8 +125,8 @@ export function ErrorReportCard() {
       <Button variant="primary" size="sm" className="mt-3" onClick={() => openErrorReport()}><Bug size={14} aria-hidden /> Send error report</Button>
       {r && <div className="mt-4 border-t border-line pt-3">
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-ink" checked={r.crash_reports}
-            onChange={(e) => void updatesApi.setReportSettings(e.target.checked).then(setR)} />
+          <Checkbox checked={r.crash_reports}
+            onChange={(checked: boolean) => void updatesApi.setReportSettings(checked).then(setR)} />
           Keep a list of problems for me to review and send</label>
         <p className="mt-1 text-xs text-muted">Off by default. PIP only notes what went wrong, on this PC; nothing is sent unless you review it and choose to.</p>
         {r.problems > 0 && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">

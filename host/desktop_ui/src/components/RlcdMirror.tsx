@@ -26,8 +26,8 @@ export function RlcdMirror({ scale = 2 }: { scale?: number }) {
   }, [fbVersion, linked]);
 
   return (
-    <div className="inline-block rounded-[28px] bg-[#e98a2c] p-3 shadow-[inset_0_-6px_0_#c86a16]">
-      <div className="rounded-[18px] bg-ink p-3">
+    <div className="inline-block rounded-panel bg-[#e98a2c] p-3 shadow-[inset_0_-6px_0_#c86a16]">
+      <div className="rounded-panel bg-ink p-3">
         <div className="relative overflow-hidden rounded-md bg-[#d9d6cc]" style={{ width: 400 * scale, maxWidth: "100%", aspectRatio: "4 / 3" }}>
           {src && linked ? (
             <img src={src} alt="Live PIP screen" className="rlcd-canvas h-full w-full mix-blend-multiply" width={400} height={300} />

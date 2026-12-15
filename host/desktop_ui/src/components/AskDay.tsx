@@ -9,6 +9,7 @@ import { todayIso } from "../lib/utils";
 import { PipMark } from "./PipMark";
 import { Button } from "./ui/button";
 import { Input } from "./ui/primitives";
+import { DateInput, TimeInput } from "./ui/controls";
 
 /* Ask and the spoken day summary share one panel: PIP in the middle, a few prompts, and the question
    field along the bottom. Asking does not plan a task. "Read your day" is the spoken summary. */
@@ -37,9 +38,9 @@ function Question({ q, n, total, mic }: { q: DayQuestion; n: number; total: numb
           : mic === "pip" ? "PIP is listening. Say a day, task, not mine, or skip."
           : "Say the wake word and a day, or hold KEY, or answer here."}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Input type="date" aria-label="Reminder day" className="h-8 w-40" value={day} onChange={(e) => setDay(e.target.value)} />
-        <Input type="time" aria-label="Reminder time" className="h-8 w-28" value={time} onChange={(e) => setTime(e.target.value)} />
-        <Button size="sm" variant="primary" onClick={() => send({ action: "reminder", date: day, time })}>Remind me</Button>
+        <DateInput aria-label="Reminder day" className="h-8 w-40" value={day} onChange={(e) => setDay(e.target.value)} />
+        <TimeInput aria-label="Reminder time" className="h-8 w-28" value={time} onChange={(e) => setTime(e.target.value)} />
+        <Button size="sm" variant="secondary" onClick={() => send({ action: "reminder", date: day, time })}>Remind me</Button>
         <Button size="sm" onClick={() => send({ action: "task", date: day, time })}>Make it a task</Button>
         <Button size="sm" variant="ghost" onClick={() => send({ action: "park" })}>Park</Button>
         <Button size="sm" variant="ghost" onClick={() => send({ action: "dismiss" })}>Not mine</Button>
@@ -162,7 +163,7 @@ export function AskDay() {
       <div className="relative z-20 mb-4 flex shrink-0 items-center justify-between gap-3">
         <h2 className="min-w-0 truncate text-lg font-bold text-ink" title={title}>{title ?? "Ask PIP"}</h2>
         <button type="button" onClick={fresh}
-          className="rounded-[var(--radius-tag)] border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-paper-2">
+          className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-paper-2">
           New chat</button>
       </div>
 
@@ -214,37 +215,37 @@ export function AskDay() {
           <div className="mt-5 flex w-full max-w-sm flex-col gap-2">
             {PROMPTS.map((prompt) => (
               <button key={prompt} type="button" onClick={() => void ask(prompt, engine)}
-                className="rounded-[10px] bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line">
+                className="rounded-control bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line">
                 {prompt}</button>
             ))}
             <button type="button" onClick={() => start("pc")}
-              className="rounded-[10px] bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line">
+              className="rounded-control bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line">
               Read your day</button>
             {pip.known && <button type="button" disabled={!pip.linked} onClick={() => start("pip")}
-              className="rounded-[10px] bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line disabled:opacity-45">
+              className="rounded-control bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line disabled:opacity-45">
               Read it on PIP</button>}
           </div>
         </div>
       )}
 
-      <form className="mt-4 flex items-center gap-2 rounded-[14px] bg-paper-2 py-1.5 pl-4 pr-1.5"
+      <form className="mt-4 flex items-center gap-2 rounded-row bg-paper-2 py-1.5 pl-4 pr-1.5"
         onSubmit={(e) => { e.preventDefault(); void ask(q, engine); }}>
         <input id="ask-day-input" aria-label="Ask about today or upcoming" value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Ask about today…"
           className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-muted" />
         <button type="submit" aria-label="Ask" disabled={busy || q.trim().length < 3}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-ink text-paper disabled:opacity-45">
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-ink text-paper disabled:opacity-45">
           <ArrowUp size={18} aria-hidden /></button>
       </form>
       {/* who answers sits under the field, so the field keeps its width in a narrow panel */}
       <div className="mt-2 flex items-center gap-2 text-sm text-muted">
         <span>Answered by</span>
-        <div role="group" aria-label="Who answers" className="flex rounded-[10px] bg-paper-2 p-0.5">
+        <div role="group" aria-label="Who answers" className="flex rounded-control bg-paper-2 p-0.5">
           {([["local", "this PC"], ["kimi", "Kimi"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={engine === id} onClick={() => setEngine(id)}
               className={engine === id
-                ? "rounded-[8px] bg-surface px-2.5 py-0.5 text-sm font-semibold text-ink"
-                : "rounded-[8px] px-2.5 py-0.5 text-sm font-semibold text-muted hover:text-ink"}>
+                ? "rounded-row bg-surface px-2.5 py-0.5 text-sm font-semibold text-ink"
+                : "rounded-row px-2.5 py-0.5 text-sm font-semibold text-muted hover:text-ink"}>
               {label}</button>
           ))}
         </div>

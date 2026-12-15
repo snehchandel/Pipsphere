@@ -17,7 +17,7 @@ const STYLE: Record<PillKind, { cls: string; icon: LucideIcon; label: string }> 
   meeting: { cls: "bg-paper-2 text-ink-2", icon: Users, label: "Meeting" },
   repeat: { cls: "bg-paper-2 text-ink-2", icon: Repeat, label: "Repeats" },
   important: { cls: "bg-today-soft text-today", icon: Flag, label: "Important" },
-  focus: { cls: "bg-ink text-paper", icon: Crosshair, label: "In focus" },
+  focus: { cls: "bg-accent-soft text-ink", icon: Crosshair, label: "In focus" },
   neutral: { cls: "bg-paper-2 text-ink-2", icon: Tag, label: "" },
 };
 
@@ -31,8 +31,8 @@ export function Pill({ kind, children, title, className, icon = true, to }: {
 }) {
   const s = STYLE[kind];
   const Icon = s.icon;
-  const cls = cn("inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-2 py-px text-xs font-semibold leading-5",
-    s.cls, to && "cursor-pointer ring-current/25 transition-shadow hover:underline hover:ring-1 focus-visible:ring-2", className);
+  const cls = cn("inline-flex h-5 min-w-0 max-w-full items-center gap-1 rounded-full border border-current/15 px-2 text-2xs font-semibold",
+    s.cls, to && "cursor-pointer ring-current/25 transition-shadow hover:underline hover:ring-1 focus-visible:ring-1", className);
   const body = <>{icon && <Icon size={12} aria-hidden className="shrink-0" />}<span className="truncate">{children ?? s.label}</span></>;
   if (!to) return <span title={title} className={cls}>{body}</span>;
   return (

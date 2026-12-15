@@ -53,8 +53,8 @@ export default function DeviceView() {
   return (
     <>
       <PageHeader title="PIP device" subtitle="A live mirror of PIP's reflective screen, pixel for pixel." actions={
-        <span className="inline-flex items-center gap-2 rounded-[var(--radius-tag)] bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
-          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${linked ? "bg-ok" : "border-2 border-line-strong"}`} />{linked ? (isSim ? "Linked · simulator" : "Linked · PIP") : "Not linked"}</span>} />
+        <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
+          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${linked ? "bg-ok" : "border border-line-strong"}`} />{linked ? (isSim ? "Linked · simulator" : "Linked · PIP") : "Not linked"}</span>} />
       {/* the mirror column is as wide as the mirror; long help text wraps instead of widening it */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,41rem)_minmax(20rem,1fr)]">
         <div className="min-w-0 space-y-4">
@@ -85,7 +85,7 @@ export default function DeviceView() {
             <dt className="text-muted">Transport</dt><dd className="font-semibold">{health?.device_transport ?? "—"}</dd>
             <dt className="text-muted">Host revision</dt><dd className="tabular font-semibold">{state?.revision ?? "—"}</dd>
             <dt className="text-muted">PIP clock</dt><dd className="tabular font-semibold">
-              {state?.device.heartbeat?.utc_epoch_s ? new Date(Number(state.device.heartbeat.utc_epoch_s) * 1000).toLocaleTimeString() : "—"}</dd>
+              {state?.device.heartbeat?.utc_epoch_s ? new Date(Number(state.device.heartbeat.utc_epoch_s) * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "—"}</dd>
             {FIELDS.map(([k, label]) => (
               <div key={k} className="contents"><dt className="text-muted">{label}</dt>
                 <dd className="tabular font-semibold">{fmt(shown?.[k], k, Boolean(shown?.is_sim))}</dd></div>))}

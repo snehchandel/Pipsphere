@@ -15,6 +15,9 @@ import { type Block, blank, forSave, toMarkdown } from "../components/notes/bloc
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
 import { cn, todayIso } from "../lib/utils";
+import { Select } from "../components/ui/controls";
+import { TopBar } from "../components/ui/shell";
+import { deleteWithUndo, toast, usePendingDeletes } from "../lib/toast";
 
 /* Notes (ADR-054): Markdown pages in a tree (pages inside pages), with folders shared with tasks and reminders,
    favourites, recently viewed, full-text search, [[links]] with backlinks, @mentions and voice notes from PIP. */
@@ -49,14 +52,15 @@ function NoteIcon({ icon, size = 16, className }: { icon?: string; size?: number
 
 // ---- the page ----------------------------------------------------------------------------------------------------
 function Page({ note, list, onSaved, onOpen, onDeleted }: {
-  note: NotePage; list: NoteList; onSaved: (n: NotePage) => void; onOpen: (id: string) => void; onDeleted: () => void;
+  note: NotePage; list: NoteList; onSaved: (n: NotePage) => void; onOpen: (id: string) => void; onDeleted: (del: () => Promise<unknown>) => void;
 }) {
   const nav = useNavigate();
   const [blocks, setBlocks] = useState<Block[]>(() => (note.blocks.length ? note.blocks as Block[] : [blank()]));
   const [title, setTitle] = useState(note.title);
   const [suggested, setSuggested] = useState<{ name: string; why: string }[]>([]);
   const [saved, setSaved] = useState<"saved" | "saving" | "error">("saved");
-  const [flash, setFlash] = useState("");
+  // short messages go to the toasts at the bottom right (DESIGN v3 §4.8), never over the text
+  const setFlash = useCallback((t: string) => { if (t) toast(t); }, []);
   const pending = useRef<number | null>(null);
   const latest = useRef(blocks);
   const options = useRef<HTMLDetailsElement>(null);
@@ -122,7 +126,7 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
     const last = cur[cur.length - 1];
     const keep = cur.length === 1 && last?.kind === "paragraph" && !last.body.trim() ? [] : cur; // an empty page
     changeRef.current([...keep, blank("paragraph", text)]);
-    setFlash("Added what you said to the end of this page.");
+    toast("Added what you said to the end of this page.");
   }, []);
   const mono = "text-xs font-semibold text-muted";
   const editor = useRef<EditorHandle>(null);
@@ -136,21 +140,16 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
   };
   const copyMd = () => void navigator.clipboard.writeText(`# ${note.title}\n\n${toMarkdown(latest.current)}`)
     .then(() => setFlash("Copied the page as Markdown.")).catch(() => setFlash("The clipboard is blocked here."));
+  // no dialog: the page goes at once and Undo (or Ctrl+Z) brings it back for a few seconds; pages inside move up a level
   const remove = async () => {
-    if (!window.confirm(`Delete "${note.title}"? Pages inside it move up a level.`)) return;
-    await notesApi.remove(note.id);
-    onDeleted();
+    await flush();
+    onDeleted(() => notesApi.remove(note.id));
   };
-  useEffect(() => {
-    if (!flash) return;
-    const t = window.setTimeout(() => setFlash(""), 4000);
-    return () => window.clearTimeout(t);
-  }, [flash]);
-  const chip = "inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-[8px] bg-paper-2 px-2 text-xs font-semibold text-ink-2";
+  const chip = "inline-flex h-6 max-w-[14rem] items-center gap-1.5 rounded-control px-1.5 text-xs text-ink-2";
   return (
     <article aria-label={`Page ${note.title}`} className="flex h-full min-h-0 flex-col">
       {/* the page's bar: where it is, saved or not, favourite, options */}
-      <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-2.5">
+      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
         <nav aria-label="Where this page is" className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
           <span className={chip}><NotebookPen size={13} aria-hidden />Notes</span>
           {crumbs.map((c, k) => (
@@ -159,43 +158,51 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
               <span className={cn(chip, "min-w-0")}>{k === 0 && folder ? <Folder size={13} aria-hidden className="shrink-0" /> : null}
                 <span className="truncate">{c}</span></span></span>))}
           <ChevronRight size={13} aria-hidden className="shrink-0 text-muted" />
-          <span className={cn(chip, "min-w-0 bg-surface text-ink ring-1 ring-line")}><span className="truncate">{title || "Untitled"}</span></span>
+          <span className={cn(chip, "min-w-0 font-semibold text-ink")}><span className="truncate">{title || "Untitled"}</span></span>
         </nav>
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted" aria-live="polite">
           <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", saved === "error" ? "bg-danger" : saved === "saving" ? "bg-line-strong" : "bg-ok")} />
           {saved === "saving" ? "Saving…" : saved === "error" ? "Not saved. Check PIP is running." : "Saved"}</span>
         <button type="button" aria-pressed={note.starred === 1} aria-label={note.starred ? "Remove from favourites" : "Add to favourites"}
           title={note.starred ? "Favourite" : "Add to favourites"} onClick={() => void patch({ starred: !note.starred })}
-          className={cn("grid h-8 w-8 place-items-center rounded-[8px] hover:bg-paper-2", note.starred ? "text-today" : "text-muted")}>
+          className={cn("grid h-7 w-7 cursor-pointer place-items-center rounded-control hover:bg-paper-2", note.starred ? "text-ink" : "text-muted")}>
           <Star size={16} aria-hidden fill={note.starred ? "currentColor" : "none"} /></button>
         <details ref={options} className="relative">
-          <summary aria-label="Page options" className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-[8px] text-muted hover:bg-paper-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+          <summary aria-label="Page options" className="grid h-7 w-7 cursor-pointer list-none place-items-center rounded-row text-muted hover:bg-paper-2 hover:text-ink [&::-webkit-details-marker]:hidden">
             <MoreHorizontal size={16} aria-hidden /></summary>
-          <div className="absolute right-0 top-9 z-40 w-64 rounded-[12px] bg-surface p-2 text-ink shadow-raised">
+          <div className="absolute right-0 top-9 z-40 w-64 rounded-row bg-surface p-2 text-ink shadow-raised">
             <p className="px-2 pb-1 text-xs font-semibold text-muted">Icon</p>
             <div role="group" aria-label="Icon" className="grid grid-cols-8 gap-1">
               {Object.keys(NOTE_ICONS).map((k) => (
                 <button key={k} type="button" aria-label={`Icon ${k}`} aria-pressed={note.icon === k}
-                  className={cn("flex h-7 w-7 items-center justify-center rounded-[6px]", note.icon === k ? "bg-today-soft text-today" : "hover:bg-paper-2")}
+                  className={cn("flex h-7 w-7 items-center justify-center rounded-control", note.icon === k ? "bg-accent-soft text-ink" : "hover:bg-paper-2")}
                   onClick={() => void patch({ icon: k })}><NoteIcon icon={k} size={15} /></button>))}
             </div>
             <p className="px-2 pb-1 pt-2 text-xs font-semibold text-muted">Cover</p>
             <div role="group" aria-label="Cover" className="flex gap-1 px-1 pb-1">
               {COVERS.map((c) => (
                 <button key={c} type="button" aria-label={`Cover ${c}`} title={c}
-                  className={cn("h-5 w-5 rounded-[5px]", c === "none" ? "bg-paper-2" : COVER_CLASS[c], note.cover === c && "ring-2 ring-today ring-offset-1")}
+                  className={cn("h-5 w-5 rounded-inner", c === "none" ? "bg-paper-2" : COVER_CLASS[c], note.cover === c && "outline outline-1 outline-offset-1 outline-ink")}
                   onClick={() => void patch({ cover: c })} />))}
             </div>
-            <button type="button" className="mt-1 flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-xs hover:bg-paper-2" onClick={copyMd}>
+            <button type="button" className="mt-1 flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs hover:bg-paper-2" onClick={copyMd}>
               <Copy size={13} aria-hidden />Copy as Markdown</button>
-            <button type="button" className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-xs text-danger hover:bg-danger-soft"
+            <button type="button" className="flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs text-danger hover:bg-danger-soft"
               onClick={() => void remove()}><Trash2 size={13} aria-hidden />Delete page</button>
           </div>
         </details>
       </header>
+      <div className="flex h-9 shrink-0 items-center border-b border-line px-3">
+        <NotesToolbar onInsert={(k) => editor.current?.insert(k)} page={[
+          { label: note.starred ? "Remove from favourites" : "Add to favourites", icon: Star, run: () => void patch({ starred: !note.starred }) },
+          { label: "Copy as Markdown", icon: Copy, run: copyMd },
+          { label: "New page inside", icon: Plus, run: () => void notesApi.create({ title: "Untitled", parent_id: note.id }).then((n) => onOpen(n.id)) },
+          { label: "Delete page", icon: Trash2, run: () => void remove(), danger: true },
+        ]} />
+      </div>
       <div className="scroll-soft min-h-0 flex-1 overflow-y-auto">
-        {cover && <div className={cn("h-28", cover)} />}
-        <div className="mx-auto max-w-[760px] px-6 pb-40 pt-8 lg:px-10">
+        {cover && <div className={cn("h-20", cover)} />}
+        <div className="mx-auto max-w-[760px] px-6 pb-16 pt-6 lg:px-10">
           <input aria-label="Page title" value={title} placeholder="Untitled" onChange={(e) => setTitle(e.target.value)}
             onBlur={() => { if (title.trim() !== note.title) void patch({ title: title.trim() || "Untitled" }); }}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
@@ -206,13 +213,13 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
                 <Mic size={13} aria-hidden />from PIP</span>)}
             {note.source === "dictation" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">dictated</span>}
             {note.source === "upload" && <span className="inline-flex h-8 items-center rounded-full bg-paper-2 px-3 font-semibold">from an audio file</span>}
-            <label className="relative inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line-strong pl-2.5 pr-7 text-ink-2 hover:bg-paper-2">
+            <label className="relative inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong pl-2.5 pr-7 text-ink-2 hover:bg-paper-2">
               <Folder size={13} aria-hidden />
-              <select aria-label="Folder" value={note.folder_id ?? ""} className="cursor-pointer appearance-none bg-transparent text-xs outline-none"
+              <Select aria-label="Folder" value={note.folder_id ?? ""} className="cursor-pointer bg-transparent text-xs outline-none"
                 onChange={(e) => void patch({ folder_id: e.target.value || null })}>
                 <option value="">No folder</option>
                 {list.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+              </Select>
               <ChevronDown size={13} aria-hidden className="pointer-events-none absolute right-2" />
             </label>
             <div aria-label="Tags" className="min-w-48 flex-1">
@@ -240,23 +247,23 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
             <ul className="space-y-0.5">
               {(note.children ?? []).map((c) => (
                 <li key={c.id}><button type="button" onClick={() => onOpen(c.id)}
-                  className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm font-semibold text-ink hover:bg-paper-2">
+                  className="flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-sm font-semibold text-ink hover:bg-paper-2">
                   <NoteIcon icon={c.icon} className="text-muted" />{c.title}</button></li>))}
             </ul>
           </section>
           {(note.backlinks ?? []).length > 0 && (
-            <section aria-label="Linked from" className="mt-6 rounded-[12px] bg-paper-2 px-4 py-3">
+            <section aria-label="Linked from" className="mt-6 rounded-row bg-paper-2 px-4 py-3">
               <h2 className="mb-1 text-sm font-semibold text-ink">Linked from {note.backlinks?.length} page{note.backlinks?.length === 1 ? "" : "s"}</h2>
               <ul className="space-y-1">
                 {note.backlinks?.map((b) => (
-                  <li key={b.id}><button type="button" onClick={() => onOpen(b.id)} className="w-full rounded-[8px] px-2 py-1 text-left hover:bg-surface">
+                  <li key={b.id}><button type="button" onClick={() => onOpen(b.id)} className="w-full rounded-row px-2 py-1 text-left hover:bg-surface">
                     <span className="flex items-center gap-2 text-sm font-semibold text-ink"><NoteIcon icon={b.icon} size={14} className="text-muted" />{b.title}</span>
                     {b.context && <span className="block truncate pl-6 text-xs text-muted">{b.context}</span>}
                   </button></li>))}
               </ul>
             </section>)}
           {note.raw_transcript && (
-            <details className="group mt-6 rounded-[var(--radius-card)] bg-paper-2">
+            <details className="group mt-6 rounded-panel bg-paper-2">
               <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Mic size={16} aria-hidden /></span>
                 <span className="min-w-0 flex-1">
@@ -273,17 +280,6 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
             <DictatePill noteId={note.id} onWords={dictated} onError={setFlash} />
           </div>
-        </div>
-      </div>
-      {flash && <p role="status" className="pointer-events-none absolute bottom-24 left-1/2 z-40 max-w-[90%] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-paper shadow-raised">{flash}</p>}
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-4">
-        <div className="pointer-events-auto max-w-full">
-          <NotesToolbar onInsert={(k) => editor.current?.insert(k)} page={[
-            { label: note.starred ? "Remove from favourites" : "Add to favourites", icon: Star, run: () => void patch({ starred: !note.starred }) },
-            { label: "Copy as Markdown", icon: Copy, run: copyMd },
-            { label: "New page inside", icon: Plus, run: () => void notesApi.create({ title: "Untitled", parent_id: note.id }).then((n) => onOpen(n.id)) },
-            { label: "Delete page", icon: Trash2, run: () => void remove(), danger: true },
-          ]} />
         </div>
       </div>
     </article>
@@ -325,15 +321,15 @@ function Tree({ notes, parent, depth, current, open, toggle, onOpen, folders, so
         const isOpen = open.has(n.id);
         return (
           <li key={n.id} role="treeitem" aria-expanded={kids ? isOpen : undefined} aria-selected={current === n.id}>
-            <div className={cn("group flex items-center rounded-[8px] pr-1 text-sm", current === n.id ? "bg-surface text-ink shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-ink-2 hover:bg-surface")}
+            <div className={cn("group flex items-center rounded-row pr-1 text-sm", current === n.id ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-paper-2")}
               style={{ paddingLeft: `${depth * 14}px` }}>
               <button type="button" aria-label={isOpen ? `Fold ${n.title}` : `Unfold ${n.title}`} onClick={() => toggle(n.id)}
-                className={cn("flex h-6 w-5 shrink-0 items-center justify-center rounded-[5px] text-muted", !kids && "invisible")}>
+                className={cn("flex h-6 w-5 shrink-0 items-center justify-center rounded-inner text-muted", !kids && "invisible")}>
                 <ChevronRight size={13} aria-hidden className={cn("transition-transform", isOpen && "rotate-90")} /></button>
               <button type="button" onClick={() => onOpen(n.id)} className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left">
                 <PageMark note={n} active={current === n.id} />
                 <span className="min-w-0">
-                  <span className={cn("block truncate text-sm", current === n.id ? "font-bold text-ink" : "font-medium")}>{n.title}</span>
+                  <span className={cn("block truncate text-sm", current === n.id ? "font-semibold text-ink" : "font-medium")}>{n.title}</span>
                   {(() => {
                     const sub = [n.folder_id ? folders.get(n.folder_id) : null, n.source === "pip" ? "from PIP" : null].filter(Boolean).join(" · ");
                     return sub ? <span className="block truncate font-mono text-xs text-muted">{sub}</span> : null;
@@ -354,7 +350,7 @@ function PageMark({ note, active, size = 16 }: { note: NoteBrief; active?: boole
   const icon = note.source === "pip" && note.icon === "note" ? "mic" : note.icon;
   if (!tone) return <NoteIcon icon={icon} size={size} className={cn("shrink-0", active ? "text-ok" : "text-muted")} />;
   return (
-    <span className={cn("grid shrink-0 place-items-center rounded-[6px]", tone.fill)} style={{ width: size + 6, height: size + 6 }}>
+    <span className={cn("grid shrink-0 place-items-center rounded-control", tone.fill)} style={{ width: size + 6, height: size + 6 }}>
       <NoteIcon icon={icon} size={size - 2} className={tone.icon} /></span>
   );
 }
@@ -369,8 +365,8 @@ function ShortList({ title, notes, current, onOpen, label }: {
       <ul className="space-y-px">
         {notes.map((n) => (
           <li key={n.id}><button type="button" onClick={() => onOpen(n.id)}
-            className={cn("flex w-full items-center gap-2 rounded-[8px] px-2 py-1 text-left text-sm",
-              current === n.id ? "bg-today-soft text-today" : "text-ink-2 hover:bg-surface")}>
+            className={cn("flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-sm",
+              current === n.id ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-paper-2")}>
             <PageMark note={n} size={14} /><span className="truncate">{n.title}</span></button></li>))}
       </ul>
     </section>
@@ -382,7 +378,7 @@ export default function NotesView() {
   const nav = useNavigate();
   const where = useLocation();
   const { state } = useLive();
-  const [list, setList] = useState<NoteList>({ folders: [], notes: [], recent: [] });
+  // the list as loaded; pages being deleted (Undo still possible) are left out below
   const [loaded, setLoaded] = useState(false);
   const [sort, setSort] = useState<SortKey>(() => {
     const k = localStorage.getItem(SORT_KEY);
@@ -400,6 +396,10 @@ export default function NotesView() {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [voiceAi, setVoiceAi] = useState<"local" | "off">("local");
 
+  const pending = usePendingDeletes();
+  const [rawList, setList] = useState<NoteList>({ folders: [], notes: [], recent: [] });
+  const list = useMemo(() => (pending.size ? { ...rawList, notes: rawList.notes.filter((n) => !pending.has(`note:${n.id}`)),
+    recent: rawList.recent.filter((n) => !pending.has(`note:${n.id}`)) } : rawList), [rawList, pending]);
   const reload = useCallback(() => notesApi.list().then((l) => { setList(l); setLoaded(true); }).catch(() => undefined), []);
   // a voice note from PIP bumps the state revision: the list picks it up
   useEffect(() => { void reload(); }, [reload, state?.revision]);
@@ -441,11 +441,19 @@ export default function NotesView() {
   }, [query]);
 
   const openPage = useCallback((nid: string) => nav(`/notes/${nid}`), [nav]);
+  const newPageFolderRef = useRef<string | null>(null);
+  const newPage = useCallback(() => void notesApi.create({ title: "Untitled", folder_id: newPageFolderRef.current }).then((n) => openPage(n.id)), [openPage]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "n") { e.preventDefault(); newPage(); } };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [newPage]);
   const folderNames = useMemo(() => new Map(list.folders.map((f) => [f.id, f.name])), [list.folders]);
   const shown = useMemo(() => (folder ? list.notes.filter((n) => n.folder_id === folder) : list.notes), [list.notes, folder]);
   const favourites = list.notes.filter((n) => n.starred);
   // a new page goes into the folder you are in: the one picked in the sidebar, else the open page's folder
   const newPageFolder = folder ?? (page && page.id === id ? page.folder_id : null);
+  useEffect(() => { newPageFolderRef.current = newPageFolder; }, [newPageFolder]);
   const pickFolder = (fid: string | null) => {
     setFolder(fid);
     if (fid === null) return;
@@ -464,29 +472,28 @@ export default function NotesView() {
   }, [reload]);
 
   return (
-    <div className="grid gap-4 lg:h-[calc(100vh-3rem)] lg:grid-cols-[288px_minmax(0,1fr)]">
+    <div className="grid gap-3 lg:h-[calc(100vh-64px)] lg:grid-cols-[272px_minmax(0,1fr)]">
+      <TopBar title="Notes" meta={`${list.notes.length} page${list.notes.length === 1 ? "" : "s"}`}
+        tip="In the text: / for blocks, [[ to link a page, @ for a task or reminder."
+        primary={<Button variant="primary" aria-keyshortcuts="Control+N" title={newPageFolder ? `A new page in ${folderNames.get(newPageFolder) ?? "this folder"} (Ctrl+N)` : "A new page (Ctrl+N)"}
+          onClick={newPage}><Plus size={14} aria-hidden />New page</Button>} />
       {/* two panels: making and finding pages on the left (its lists scroll on their own), the page on the right */}
-      <aside aria-label="Pages and folders" className="flex min-h-0 flex-col rounded-[var(--radius-card)] bg-surface">
-        <div className="shrink-0 space-y-3 border-b border-line p-4">
-          <h1 className="page-title">Notes</h1>
-          <Button variant="primary" className="h-11 w-full rounded-[12px]"
-            title={newPageFolder ? `A new page in ${folderNames.get(newPageFolder) ?? "this folder"}` : "A new page"}
-            onClick={() => void notesApi.create({ title: "Untitled", folder_id: newPageFolder }).then((n) => openPage(n.id))}>
-            <Plus size={15} aria-hidden />New page</Button>
+      <aside aria-label="Pages and folders" className="flex min-h-0 flex-col rounded-panel bg-surface shadow-card">
+        <div className="shrink-0 space-y-2 border-b border-line p-2">
           <PipRecorder onOpen={openPage} folderId={newPageFolder} />
           <label className="relative block">
-            <Search size={14} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <Search size={14} aria-hidden className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
             <Input aria-label="Search notes" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search notes" className="rounded-[12px] border border-line-strong bg-surface pl-9" />
+              placeholder="Search notes" className="pl-8" />
           </label>
         </div>
-        <div className="scroll-soft min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4">
+        <div className="scroll-soft min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-2 py-2">
           {query.trim() && hits !== null ? (
             <section aria-label="Search results">
               <h2 className="mb-1 px-2 text-xs font-semibold text-muted">{hits.length ? `${hits.length} found` : "Nothing found. Try fewer words."}</h2>
               <ul className="space-y-1">
                 {hits.map((h) => (
-                  <li key={h.id}><button type="button" onClick={() => openPage(h.id)} className="w-full rounded-[8px] px-2 py-1.5 text-left hover:bg-surface">
+                  <li key={h.id}><button type="button" onClick={() => openPage(h.id)} className="w-full cursor-pointer rounded-row px-2 py-1.5 text-left hover:bg-paper-2">
                     <span className="flex items-center gap-2 text-sm font-semibold text-ink"><NoteIcon icon={h.icon} size={14} className="text-muted" />{h.title}</span>
                     {h.snippet && <span className="line-clamp-2 block pl-6 text-xs text-muted">{h.snippet}</span>}
                   </button></li>))}
@@ -504,8 +511,8 @@ export default function NotesView() {
                     return (
                       <li key={f.id ?? "all"} className="group relative">
                         <button type="button" aria-pressed={folder === f.id} onClick={() => pickFolder(f.id)}
-                          className={cn("flex w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left",
-                            folder === f.id ? "bg-surface font-bold text-ink shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-ink-2 hover:bg-surface")}>
+                          className={cn("relative flex h-8 w-full cursor-pointer items-center gap-2 rounded-row px-2 text-left",
+                            folder === f.id ? "bg-accent-soft font-semibold text-ink" : "text-ink-2 hover:bg-paper-2")}>
                           <Folder size={16} aria-hidden className={cn("shrink-0", tone ? tone.icon : "text-muted")}
                             fill={tone ? "currentColor" : "none"} fillOpacity={tone ? 0.22 : undefined} />
                           <span className="min-w-0 flex-1 truncate">{f.name}</span>
@@ -513,17 +520,17 @@ export default function NotesView() {
                         {f.id && (
                           <button type="button" aria-label={`Colour of ${f.name}`} aria-expanded={colorFor === f.id} title="Folder colour"
                             onClick={() => setColorFor(colorFor === f.id ? null : f.id)}
-                            className={cn("absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted hover:bg-paper-2 hover:text-ink",
+                            className={cn("absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-control text-muted hover:bg-paper-2 hover:text-ink",
                               colorFor === f.id ? "opacity-100" : "opacity-0 focus:opacity-100 group-hover:opacity-100")}>
                             <MoreHorizontal size={14} aria-hidden /></button>)}
                         {f.id && colorFor === f.id && (
                           <div ref={palette} role="group" aria-label={`Colours for ${f.name}`}
-                            className="absolute right-0 top-8 z-30 flex gap-1 rounded-[12px] bg-surface p-2 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
+                            className="absolute right-0 top-8 z-30 flex gap-1 rounded-row bg-surface p-2 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
                             {FOLDER_COLORS.map((c) => (
                               <button key={c} type="button" aria-label={`Colour ${c}`} title={c} aria-pressed={(f.color ?? "none") === c}
                                 onClick={() => void setFolderColor(f.id as string, c)}
                                 className={cn("h-5 w-5 rounded-full border border-line-strong", c === "none" ? "bg-surface" : TONES[c].swatch,
-                                  (f.color ?? "none") === c && "ring-2 ring-ink ring-offset-1 ring-offset-surface")} />))}
+                                  (f.color ?? "none") === c && "ring-1 ring-ink ring-offset-1 ring-offset-surface")} />))}
                           </div>)}
                       </li>);
                   })}
@@ -541,10 +548,10 @@ export default function NotesView() {
                   <h2 className={LABEL}>Pages</h2>
                   <label className="relative inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
                     <ArrowUpDown size={12} aria-hidden />
-                    <select aria-label="Sort pages" value={sort} className="cursor-pointer appearance-none bg-transparent pr-4 text-xs outline-none"
+                    <Select aria-label="Sort pages" value={sort} className="cursor-pointer bg-transparent pr-4 text-xs outline-none"
                       onChange={(e) => { const k = e.target.value as SortKey; setSort(k); localStorage.setItem(SORT_KEY, k); }}>
                       {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
-                    </select>
+                    </Select>
                     <ChevronDown size={12} aria-hidden className="pointer-events-none absolute right-0" />
                   </label>
                 </div>
@@ -562,18 +569,22 @@ export default function NotesView() {
               <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180" />
             </summary>
             <div className="mt-2 space-y-3">
-              <select aria-label="Voice notes from PIP" value={voiceAi} className="w-full rounded-[8px] bg-paper-2 px-2 py-1 text-ink-2"
+              <Select aria-label="Voice notes from PIP" value={voiceAi} className="w-full rounded-row bg-paper-2 px-2 py-1 text-ink-2"
                 onChange={(e) => { const v = e.target.value as "local" | "off"; setVoiceAi(v); void notesApi.saveSettings(v); }}>
                 <option value="local">Tidy with the local AI on this PC</option>
                 <option value="off">Keep the words as spoken</option>
-              </select>
+              </Select>
           </div>
         </details>
       </aside>
-      <section aria-label="Page" className="relative min-h-[70vh] min-w-0 overflow-hidden rounded-[var(--radius-card)] bg-surface lg:min-h-0">
+      <section aria-label="Page" className="relative min-h-[70vh] min-w-0 overflow-hidden rounded-panel bg-surface shadow-card lg:min-h-0">
         {id && page?.id === id ? (
           <Page key={page.id} note={page} list={list} onSaved={onSaved} onOpen={openPage}
-            onDeleted={() => { localStorage.removeItem(LAST_PAGE); void reload().then(() => nav("/notes", { state: { cleared: true } })); }} />
+            onDeleted={(del) => {
+              localStorage.removeItem(LAST_PAGE);
+              deleteWithUndo(`note:${page.id}`, `Deleted “${page.title}”`, async () => { await del(); await reload(); });
+              nav("/notes", { state: { cleared: true } });
+            }} />
         ) : (
           <p className="px-6 py-24 text-center text-sm text-muted">
             {id && missingId === id ? "That page is gone. Pick another, or start a new one."

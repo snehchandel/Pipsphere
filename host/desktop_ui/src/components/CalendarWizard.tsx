@@ -4,6 +4,7 @@ import type { CalendarAccount } from "../api/types";
 import { Button } from "./ui/button";
 import { Input, Label } from "./ui/primitives";
 import { Wizard } from "./ui/wizard";
+import { Checkbox } from "./ui/controls";
 
 /** Walks through connecting Google, iCloud, or both, then the first sync. */
 export function CalendarWizard({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -104,8 +105,8 @@ export function CalendarWizard({ open, onOpenChange }: { open: boolean; onOpenCh
           {(account?.calendars ?? []).map((c) => (
             <li key={c.remote_id}>
               <label className="flex items-center gap-2">
-                <input type="checkbox" checked={picked.includes(c.remote_id)} onChange={(e) => setPicked((cur) =>
-                  e.target.checked ? [...cur, c.remote_id] : cur.filter((id) => id !== c.remote_id))} />
+                <Checkbox checked={picked.includes(c.remote_id)} onChange={(checked: boolean) => setPicked((cur) =>
+                  checked ? [...cur, c.remote_id] : cur.filter((id) => id !== c.remote_id))} />
                 {c.name}</label></li>))}
           {(account?.calendars.length ?? 0) === 0 && <li className="text-muted">No calendars yet. Go back and connect again.</li>}
         </ul> },
@@ -113,7 +114,7 @@ export function CalendarWizard({ open, onOpenChange }: { open: boolean; onOpenCh
         why: "Timed tasks and reminders go to a calendar named PIP. Your other calendars are only read.",
         next: savePicks,
         body: <label className="flex items-center gap-2">
-          <input type="checkbox" checked={exportOn} onChange={(e) => setExportOn(e.target.checked)} />
+          <Checkbox checked={exportOn} onChange={(checked: boolean) => setExportOn(checked)} />
           Keep a PIP calendar on this account</label> },
       { title: "First sync", next: run, nextLabel: "Sync now",
         body: <p>{result || "PIP will fetch events and send anything with a time."}</p> },

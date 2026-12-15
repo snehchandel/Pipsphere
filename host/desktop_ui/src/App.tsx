@@ -41,10 +41,16 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       if (setup === "show") return;
-      const idx = Number(e.key) - 1;
       const views = navFor(pip.known);
+      // Ctrl+1-9 switch views anywhere (DESIGN v3 §7); bare digits too, but never while typing
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+        const v = views[Number(e.key) - 1];
+        if (v) { e.preventDefault(); nav(v.to); }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      const idx = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
       if (idx >= 0 && idx < views.length) {
         nav(views[idx].to);
       } else if (e.code === "Space") {

@@ -1,3 +1,4 @@
+import { formatTime } from "./format";
 /* Shared meeting formatting: speaker colours, clock times, "when" lines (Meetings list + graph). */
 
 export const SPEAKER_COLORS = ["#2563eb", "#d97706", "#059669", "#9333ea", "#dc2626", "#0891b2", "#65a30d", "#db2777"];
@@ -13,7 +14,7 @@ export function clock(sec: number): string {
 export function when(m: { started_at: string; ended_at?: string | null }): string {
   const a = new Date(m.started_at);
   const day = a.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  const t = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const t = (d: Date) => formatTime(d);
   return `${day} · ${t(a)}${m.ended_at ? `–${t(new Date(m.ended_at))}` : ""}`;
 }
 

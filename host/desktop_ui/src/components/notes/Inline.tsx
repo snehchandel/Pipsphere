@@ -18,14 +18,14 @@ const RULES: { rx: RegExp; render: (m: RegExpExecArray, key: string, h: Handlers
   } },
   { rx: /\[\[([^[\]|#\n]+)(?:#[^[\]|\n]*)?(?:\|([^[\]\n]+))?\]\]/, render: (m, key, h) => (
     <button key={key} type="button" data-page-link={m[1].trim()} title={`Open ${m[1].trim()}`}
-      className="mx-px inline-flex items-center gap-1 rounded-[6px] px-1 align-baseline font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:bg-paper-2"
+      className="mx-px inline-flex items-center gap-1 rounded-control px-1 align-baseline font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:bg-paper-2"
       onMouseDown={stop} onClick={(e) => { stop(e); h.onPage(m[1].trim()); }}>
       <FileText size={13} aria-hidden className="text-muted" />{m[2] ?? m[1]}</button>) },
   { rx: /\[([^\]\n]+)\]\(((?:https?:|mailto:)[^)\s]+)\)/, render: (m, key) => (
     <a key={key} href={m[2]} target="_blank" rel="noreferrer" onMouseDown={stop} onClick={stop}
       className="text-event underline underline-offset-2">{m[1]}</a>) },
   { rx: /`([^`\n]+)`/, render: (m, key) => (
-    <code key={key} className="rounded-[4px] bg-paper-2 px-1 font-mono text-[0.9em] text-ink">{m[1]}</code>) },
+    <code key={key} className="rounded-inner bg-paper-2 px-1 font-mono text-[0.9em] text-ink">{m[1]}</code>) },
   { rx: /\*\*([^*\n]+)\*\*/, render: (m, key, h) => <strong key={key} className="font-bold">{inline(m[1], h, key)}</strong> },
   { rx: /(?<![\w*])[*_]([^*_\n]+)[*_](?![\w*])/, render: (m, key, h) => <em key={key}>{inline(m[1], h, key)}</em> },
 ];

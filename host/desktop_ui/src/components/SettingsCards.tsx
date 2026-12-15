@@ -7,6 +7,7 @@ import { voiceLabel } from "../lib/voices";
 import { ModelChooser } from "./ModelChooser";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select, Textarea } from "./ui/primitives";
+import { Checkbox } from "./ui/controls";
 
 function ModelPicker() {
   const { run } = useLive();
@@ -61,7 +62,7 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
           <Input id="api-key" type="password" autoComplete="off" spellCheck={false} placeholder="sk-…"
             value={key} onChange={(e) => setKey(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" disabled={busy || key.trim().length < 10}>Save key</Button>
+            <Button type="submit" variant="secondary" disabled={busy || key.trim().length < 10}>Save key</Button>
             <Button disabled={busy || key.trim().length < 10} onClick={() => void test(key)}>Test this key</Button>
             {k.configured && <Button disabled={busy} onClick={() => void test()}>Test saved key</Button>}
             {k.configured && <Button variant="danger" disabled={busy} onClick={async () => {
@@ -163,7 +164,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
         <Button disabled={!s.tts_enabled || !text.trim()} onClick={() => {
           if (audio.current) { audio.current.src = api.sayWavUrl(text); void audio.current.play(); } }}>
           <Volume2 size={15} aria-hidden /> Play on this PC</Button>
-        {pip.known && <Button variant="primary" disabled={!s.tts_enabled || !linked || !text.trim()} onClick={async () => {
+        {pip.known && <Button variant="secondary" disabled={!s.tts_enabled || !linked || !text.trim()} onClick={async () => {
           const r = await run(() => api.sayOnDevice(text));
           setNote(r?.played_on_device ? "Playing on PIP." : "PIP is not connected."); }}>
           <Volume2 size={15} aria-hidden /> Play on PIP</Button>}
@@ -208,9 +209,9 @@ export function GpuSpeechCard() {
       )}
       {g.state === "error" && <p role="alert" className="mb-3 text-sm text-accent-ink">Download failed: {g.error}</p>}
       <div className="flex flex-wrap gap-2">
-        {!g.installed && !busy && <Button variant="primary" onClick={async () => {
+        {!g.installed && !busy && <Button variant="secondary" onClick={async () => {
           const r = await run(() => api.installGpuPack()); if (r) setG(r); }}>Download GPU speech</Button>}
-        {g.restart_needed && g.can_restart && <Button variant="primary" onClick={() => void run(() => api.restartApp())}>
+        {g.restart_needed && g.can_restart && <Button variant="secondary" onClick={() => void run(() => api.restartApp())}>
           <RefreshCw size={15} aria-hidden /> Restart PIP</Button>}
         {g.restart_needed && !g.can_restart && <p className="text-sm text-muted">Quit PIP from the tray and open it again.</p>}
         {g.installed && <Button variant="outline" onClick={async () => {
@@ -265,8 +266,8 @@ export function MeetingAiCard() {
           : m.gpu_speech ? "Your NVIDIA GPU is used for speech: an hour of meeting in about 1-2 minutes."
           : "No usable GPU for speech: transcription runs on the CPU."}</p>
         <label className="mt-2 flex items-center gap-2 text-sm">
-          <input type="checkbox" aria-label="Remove filler words and repeated words from transcripts" checked={m.transcript_cleanup}
-            onChange={(e) => void save({ transcript_cleanup: e.target.checked })} />
+          <Checkbox label="Remove filler words and repeated words from transcripts" checked={m.transcript_cleanup}
+            onChange={(checked: boolean) => void save({ transcript_cleanup: checked })} />
           Remove filler words ("um", "uh") and stutters ("the the") from transcripts</label>
         {m.transcript_cleanup && <Button size="sm" className="mt-1.5" onClick={async () => {
           const r = await run(() => api.cleanTranscripts());
@@ -321,14 +322,14 @@ function SearchSettings({ m, save, onPulled }: { m: MeetingSettings;
         <Button size="sm" variant={changed ? "primary" : "outline"} disabled={!changed}
           onClick={() => void save({ search_aliases: aliases.split("\n").map((x) => x.trim()).filter(Boolean) }, "Search words saved.")}>Save</Button>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={m.search.aliases_builtin} onChange={(e) => void save({ search_aliases_builtin: e.target.checked })} />
+          <Checkbox checked={m.search.aliases_builtin} onChange={(checked: boolean) => void save({ search_aliases_builtin: checked })} />
           Also use the built-in marketing and analytics terms</label>
       </div>
       {m.search.aliases_builtin && <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Built-in terms</summary>
         <ul className="mt-1 space-y-0.5">{m.search.builtin_groups.map((g) => <li key={g}>{g}</li>)}</ul></details>}
       {v && <div className="mt-3">
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={v.enabled} onChange={(e) => void save({ search_vectors: e.target.checked })} />
+          <Checkbox checked={v.enabled} onChange={(checked: boolean) => void save({ search_vectors: checked })} />
           Search by meaning too (finds "spend" when people said "budget")</label>
         <p className="mt-1 text-xs text-muted">{!v.enabled ? "Off: questions match words only."
           : v.ready ? `Ready with ${v.model}: ${v.meetings} meeting(s) indexed (${v.passages} passages). New meetings are indexed when the PC is idle.`
