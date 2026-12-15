@@ -111,6 +111,7 @@ export interface MeetingSource { meeting_id: string; title: string; date: string
 export interface MeetingAnswer {
   answer: string; engine: string; context_chars: number; prompt_tokens?: number; meetings_read?: number;
   sources: MeetingSource[];
+  corrections?: AskCorrection[];
   chat_id?: string;  // the chat under Recent this question was saved in
   fallback?: boolean;  // no word matched: the answer comes from the newest meetings' notes
   related?: number;    // meetings read because they are one link away (same series, shared topic)
@@ -366,7 +367,9 @@ export interface DaySummaryInfo {
   history?: ChatSummary[];
 }
 /** A chat under Recent (host service/chats.py): an Ask PIP conversation or a spoken day readout. */
-export interface ChatLine { who: "pip" | "you"; text: string; engine?: string; sources?: MeetingSource[] }
+/** A typo the meeting search read as something else (ADR-068): a word, a person's name or a meeting title word. */
+export interface AskCorrection { typed: string; used: string; kind: "word" | "person" | "meeting" }
+export interface ChatLine { who: "pip" | "you"; text: string; engine?: string; sources?: MeetingSource[]; corrections?: AskCorrection[] }
 /** kind "meeting": questions about meetings (their answers keep the places they cite). */
 export interface ChatSummary { id: string; kind: "day" | "ask" | "meeting"; title: string; at: string; updated_at?: string; count?: number }
 export interface ChatThread extends ChatSummary { lines: ChatLine[] }

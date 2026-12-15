@@ -343,3 +343,40 @@ def test_the_mention_list_over_http(tmp_path) -> None:  # type: ignore[no-untype
         assert [m["label"] for m in out["meetings"]] == ["Orbit Weekly Sync (2026-11-24)", "Orbit Weekly Sync (2026-11-17)"]
         assert out["meetings"][1]["id"] == a
         assert out["series"] == [{"title": "Orbit Weekly Sync", "meetings": 2, "last": "2026-11-24"}]
+
+
+# ---- misspelled names and titles, and the corrections shown under the answer (ADR-068) ---------------------------
+def test_misspelled_names_and_titles_are_read_and_reported(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    sync = _meeting(svc, "Orbit Planning Sync", [("Lorna Diaz", "The launch moved to March."), ("Bo", "Okay.")],
+                    day="2026-11-20")
+    talk = _meeting(svc, "Garden club", [("Steven", "Bo said the Vermont trip is on."), ("Bo", "Yes.")],
+                    day="2026-11-24")
+    q = "what did lonra say about the launch in the orbit planing sync?"
+    r = ask_mod.retrieve(svc.repo, q, today=TODAY)
+    assert [m["id"] for m in r.meetings] == [sync] and r.people == ["Lorna Diaz"]
+    assert {"typed": "lonra", "used": "Lorna", "kind": "person"} in r.corrections
+    assert {"typed": "planing", "used": "planning", "kind": "meeting"} in r.corrections
+    r = ask_mod.retrieve(svc.repo, "what did stevn say about the vermnot trip?", today=TODAY)
+    assert r.people == ["Steven"] and talk in {m["id"] for m in r.meetings}
+    assert [c["typed"] for c in r.corrections] == ["stevn", "vermnot"]
+    # correct words, and a word the meetings hold, are never "fixed" into a name
+    assert ask_mod.retrieve(svc.repo, "what did Lorna say about the launch?", today=TODAY).corrections == []
+    assert ask_mod.people_asked("the launch moved", svc.repo.list(), known=svc.repo.has_term) == []
+    # two names equally near: no guess
+    pool = [{"speaker_names": ["Dana", "Dina"]}]
+    assert ask_mod.people_asked("what did dena say", pool, known=lambda w: False) == []
+
+
+def test_corrections_are_answered_and_kept_in_the_chat(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    ollama = FakeOllama()
+    s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,
+                 pip_stt_preload=False, pip_weather=False, pip_prefs_path=str(tmp_path / "prefs.json"),
+                 pip_local_ai_url=ollama.url)
+    with TestClient(create_app(s)) as c:
+        svcs = c.app.state.services  # type: ignore[attr-defined]
+        _meeting(svcs.meetings, "Trip chat", [("Ana", "The Vermont office opens soon."), ("Sam", "Good.")])
+        out = c.post("/api/v1/meetings/ask", json={"question": "what about the vermnot office?", "save": True}).json()
+        assert out["corrections"] == [{"typed": "vermnot", "used": "vermont", "kind": "word"}]
+        chat = c.get(f"/api/v1/chats/{out['chat_id']}").json()
+        assert chat["lines"][1]["corrections"] == out["corrections"]

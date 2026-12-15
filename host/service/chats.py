@@ -32,6 +32,12 @@ def _lines(raw: Any) -> list[dict[str, Any]]:
             line["engine"] = str(ln["engine"])[:40]
         if isinstance(ln.get("sources"), list) and line["who"] == "pip":
             line["sources"] = [_source(x) for x in ln["sources"][:8] if isinstance(x, dict) and x.get("meeting_id")]
+        if isinstance(ln.get("corrections"), list) and line["who"] == "pip":  # typos the search read (ADR-068)
+            fixes = [{"typed": str(x.get("typed") or "")[:40], "used": str(x.get("used") or "")[:80],
+                      "kind": str(x.get("kind") or "word")[:10]}
+                     for x in ln["corrections"][:8] if isinstance(x, dict) and x.get("typed") and x.get("used")]
+            if fixes:
+                line["corrections"] = fixes
         out.append(line)
     return out[-MAX_LINES:]
 

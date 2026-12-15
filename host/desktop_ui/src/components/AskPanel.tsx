@@ -1,6 +1,6 @@
-import { ArrowLeft, Check, Copy, Cpu, Loader2, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Copy, Cpu, Loader2, MessagesSquare, RotateCcw, Sparkles, SpellCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ChatLine, MeetingSource } from "../api/types";
+import type { AskCorrection, ChatLine, MeetingSource } from "../api/types";
 import { copyText } from "../lib/copy";
 import { Button } from "./ui/button";
 import { useMentionMenu } from "./MentionMenu";
@@ -25,6 +25,18 @@ export function conversationText(title: string, lines: ChatLine[]) {
   const out = [`Ask your meetings: ${title}`, ""];
   for (const l of lines) out.push(l.who === "you" ? `You: ${l.text}` : `PIP: ${answerText(l)}`, "");
   return out.join("\n").trim() + "\n";
+}
+
+/** "Read “samm” as Sam · “conneticut” as connecticut": the typos the search read as something else (ADR-068). */
+function Corrections({ items }: { items: AskCorrection[] }) {
+  return (
+    <p className="text-xs text-muted" aria-label="Spelling the search corrected">
+      <SpellCheck size={12} aria-hidden className="mr-1 inline-block align-[-2px]" />
+      Read {items.map((c, i) => (
+        <span key={c.typed}>{i > 0 && " · "}“<s>{c.typed}</s>” as <span className="font-semibold text-ink">{c.used}</span></span>))}
+      {" "}- not what you meant? Ask again with the right spelling, or type @ to pick a person or meeting.
+    </p>
+  );
 }
 
 function engineName(e?: string) {
@@ -84,6 +96,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
             </li>
           ) : (
             <li key={i} aria-label="Answer" className="max-w-[92%] space-y-2 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 text-sm">
+              {(l.corrections?.length ?? 0) > 0 && <Corrections items={l.corrections!} />}
               <p className="whitespace-pre-line leading-relaxed">{l.text}</p>
               {(l.sources?.length ?? 0) > 0 && <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted">Sources · open the meeting there</p>

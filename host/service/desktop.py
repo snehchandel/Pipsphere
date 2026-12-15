@@ -644,8 +644,12 @@ class DesktopApp:
         try:
             import webview
 
+            from .clipboard import WindowBridge  # right-click Paste/Copy in the window (ADR-068)
+
             self.window = webview.create_window("PIP", start, width=1440, height=900, min_size=(900, 600),
-                                                hidden=self.background, background_color="#f5f7fb")
+                                                hidden=self.background, background_color="#f5f7fb",
+                                                # select and copy meeting text, answers, notes (ADR-068)
+                                                text_select=True, js_api=WindowBridge())
             self.window.events.closing += self._on_closing
             self.visible = not self.background
             if MAC:

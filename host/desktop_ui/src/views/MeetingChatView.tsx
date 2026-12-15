@@ -63,13 +63,14 @@ function Conversation({ id }: { id: string | null }) {
     setBusy(true);
     try {
       const r = await api.askMeetings(q, engine, id, scope);
-      setLines((l) => [...l, { who: "you", text: q }, { who: "pip", text: r.answer, engine: r.engine, sources: r.sources }]);
+      const answer: ChatLine = { who: "pip", text: r.answer, engine: r.engine, sources: r.sources, corrections: r.corrections };
+      setLines((l) => [...l, { who: "you", text: q }, answer]);
       setPending(null);
       if (!id && r.chat_id) {
         setTitle(q);
         openChat(r.chat_id);
         nav(`/meetings/ask/${encodeURIComponent(r.chat_id)}${loc.search}`, { replace: true, state: { lines: [{ who: "you", text: q },
-          { who: "pip", text: r.answer, engine: r.engine, sources: r.sources }] } });
+          answer] } });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't answer that - try again.");

@@ -258,7 +258,16 @@ def _name_tokens(name: str) -> list[str]:
     return re.findall(r"[\w']+", name.lower())
 
 
-def people_asked(question: str, pool: list[dict[str, Any]], not_names: set[str] | None = None) -> list[str]:
+def _near(typed: str, target: str) -> bool:
+    """A typo of `target`: 4+ letters, the same first letter, at most 1 edit (2 from 7 letters), not the word itself."""
+    if len(typed) < 4 or typed == target or typed[0] != target[0]:
+        return False
+    limit = 1 if len(typed) < 7 else 2
+    return _edit_distance(typed, target, limit) <= limit
+
+
+def people_asked(question: str, pool: list[dict[str, Any]], not_names: set[str] | None = None,
+                 known: Callable[[str], bool] | None = None, fixes: list[tuple[str, str]] | None = None) -> list[str]:
     """Speakers the question names ("what did Sam say", "Sam's point"), matched by their first name against the
     speakers of the meetings in reach. Generic labels ("Speaker 2") and common words are never names here, and a
     first name that is also a word of a title or "last ... meeting" the question names (`not_names`: "the last
@@ -275,6 +284,28 @@ def people_asked(question: str, pool: list[dict[str, Any]], not_names: set[str] 
             if (len(first) > 1 and first in toks and first != "speaker" and not first.isdigit() and first not in STOP
                     and first not in MONTHS and first not in WEEKDAYS and name not in out):
                 out.append(str(name))
+    if known is None:
+        return out
+    # a misspelled first name ("stve", "marnia", ADR-068): a question word no meeting holds that is one typo from
+    # exactly one speaker's first name. Two names equally near: no guess.
+    firsts: dict[str, list[str]] = {}
+    for m in pool:
+        for name in m.get("speaker_names") or []:
+            parts = _name_tokens(str(name))
+            if parts and parts[0] != "speaker" and parts[0] not in taken and not parts[0].isdigit():
+                firsts.setdefault(parts[0], [])
+                if str(name) not in firsts[parts[0]]:
+                    firsts[parts[0]].append(str(name))
+    for t in sorted(toks):
+        if (t in firsts or t in STOP or t in MONTHS or t in WEEKDAYS or not t.isalpha() or len(t) < 4
+                or known(t)):
+            continue
+        near = [f for f in firsts if _near(t, f)]
+        if len(near) == 1:
+            names = [n for n in firsts[near[0]] if n not in out]
+            out += names
+            if names and fixes is not None:
+                fixes.append((t, names[0].split()[0]))
     return out
 
 
@@ -380,23 +411,41 @@ def _title_words(title: str) -> list[str]:
     return [w for w in re.findall(r"[\w']+", title.lower()) if len(w) > 1 and w not in STOP]
 
 
-def titles_asked(question: str, pool: list[dict[str, Any]]) -> list[str]:
+def titles_asked(question: str, pool: list[dict[str, Any]], fixes: list[tuple[str, str]] | None = None) -> list[str]:
     """Meetings the question names by title ("in the Orbit Weekly Sync", "the Atlas 2.0 reporting
     requirements call"): every word of the title (2 or more, stop words aside; plurals and small endings forgiven)
     is in the question. Only the most specific titles win: "Orbit weekly" beats "Orbit" when both match. Meetings
-    sharing a title (a series) all match. Newest first."""
-    asked = {_stem(w) for w in re.findall(r"[\w']+", question.lower())}
-    hits: list[tuple[int, str]] = []
+    sharing a title (a series) all match. Newest first. A title word may be misspelled ("Orbit Weekley Sync",
+    ADR-068) when the other title words are right: each typo goes to `fixes` as (typed, title word)."""
+    typed = list(dict.fromkeys(re.findall(r"[\w']+", question.lower())))
+    asked = {_stem(w) for w in typed}
+    hits: list[tuple[int, str, list[tuple[str, str]]]] = []
     for m in pool:
         tw = _title_words(str(m.get("title") or ""))
-        if len(tw) >= 2 and all(_stem(w) in asked for w in tw):
-            hits.append((len(tw), m["id"]))
-    most = max((n for n, _ in hits), default=0)
-    return [mid for n, mid in hits if n == most]
+        if len(tw) < 2:
+            continue
+        mine: list[tuple[str, str]] = []
+        for w in tw:
+            if _stem(w) in asked:
+                continue
+            near = [q for q in typed if len(w) >= 4 and _near(q, w)]
+            if not near:
+                break
+            mine.append((near[0], w))
+        else:
+            if len(mine) * 2 < len(tw) or not mine:  # at most half the words misspelled
+                hits.append((len(tw), m["id"], mine))
+    most = max((n for n, _, _ in hits), default=0)
+    best = [(mid, mine) for n, mid, mine in hits if n == most]
+    if fixes is not None:
+        for _, mine in best:
+            fixes += [f for f in mine if f not in fixes]
+    return [mid for mid, _ in best]
 
 
 def search_text(repo: MeetingRepo, question: str, people: list[str], focus: Focus | None,
-                aliases: Aliases | None = None, drop: list[str] | None = None, dated: bool = False) -> str:
+                aliases: Aliases | None = None, drop: list[str] | None = None, dated: bool = False,
+                fixes: list[tuple[str, str]] | None = None) -> str:
     """The question as searched: "the last meeting" and the named speakers' first names cut out (a name finds the
     meetings that *mention* someone, not what they said: their own lines are picked by speaker instead), and a
     word the index does not hold replaced by the nearest one it does."""
@@ -417,6 +466,8 @@ def search_text(repo: MeetingRepo, question: str, people: list[str], focus: Focu
         if w in in_alias:
             continue
         fixed = spelling_fix(repo, w)
+        if fixed and fixes is not None:
+            fixes.append((w, fixed))
         if fixed:
             text = re.sub(rf"\b{re.escape(w)}\b", fixed, text, flags=re.I)  # the word as typed matched nothing
     return " ".join(text.split())
@@ -482,6 +533,7 @@ class Retrieval:
         self.people: list[str] = []                      # speakers the question names
         self.titled: list[str] = []                      # meetings the question names by title
         self.span: tuple[date, date] | None = None       # the date range the question names
+        self.corrections: list[dict[str, str]] = []      # typos read as something else (ADR-068), shown to the user
 
 
 
@@ -599,8 +651,11 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
         return set(f.qualifiers if f else []) | {w for m in pool if m["id"] in t for w in _title_words(str(m["title"]))}
 
     focus = focus_asked(plain)
-    titled = m_meetings or titles_asked(plain, pool)
-    r.people = list(dict.fromkeys(m_people + people_asked(plain, pool, not_names(plain, focus, titled))))
+    fix_titles: list[tuple[str, str]] = []
+    fix_people: list[tuple[str, str]] = []
+    titled = m_meetings or titles_asked(plain, pool, fix_titles)
+    r.people = list(dict.fromkeys(m_people + people_asked(plain, pool, not_names(plain, focus, titled),
+                                                          known=repo.has_term, fixes=fix_people)))
     if leans:
         before = str(earlier[-1]["question"])
         f_before, t_before = focus_asked(before), titles_asked(before, pool)
@@ -622,11 +677,23 @@ def retrieve(repo: MeetingRepo, question: str, history: History | None = None, m
     # route: the question's words, then (for a follow-up) the earlier questions' words at half weight
     drop = sorted({w for mid in r.titled for m in pool if m["id"] == mid for w in _title_words(str(m["title"]))})
 
-    def cleaned(q: str) -> str:
-        q = strip_mentions(q, mentions_in(q, pool)[2])
-        return search_text(repo, q, r.people, focus_asked(q), aliases, drop, dated=dates_asked(q, today) is not None)
+    typos = [t for t, _ in fix_people + fix_titles]
+    fix_words: list[tuple[str, str]] = []
 
-    asked = [(cleaned(question), 1.0)]
+    def cleaned(q: str, fixes: list[tuple[str, str]] | None = None) -> str:
+        q = strip_mentions(q, mentions_in(q, pool)[2])
+        for t in typos:  # a misspelled name or title word already chose a person or meeting
+            q = re.sub(rf"\b{re.escape(t)}('s)?\b", " ", q, flags=re.I)
+        return search_text(repo, q, r.people, focus_asked(q), aliases, drop, dated=dates_asked(q, today) is not None,
+                           fixes=fixes)
+
+    asked = [(cleaned(question, fix_words), 1.0)]
+    seen_typos: set[str] = set()
+    for kind, fx in (("person", fix_people), ("meeting", fix_titles), ("word", fix_words)):
+        for typed_w, used in fx:
+            if typed_w not in seen_typos:
+                seen_typos.add(typed_w)
+                r.corrections.append({"typed": typed_w, "used": used, "kind": kind})
     if leans:
         asked += [(cleaned(str(h["question"])), 0.5) for h in reversed(earlier[-2:])]
     score: dict[str, float] = {}
@@ -967,15 +1034,17 @@ def ask(repo: MeetingRepo, llm: Callable[..., str], question: str, history: Hist
         answer = llm(ASK_PROMPT, user)
     return {"answer": answer, "sources": cited_sources(repo, answer, read), "context_chars": len(user),
             "prompt_tokens": tokens, "meetings_read": len({s["meeting_id"] for s in read}),
-            "fallback": r.fallback, "related": len(r.related)}
+            "fallback": r.fallback, "related": len(r.related), "corrections": r.corrections}
 
 
 def gather_full(repo: MeetingRepo, question: str, history: History | None = None, meeting_id: str | None = None,
-                today: date | None = None, limit_chars: int = KIMI_CHARS,
+                today: date | None = None, limit_chars: int = KIMI_CHARS, found: dict[str, Any] | None = None,
                 **find: Any) -> tuple[str, list[dict[str, Any]]]:
     """Kimi: the routed meetings' notes and whole transcripts (no passage picking), best first up to `limit_chars`,
     laid out oldest first. Meetings read only as the newest (nothing matched) or as neighbours: notes only."""
     r = retrieve(repo, question, history, meeting_id, today, max_meetings=KIMI_MEETINGS, **find)
+    if found is not None:
+        found["corrections"] = r.corrections
     blocks: list[tuple[str, str]] = []
     sources: list[dict[str, Any]] = []
     used = 0
@@ -1004,13 +1073,15 @@ def gather_full(repo: MeetingRepo, question: str, history: History | None = None
 def ask_full(repo: MeetingRepo, llm: TextLLM, question: str, history: History | None = None,
              meeting_id: str | None = None, today: date | None = None, **find: Any) -> dict[str, Any]:
     """Kimi: the whole relevant meetings in one call (its context window holds them)."""
-    material, read = gather_full(repo, question, history, meeting_id, today, **find)
+    found: dict[str, Any] = {}
+    material, read = gather_full(repo, question, history, meeting_id, today, found=found, **find)
     if not read:
         return {"answer": NOT_FOUND, "sources": [], "context_chars": 0, "prompt_tokens": 0}
     user = f"Material:\n{material}\n\n{history_block(history)}Question: {question}"
     answer = llm(ASK_PROMPT, user)
     return {"answer": answer, "sources": cited_sources(repo, answer, read), "context_chars": len(user),
-            "prompt_tokens": est_tokens(ASK_PROMPT) + est_tokens(user), "meetings_read": len(read)}
+            "prompt_tokens": est_tokens(ASK_PROMPT) + est_tokens(user), "meetings_read": len(read),
+            "corrections": found.get("corrections", [])}
 
 
 # ---- citations -> source buttons ---------------------------------------------------------------------------------

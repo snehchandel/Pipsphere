@@ -20,6 +20,7 @@ import FolderView from "./views/FolderView";
 import TodayView from "./views/TodayView";
 import UpcomingView from "./views/UpcomingView";
 import VoiceView from "./views/VoiceView";
+import { TextMenu } from "./components/TextMenu";
 
 function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -64,6 +65,7 @@ export default function App() {
 
   return (
     <AppShell>
+      <TextMenu />
       {setup === "show" && <Onboarding onFinish={() => setSetup("done")} />}
       <Routes>
         <Route path="/" element={<TodayView />} />

@@ -103,7 +103,8 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
         out["chat_id"] = s.chats.append(body.chat_id, [
             {"who": "you", "text": body.question},
             {"who": "pip", "text": str(out.get("answer") or ""), "engine": out.get("engine", ""),
-             "sources": out.get("sources") or []}], title=body.question, kind="meeting")
+             "sources": out.get("sources") or [], "corrections": out.get("corrections") or []}],
+            title=body.question, kind="meeting")
     return out
 
 
