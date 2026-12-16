@@ -425,6 +425,33 @@ async function loadNotes() {
   }
 }
 
+// ---- the jump bar: tap a chip to scroll to its section; the chip of the section on screen is lit --------------
+function jumpBar() {
+  const links = [...document.querySelectorAll("#jump a")];
+  const heads = links.map((a) => document.querySelector(a.getAttribute("href")));
+  const light = (i) => links.forEach((a, j) => {
+    a.setAttribute("aria-current", String(i === j));
+    if (i === j) a.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  links.forEach((a, i) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    heads[i].scrollIntoView({ behavior: "smooth", block: "start" });
+    history.replaceState(null, "", a.getAttribute("href"));
+    light(i);
+  }));
+  // the lit chip is the last section whose heading has passed the bar
+  const pick = () => {
+    const bar = $("jump").getBoundingClientRect().bottom + 12;
+    let at = 0;
+    heads.forEach((h, i) => { if (h.getBoundingClientRect().top <= bar) at = i; });
+    if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = heads.length - 1;  // the bottom
+    light(at);
+  };
+  addEventListener("scroll", () => requestAnimationFrame(pick), { passive: true });
+  return pick;
+}
+const pickSection = jumpBar();
+
 // ---- start ----------------------------------------------------------------------------------------------------
 function render() {
   const paired = !!key;
@@ -439,6 +466,7 @@ function render() {
     $("pcAddr").textContent = "Your PC: " + location.host;
     loadRecent();
     sharedFile();
+    pickSection();
   }
 }
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
