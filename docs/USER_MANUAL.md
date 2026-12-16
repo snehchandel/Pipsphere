@@ -350,6 +350,8 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
   - **Home Screen icon:** it keeps its own connection, apart from Safari. Connect once from inside the icon.
   - **Shortcuts** (record and send with no page): the phone page lists a *PIP note* and a *PIP meeting* recipe with
     **Copy** buttons. Paste, don't type: a stray space makes PIP answer "Invalid HTTP request received".
+  - **Share does nothing** (or iPhone says "XPC error received on message"): the share menu for Shortcuts got stuck;
+    restart the iPhone and share again.
   - Something wrong? The wizard's last step, **If something goes wrong**, lists each message and its fix.
 - **Import a recording**: drag an audio or video file onto the Meetings page, or use **Import a recording**.
 

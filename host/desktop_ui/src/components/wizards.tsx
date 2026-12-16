@@ -78,6 +78,10 @@ const PHONE_PROBLEMS: [string, ReactNode][] = [
     <>Shortcuts needs full trust: Settings › General › About › Certificate Trust Settings › turn on <b>PIP on …</b>.</>],
   ["Shortcut: \"Invalid HTTP request received\"",
     <>A space or line break slipped into the URL or the header. Delete them and paste again with the <b>Copy</b> buttons on the phone page.</>],
+  ["Share › a PIP Shortcut does nothing, or \"XPC error received on message\"",
+    <>The iPhone's share menu for Shortcuts got stuck: the Shortcut hangs before its first step and nothing reaches this PC.
+      <b>Restart the iPhone</b>, then share again. If it still hangs, set the Shortcut's <b>If there's no input</b> to
+      <b>Ask For › Files</b> and run it from the Home Screen, or use <b>Choose a file</b> on the phone page.</>],
   ["A voice note was saved as a meeting",
     <>On the phone page pick <b>Voice note</b> before recording. A Shortcut's URL must end in <code>/notes/import</code>, not <code>/meetings/import</code>.</>],
   ["The connection dropped while sending",
