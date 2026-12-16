@@ -338,7 +338,19 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
   your own network, never for web sites). Then tap **Start recording** — keep the page open with the screen on. Or
   **Send a recording** you made with Voice Memos / Recorder. On Android you can add the page to the home screen; it
   then appears in the **Share** menu. On iPhone the page explains a one-time *Send to PIP* shortcut for the Share
-  menu. Connected phones are listed in **Settings → Connections**, where you can remove them.
+  menu. Connected phones are listed in **Settings → Apps & phones**, where you can remove them.
+  - **Meeting or voice note:** the switch at the top of the phone page decides where a recording goes. A voice note
+    is recorded on the phone and sent when you stop; PIP tidies and summarises it into a page in **Notes**. If sending
+    fails, the page keeps it with **Send again** and **Save to phone**.
+  - **Away from home:** put Tailscale on this PC and the phone (same account) and use the Tailscale address (100.x).
+    The wizard's first step asks where you'll use the phone and picks the address for you.
+  - **One-time steps the wizard walks through:** a Windows Firewall rule (PowerShell as administrator; without it the
+    phone says "the server stopped responding"), and the certificate with **full trust** (Settings → General → About →
+    Certificate Trust Settings). Safari can skip the warning, Shortcuts and live recording can't.
+  - **Home Screen icon:** it keeps its own connection, apart from Safari. Connect once from inside the icon.
+  - **Shortcuts** (record and send with no page): the phone page lists a *PIP note* and a *PIP meeting* recipe with
+    **Copy** buttons. Paste, don't type: a stray space makes PIP answer "Invalid HTTP request received".
+  - Something wrong? The wizard's last step, **If something goes wrong**, lists each message and its fix.
 - **Import a recording**: drag an audio or video file onto the Meetings page, or use **Import a recording**.
 
 **Reviewing a meeting.** Pick it in the list. The **transcript** is on the left with the player (speed, **Follow**:

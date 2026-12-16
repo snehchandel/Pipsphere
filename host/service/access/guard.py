@@ -96,6 +96,12 @@ class AccessGuard:
             if origin and origin != "null" and _hostname(urlsplit(origin).netloc) not in LOCAL_HOSTS:
                 await self._deny(scope, receive, send, 403, "Requests from other web sites aren't allowed.")
                 return
+        elif scope["type"] == "http" and method in ("GET", "HEAD") and path in ("", "/"):
+            # a phone typed the bare address: the desktop app is this PC's only, so open the phone page
+            await send({"type": "http.response.start", "status": 302,
+                        "headers": [(b"location", b"/phone/"), (b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+            return
         elif not path.startswith(OPEN_REMOTE) or path.startswith("/api/v1/pair/"):
             await self._deny(scope, receive, send, 401,
                              "An access key is needed. Pair this app or phone in PIP > Settings > Connections.")

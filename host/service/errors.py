@@ -25,7 +25,9 @@ def setup_error_log(log_dir: Path | None = None) -> Path:
         h = logging.handlers.RotatingFileHandler(path, maxBytes=2_000_000, backupCount=5, encoding="utf-8")
         h.setLevel(logging.WARNING)
         h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-        logging.getLogger("pip").addHandler(h)  # all pip.* loggers: errors + warnings land here
+        from .logsafe import protect
+
+        logging.getLogger("pip").addHandler(protect(h))  # all pip.* loggers: errors + warnings land here
         logging.getLogger("pip").setLevel(logging.INFO)
         _configured = True
     return path

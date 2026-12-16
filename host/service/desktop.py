@@ -358,7 +358,9 @@ def setup_logging() -> None:
         sys.stdout = sys.stderr = open(logs / "console.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
     h = logging.handlers.RotatingFileHandler(logs / "pip.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(name)s %(levelname)s %(message)s"))
-    logging.basicConfig(level=logging.INFO, handlers=[h])
+    from .logsafe import protect
+
+    logging.basicConfig(level=logging.INFO, handlers=[protect(h)])
 
 
 ICON_SIZES = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
@@ -420,13 +422,24 @@ def port_free(port: int) -> bool:
             return False
 
 
-def healthy(url: str) -> bool:
+def healthy(url: str, timeout: float = 1) -> bool:
     import httpx
 
     try:
-        return httpx.get(url + "/api/v1/health", timeout=1).status_code == 200
+        return httpx.get(url + "/api/v1/health", timeout=timeout).status_code == 200
     except httpx.HTTPError:
         return False
+
+
+def wait_healthy(url: str, alive: Callable[[], bool], limit_s: float = 90) -> bool:
+    """Wait until the service answers once. The first answer counts: asking again right after could time out while
+    startup loads the speech model, and a restart then quit a running PIP ("did not start")."""
+    deadline = time.monotonic() + limit_s
+    while time.monotonic() < deadline and alive():
+        if healthy(url, timeout=3):
+            return True
+        time.sleep(0.2)
+    return False
 
 
 # ---- the app ---------------------------------------------------------------------------------------------------
@@ -468,12 +481,7 @@ class DesktopApp:
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=s.pip_host_port, log_config=None))
         self.server_thread = threading.Thread(target=self.server.run, name="pip-service", daemon=True)
         self.server_thread.start()
-        deadline = time.monotonic() + 90
-        while time.monotonic() < deadline and self.server_thread.is_alive():
-            if healthy(self.url):
-                break
-            time.sleep(0.2)
-        if not healthy(self.url):
+        if not wait_healthy(self.url, self.server_thread.is_alive):
             message_box(f"PIP's service did not start. Details are in\n{paths.logs_dir() / 'pip.log'}", error=True)
             return False
         svcs = app.state.services

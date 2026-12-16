@@ -51,6 +51,10 @@
   progress { width: 100%; accent-color: var(--accent); }
   details summary { cursor: pointer; font-weight: 700; }
   code { background: var(--paper2); padding: 1px 5px; border-radius: 6px; font-size: 14px; word-break: break-all; }
+  button.copy { padding: 3px 10px; font-size: 13px; vertical-align: middle; }
+  .seg { display:flex; gap:4px; padding:4px; border-radius:999px; background: var(--paper2); margin-top: 14px; }
+  .seg button { flex:1; padding: 10px 14px; background: transparent; color: var(--muted); }
+  .seg button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 </style>
 </head>
 <body>
@@ -62,7 +66,9 @@
   <section id="pairing" class="hidden">
     <div class="card">
       <p><b>Connect this phone to PIP</b></p>
-      <p class="muted">On your PC: <b>PIP › Settings › Connections › A phone</b>, then scan the QR code — or type the code here.</p>
+      <p class="muted">On your PC: <b>PIP › Settings › Apps &amp; phones › A phone</b>, then scan the QR code — or type the code here.</p>
+      <p class="muted hidden" id="homeNote">This Home Screen app keeps its own connection, apart from Safari. Connect it
+        once here and it stays connected. Each code works for 10 minutes.</p>
       <div class="row" style="margin-top:10px">
         <input type="text" id="code" placeholder="ABCD-2345" autocomplete="one-time-code" autocapitalize="characters">
       </div>
@@ -73,13 +79,21 @@
 
   <!-- paired -->
   <section id="app" class="hidden">
-    <h2>Record a meeting</h2>
+    <div class="seg" role="group" aria-label="Save as">
+      <button id="asMeeting" aria-pressed="true">Meeting</button>
+      <button id="asNote" aria-pressed="false">Voice note</button>
+    </div>
+    <h2 id="recHead">Record a meeting</h2>
     <div class="card">
       <input type="text" id="title" placeholder="What is it? (optional)">
       <div class="timer" id="timer">0:00</div>
       <div class="meter" aria-hidden="true"><div id="level"></div></div>
       <p class="status" id="recStatus">Keep this page open with the screen on while you record.</p>
       <div style="margin-top:10px"><button class="rec" id="recBtn">● Start recording</button></div>
+      <div class="row hidden" id="noteRetry" style="margin-top:10px">
+        <button class="primary" id="retryNote">Send again</button>
+        <a class="btn" id="saveNote" download="voice-note.wav">Save to phone</a>
+      </div>
       <div class="row hidden" id="recCtl" style="margin-top:10px">
         <button id="pauseBtn">Pause</button>
         <button class="primary" id="stopBtn">■ Stop and send</button>
@@ -88,7 +102,7 @@
 
     <h2>Send a recording</h2>
     <div class="card">
-      <p class="muted">Recorded with Voice Memos, Recorder or another app? Send the file to PIP.</p>
+      <p class="muted" id="upHint">Recorded with Voice Memos, Recorder or another app? Send the file to PIP.</p>
       <div class="row" style="margin-top:8px"><label class="btn primary">Choose a file<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.webm,.aac,.mp4" hidden></label></div>
       <progress id="upProg" class="hidden" max="1" value="0"></progress>
       <p class="status" id="upStatus"></p>
@@ -99,13 +113,30 @@
 
     <h2>Send from other apps</h2>
     <div class="card">
-      <details><summary>iPhone: a "Send to PIP" shortcut</summary>
+      <details><summary>iPhone: Shortcuts that send to PIP (no code, no page)</summary>
+        <p class="muted">A shortcut keeps this phone's key, so it sends straight to PIP from anywhere Tailscale reaches
+          your PC. Paste every value with its <b>Copy</b> button: an extra space or line break makes PIP answer
+          "Invalid HTTP request".</p>
+        <p class="muted" style="margin-top:10px">Header for both shortcuts — name <code>Authorization</code>
+          <button class="copy" data-text="Authorization">Copy</button>, value <code id="scKey">(shown after connecting)</code>
+          <button class="copy" data-copy="scKey">Copy</button></p>
+
+        <p style="margin-top:14px"><b>PIP note</b> <span class="muted">— record a thought, saved in Notes</span></p>
         <ol class="muted">
-          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>Send to PIP</b>.</li>
-          <li>Tap <b>ⓘ</b> › turn on <b>Show in Share Sheet</b>, accept <b>Media</b> and <b>Files</b>.</li>
-          <li>Add the action <b>Get Contents of URL</b>: URL <code id="scUrl"></code>, Method <b>POST</b>,
-              Headers: <code>Authorization</code> = <code id="scKey">(shown after connecting)</code>, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
-          <li>Now in Voice Memos: <b>Share › Send to PIP</b>.</li>
+          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>PIP note</b>.</li>
+          <li>Add <b>Record Audio</b>: Start Recording <b>Immediately</b>, Finish Recording <b>On Tap</b>.</li>
+          <li>Add <b>Get Contents of URL</b>: URL <code id="scNoteUrl"></code> <button class="copy" data-copy="scNoteUrl">Copy</button>,
+              Method <b>POST</b>, the header above, Request Body <b>File</b> = <b>Recorded Audio</b>.</li>
+          <li>Start it from the Home Screen, Siri ("PIP note") or Back Tap (Settings › Accessibility › Touch).</li>
+        </ol>
+
+        <p style="margin-top:14px"><b>PIP meeting</b> <span class="muted">— send a Voice Memos recording, saved in Meetings</span></p>
+        <ol class="muted">
+          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>PIP meeting</b>; tap <b>ⓘ</b> › turn on
+              <b>Show in Share Sheet</b>, accept <b>Media</b> and <b>Files</b>.</li>
+          <li>Add <b>Get Contents of URL</b>: URL <code id="scUrl"></code> <button class="copy" data-copy="scUrl">Copy</button>,
+              Method <b>POST</b>, the header above, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
+          <li>In Voice Memos: <b>⋯ › Share › PIP meeting</b>.</li>
         </ol>
       </details>
       <details style="margin-top:10px"><summary>Android: add PIP to the share menu</summary>
@@ -116,6 +147,8 @@
     <h2>This phone</h2>
     <div class="card">
       <p class="muted" id="pcAddr"></p>
+      <p class="muted">This phone stays connected in this browser. Open PIP from the same address each time (the
+        Tailscale one works at home and away). A Home Screen icon has its own storage: connect once from inside it.</p>
       <div class="row" style="margin-top:8px"><button id="forget">Disconnect this phone</button></div>
     </div>
   </section>

@@ -1,6 +1,7 @@
 import { Bot, Code2, Globe, Link2, Smartphone, Trash2, Webhook as WebhookIcon, Wifi } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
+import { lanUrlLabel } from "../lib/network";
 import { useLive } from "../api/live";
 import type { AppsInfo } from "../api/types";
 import { Button } from "./ui/button";
@@ -78,7 +79,8 @@ export function ConnectionsPanel() {
           <span className="inline-flex items-center gap-2"><Wifi size={16} aria-hidden /> Reachable on my home network</span></CardTitle>
         <p className="text-sm text-muted">Needed for phones and apps on other devices (connecting a phone turns it on). Every call needs a key;
           this PC's own app stays private.</p>
-        {lan.enabled && lan.urls.map((u) => <p key={u} className="mt-1 font-mono text-xs">{u}</p>)}
+        {lan.enabled && lan.urls.map((u) => <p key={u} className="mt-1 text-xs"><span className="text-muted">{lanUrlLabel(u)}: </span>
+          <span className="font-mono">{u}</span></p>)}
         {lan.error && <p className="mt-1 text-sm text-danger">{lan.error}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button disabled={busy} onClick={async () => { setBusy(true); await run(() => api.setLan(!lan.enabled)); setBusy(false); load(); }}>

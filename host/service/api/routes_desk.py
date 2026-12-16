@@ -5,7 +5,6 @@ import asyncio
 import re
 import secrets
 import struct
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -28,6 +27,7 @@ from ..speech.cleanup import clean_text
 from ..tags import COLORS, TagRepo
 from .routes_core import svc
 from .routes_recording import default_mic_pref
+from .uploads import receive_to_temp
 
 router = APIRouter(prefix="/api/v1")
 
@@ -323,20 +323,8 @@ async def import_note_audio(req: Request, filename: str = "audio", folder_id: st
         raise HTTPException(409, "A voice note is being recorded or made. Try again when it's done.")
     if folder_id and folder_id not in {f["id"] for f in s.notes.folders()}:
         raise HTTPException(404, "folder not found")
-    suffix = "".join(c for c in Path(filename).suffix[:8] if c.isalnum() or c == ".") or ".bin"
-    size = 0
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp_path = Path(tmp.name)
-        async for chunk in req.stream():
-            size += len(chunk)
-            if size > MAX_NOTE_IMPORT_BYTES:
-                tmp.close()
-                tmp_path.unlink(missing_ok=True)
-                raise HTTPException(413, "That audio file is too large (1 GB at most).")
-            tmp.write(chunk)
-    if size == 0:
-        tmp_path.unlink(missing_ok=True)
-        raise HTTPException(422, "The file is empty.")
+    tmp_path = await receive_to_temp(req, filename, MAX_NOTE_IMPORT_BYTES, "That audio file is too large (1 GB at most).",
+                                     "The file is empty.")
     try:
         return await asyncio.to_thread(s.note_recorder.import_file, tmp_path, Path(filename).stem, folder_id,
                                        summarize)

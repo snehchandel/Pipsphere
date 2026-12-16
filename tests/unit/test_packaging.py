@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 from fastapi.testclient import TestClient
-from service import paths
+from service import desktop, paths
 from service.config import Settings
 from service.desktop import import_data, launch_command
 from service.main import create_app
@@ -152,3 +152,20 @@ def test_import_data_copies_and_repoints_paths(tmp_path) -> None:  # type: ignor
     assert rows == {"m1": str(dst.resolve() / "meetings" / "m1.wav"), "m2": "C:/elsewhere/x.wav"}
     assert "already has PIP data" in import_data(src, dst)  # never overwrites
     assert import_data(tmp_path / "nothing", tmp_path / "x").startswith("No PIP data")
+
+
+def test_startup_trusts_the_first_health_answer(monkeypatch) -> None:
+    """A restart quit a running PIP: the loop got 200, then a second check timed out while the speech model loaded."""
+    answers = iter([False, True, False, False])
+    calls: list[float] = []
+
+    def fake_healthy(url: str, timeout: float = 1) -> bool:
+        calls.append(timeout)
+        return next(answers)
+
+    monkeypatch.setattr(desktop, "healthy", fake_healthy)
+    monkeypatch.setattr(desktop.time, "sleep", lambda s: None)
+    assert desktop.wait_healthy("http://x", lambda: True) is True
+    assert len(calls) == 2 and calls[0] >= 3  # stops at the first 200; a slow startup gets a forgiving timeout
+    assert desktop.wait_healthy("http://x", lambda: False) is False  # the server thread died: no waiting
+

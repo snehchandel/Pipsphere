@@ -3,8 +3,14 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const KEY = "pip_key", APPNAME = "pip_app", BASES = "pip_bases", BASE = "pip_base";
+const KEY = "pip_key", APPNAME = "pip_app", BASES = "pip_bases", BASE = "pip_base", MODE = "pip_mode";
 let key = localStorage.getItem(KEY) || "";
+/* Save as a meeting (streamed live over /ws/record, transcribed with speakers) or a voice note (recorded here, sent
+   as one WAV file to /notes/import when it stops: tidied and summarised into a page in Notes). */
+let mode = localStorage.getItem(MODE) === "note" ? "note" : "meeting";
+const NOTE_MAX_S = 30 * 60;  // a voice note is short; WAV in the phone's memory, ~100 MB at 48 kHz
+// Ask the browser not to clear this page's storage (the key) when it tidies up. Safari may still ask again.
+navigator.storage?.persist?.().catch(() => {});
 /* Where the PC answers. Home routers can hand the PC a new IP after a restart; the page then reaches it by its .local
    name (or another address it had), saved when this phone paired. "" = the address this page was opened from. */
 let base = localStorage.getItem(BASE) || "";
@@ -32,12 +38,13 @@ async function call(path, opts) {
 
 function show(id, on) { $(id).classList.toggle("hidden", !on); }
 function say(id, text, cls) { const el = $(id); el.textContent = text; el.className = "status" + (cls ? " " + cls : ""); }
-function deviceName() {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return "iPhone";
-  if (/iPad/.test(ua)) return "iPad";
+function homeScreen() { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; }
+function deviceName() {  // the Home Screen app is its own connection: say so, so the list in PIP tells them apart
+  const ua = navigator.userAgent, where = homeScreen() ? " (Home Screen)" : " (browser)";
+  if (/iPhone/.test(ua)) return "iPhone" + where;
+  if (/iPad/.test(ua)) return "iPad" + where;
   const m = ua.match(/Android [\d.]+; ([^;)]+)/);
-  return m ? m[1].trim().slice(0, 40) : "Phone";
+  return (m ? m[1].trim().slice(0, 28) : "Phone") + where;
 }
 async function api(path, opts = {}) {
   const r = await call("/api/v1" + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + key } });
@@ -93,7 +100,17 @@ const WORKLET = `class Tap extends AudioWorkletProcessor {
 registerProcessor("pip-tap", Tap);`;
 
 const rec = { ctx: null, stream: null, ws: null, mid: null, rate: 16000, paused: false, seconds: 0, queue: [],
-              timer: null, wake: null, stopping: false };
+              timer: null, wake: null, stopping: false, note: false, pcm: [] };
+
+function wav(chunks, rate) {  // PCM16 mono chunks -> a WAV file
+  const n = chunks.reduce((a, c) => a + c.byteLength, 0);
+  const h = new DataView(new ArrayBuffer(44));
+  const s = (o, t) => { for (let i = 0; i < t.length; i++) h.setUint8(o + i, t.charCodeAt(i)); };
+  s(0, "RIFF"); h.setUint32(4, 36 + n, true); s(8, "WAVE"); s(12, "fmt "); h.setUint32(16, 16, true);
+  h.setUint16(20, 1, true); h.setUint16(22, 1, true); h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true);
+  h.setUint16(32, 2, true); h.setUint16(34, 16, true); s(36, "data"); h.setUint32(40, n, true);
+  return new Blob([h.buffer, ...chunks], { type: "audio/wav" });
+}
 
 function fmt(s) { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
@@ -147,22 +164,30 @@ async function start() {
   rec.ctx.createMediaStreamSource(rec.stream).connect(node);
   node.port.onmessage = (ev) => {
     $("level").style.width = Math.min(100, ev.data.rms * 400) + "%";
-    if (rec.paused) return;
+    if (rec.paused || rec.stopping) return;
     rec.seconds += ev.data.pcm.byteLength / 2 / rec.rate;
+    if (rec.note) {
+      rec.pcm.push(ev.data.pcm);
+      if (rec.seconds >= NOTE_MAX_S) { say("recStatus", "30 minutes reached: sending the note.", "ok"); stop(); }
+      return;
+    }
     rec.queue.push(ev.data.pcm);
     if (rec.queue.length > 6000) rec.queue.shift();  // offline > 10 min: keep the newest audio
     flush();
   };
-  rec.paused = false; rec.seconds = 0; rec.queue = []; rec.stopping = false;
-  try { await connect(false); } catch (e) { cleanup(); say("recStatus", "Couldn't reach PIP: " + e.message, "err"); $("recBtn").disabled = false; return; }
+  rec.paused = false; rec.seconds = 0; rec.queue = []; rec.pcm = []; rec.stopping = false; rec.note = mode === "note";
+  if (!rec.note) {
+    try { await connect(false); } catch (e) { cleanup(); say("recStatus", "Couldn't reach PIP: " + e.message, "err"); $("recBtn").disabled = false; return; }
+  }
   try { rec.wake = await navigator.wakeLock?.request("screen"); } catch { /* not offered: the user keeps the screen on */ }
   rec.timer = setInterval(() => { $("timer").textContent = fmt(rec.seconds); }, 250);
   show("recBtn", false); show("recCtl", true);
-  say("recStatus", "Recording. Keep this page open with the screen on.", "ok");
+  say("recStatus", rec.note ? "Recording a voice note. Keep this page open." : "Recording. Keep this page open with the screen on.", "ok");
+  lockMode(true);
 }
 function togglePause() {
   rec.paused = !rec.paused;
-  rec.ws?.send(JSON.stringify({ type: rec.paused ? "pause" : "resume" }));
+  if (!rec.note) rec.ws?.send(JSON.stringify({ type: rec.paused ? "pause" : "resume" }));
   $("pauseBtn").textContent = rec.paused ? "Resume" : "Pause";
   say("recStatus", rec.paused ? "Paused — nothing is recorded." : "Recording.", rec.paused ? "" : "ok");
 }
@@ -175,8 +200,18 @@ function cleanup() {
   $("level").style.width = "0";
 }
 async function stop() {
+  if (rec.stopping) return;
   rec.stopping = true;
   $("stopBtn").disabled = true;
+  if (rec.note) {
+    const blob = wav(rec.pcm, rec.rate), title = $("title").value.trim();
+    rec.pcm = [];
+    cleanup();
+    show("recBtn", true); show("recCtl", false); lockMode(false);
+    $("recBtn").disabled = false; $("stopBtn").disabled = false; $("pauseBtn").textContent = "Pause";
+    sendNote(blob, (title || "Voice note") + ".wav", "recStatus");
+    return;
+  }
   say("recStatus", "Sending the last seconds…");
   const t0 = Date.now();
   while (rec.queue.length && Date.now() - t0 < 15000) { if (!rec.ws) await retry(); flush(); await new Promise((r) => setTimeout(r, 200)); }
@@ -189,30 +224,103 @@ function finished() {
   show("recBtn", true); show("recCtl", false);
   $("recBtn").disabled = false; $("stopBtn").disabled = false; $("pauseBtn").textContent = "Pause";
   say("recStatus", "Sent ✓ PIP is transcribing it on your PC.", "ok");
+  lockMode(false);
   loadRecent();
 }
 $("recBtn").onclick = start;
 $("pauseBtn").onclick = togglePause;
 $("stopBtn").onclick = stop;
-window.addEventListener("beforeunload", (e) => { if (rec.ctx) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if (rec.ctx || unsent) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---- sending a file -----------------------------------------------------------------------------------------
-function upload(file) {
-  show("upProg", true); say("upStatus", "Sending " + file.name + "…");
-  const title = file.name.replace(/\.[^.]+$/, "");
+function post(url, body, statusId, onDone, onFail = () => {}) {  // XHR for upload progress (file card's bar)
+  show("upProg", true);
   const x = new XMLHttpRequest();
-  x.open("POST", base + "/api/v1/meetings/import?filename=" + encodeURIComponent(file.name) + "&title=" + encodeURIComponent(title));
+  x.open("POST", base + url);
   x.setRequestHeader("Authorization", "Bearer " + key);
   x.upload.onprogress = (e) => { if (e.lengthComputable) $("upProg").value = e.loaded / e.total; };
   x.onload = () => {
     show("upProg", false);
-    if (x.status < 300) { say("upStatus", "Sent ✓ PIP is transcribing it.", "ok"); loadRecent(); }
-    else { let d = ""; try { d = JSON.parse(x.responseText).detail; } catch { d = x.statusText; } say("upStatus", d, "err"); }
+    if (x.status === 401) { forget(); return; }
+    if (x.status < 300) { onDone(); return; }
+    let d = ""; try { d = JSON.parse(x.responseText).detail; } catch { d = x.statusText; }
+    say(statusId, d || "PIP said " + x.status, "err");
+    onFail();
   };
-  x.onerror = () => { show("upProg", false); say("upStatus", "Couldn't reach PIP.", "err"); };
-  x.send(file);
+  x.onerror = () => {  // connection lost (mobile data, Tailscale off, PC asleep): nothing arrived on the PC
+    show("upProg", false); say(statusId, "Couldn't reach PIP. Is the PC on, with Tailscale or the same Wi-Fi?", "err"); onFail();
+  };
+  x.send(body);
+}
+
+/* A voice note recorded here exists only in this page until PIP has it. If sending fails it stays here: send it
+   again, or save it to the phone (Files) and send it later. */
+let unsent = null;  // { blob, name, url }
+function keepUnsent(blob, name) {
+  if (unsent?.url) URL.revokeObjectURL(unsent.url);
+  unsent = { blob, name, url: URL.createObjectURL(blob) };
+  $("saveNote").href = unsent.url; $("saveNote").download = name;
+  show("noteRetry", true);
+}
+function clearUnsent() {
+  if (unsent?.url) URL.revokeObjectURL(unsent.url);
+  unsent = null; show("noteRetry", false);
+}
+$("retryNote").onclick = () => { if (unsent) sendNote(unsent.blob, unsent.name, "recStatus", true); };
+function upload(file) {
+  if (mode === "note") { sendNote(file, file.name, "upStatus"); return; }
+  say("upStatus", "Sending " + file.name + "…");
+  const title = file.name.replace(/\.[^.]+$/, "");
+  post("/api/v1/meetings/import?filename=" + encodeURIComponent(file.name) + "&title=" + encodeURIComponent(title), file,
+       "upStatus", () => { say("upStatus", "Sent ✓ PIP is transcribing it.", "ok"); loadRecent(); });
+}
+function sendNote(blob, name, statusId, recorded = statusId === "recStatus") {
+  say(statusId, "Sending the voice note…");
+  if (recorded) show("noteRetry", false);
+  post("/api/v1/notes/import?filename=" + encodeURIComponent(name), blob, statusId,
+       () => { if (recorded) clearUnsent(); watchNote(statusId); },
+       () => { if (recorded) keepUnsent(blob, name); });
+}
+async function watchNote(statusId) {  // the PC transcribes, tidies and saves it; follow along for up to 15 minutes
+  const t0 = Date.now();
+  while (Date.now() - t0 < 15 * 60 * 1000) {
+    let st;
+    try { st = await api("/notes/record"); } catch { say(statusId, "Sent ✓ PIP is making the note on your PC.", "ok"); return; }
+    if (st.state === "saved") { say(statusId, "Saved ✓ in Notes" + (st.title ? ": " + st.title : "") + ".", "ok"); return; }
+    if (st.state === "empty") { say(statusId, "PIP heard no words in that recording.", "err"); return; }
+    if (st.state === "failed") { say(statusId, "PIP couldn't make the note: " + (st.error || "unknown error"), "err"); return; }
+    const pct = st.progress ? " " + Math.round(st.progress * 100) + "%" : "";
+    say(statusId, (st.state === "tidying" ? "Tidying the note…" : "Transcribing on your PC…" + pct));
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  say(statusId, "Sent ✓ PIP is still making the note; it will appear in Notes.", "ok");
 }
 $("file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) upload(f); };
+
+// ---- meeting or voice note ----------------------------------------------------------------------------------
+function lockMode(on) { $("asMeeting").disabled = on; $("asNote").disabled = on; }
+function setMode(m) {
+  mode = m; localStorage.setItem(MODE, m);
+  $("asMeeting").setAttribute("aria-pressed", String(m === "meeting"));
+  $("asNote").setAttribute("aria-pressed", String(m === "note"));
+  $("recHead").textContent = m === "note" ? "Record a voice note" : "Record a meeting";
+  $("title").placeholder = m === "note" ? "Name the note (optional)" : "What is it? (optional)";
+  $("recStatus").textContent = m === "note" ? "Speak your thought; Stop sends it to Notes on your PC."
+                                            : "Keep this page open with the screen on while you record.";
+  $("recStatus").className = "status";
+  $("upHint").textContent = m === "note" ? "Recorded with Voice Memos or another app? Send the file to PIP as a note."
+                                         : "Recorded with Voice Memos, Recorder or another app? Send the file to PIP.";
+}
+document.querySelectorAll("button.copy").forEach((b) => {  // exact values for the Shortcut, nothing extra
+  b.onclick = async () => {
+    const text = (b.dataset.text ?? $(b.dataset.copy).textContent).trim();
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch { b.textContent = "Copy failed"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1500);
+  };
+});
+$("asMeeting").onclick = () => setMode("meeting");
+$("asNote").onclick = () => setMode("note");
 
 async function sharedFile() {  // Android share sheet -> sw.js parked the file in a cache
   if (!new URLSearchParams(location.search).has("shared") || !("caches" in window)) return;
@@ -245,9 +353,12 @@ async function loadRecent() {
 function render() {
   const paired = !!key;
   show("pairing", !paired); show("app", paired);
+  show("homeNote", !paired && homeScreen());
   if (paired) {
     $("who").textContent = "Connected as " + (localStorage.getItem(APPNAME) || "this phone") + ". Record here; your PC transcribes and summarises.";
     $("scUrl").textContent = location.origin + "/api/v1/meetings/import?filename=memo.m4a";
+    $("scNoteUrl").textContent = location.origin + "/api/v1/notes/import?filename=note.m4a";
+    setMode(mode);
     $("scKey").textContent = "Bearer " + key;
     $("pcAddr").textContent = "Your PC: " + location.host;
     loadRecent();

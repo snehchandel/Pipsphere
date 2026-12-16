@@ -44,6 +44,9 @@ def test_scope_table_keeps_settings_and_device_on_this_pc() -> None:
     assert required_scope("POST", "/api/v1/meetings/search") == "meetings:read"
     assert required_scope("POST", "/api/v1/meetings/import") == "meetings:write"
     assert required_scope("POST", "/api/v1/recording/start") == "record"
+    assert required_scope("POST", "/api/v1/notes/import") == "record"  # a phone sends a voice note
+    assert required_scope("GET", "/api/v1/notes/record") == "record"
+    assert required_scope("GET", "/api/v1/notes") == "tasks"  # reading notes still needs "tasks"
     assert required_scope("GET", "/api/v1/calendar") == "tasks"
     for closed in ("/api/v1/settings/meetings", "/api/v1/device/wifi", "/api/v1/firmware/update", "/api/v1/apps",
                    "/api/v1/settings/api-key"):
@@ -98,7 +101,10 @@ def test_guard_rules_for_this_pc_keys_and_other_machines(tmp_path) -> None:  # t
         code = c.post("/api/v1/apps/pair-code", json={"name": "My iPhone"}).json()["code"]
     with TestClient(create_app(s), client=REMOTE) as r:
         assert r.get("/api/v1/meetings").status_code == 401
-        assert r.get("/").status_code == 401  # the desktop app itself never leaves the PC
+        # the desktop app itself never leaves the PC: the bare address sends a phone to its own page instead
+        home = r.get("/", follow_redirects=False)
+        assert home.status_code == 302 and home.headers["location"] == "/phone/"
+        assert r.get("/settings").status_code == 401 and r.post("/").status_code == 401
         assert r.get("/api/v1/health").status_code == 200
         paired = r.post("/api/v1/pair", json={"code": code, "name": ""}).json()
         assert paired["app"]["name"] == "My iPhone" and paired["key"].startswith("pip_")

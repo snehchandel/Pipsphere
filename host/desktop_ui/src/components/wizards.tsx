@@ -1,10 +1,11 @@
-import { Bot, Cable, Check, Copy, Globe, KeyRound, Laptop, Loader2, Router, Server, Smartphone, Wifi } from "lucide-react";
+import { Bot, Cable, Check, Copy, Globe, KeyRound, Laptop, Lightbulb, Loader2, Router, Server, Smartphone, TriangleAlert, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { AppsInfo, McpConfig, PairCode } from "../api/types";
 import { copyText } from "../lib/copy";
+import { isTailscaleUrl, lanUrlLabel } from "../lib/network";
 import { cn } from "../lib/utils";
 import { AwayCard, ConnectionCard, PairOverWifi } from "./DeviceCards";
 import { Button } from "./ui/button";
@@ -48,14 +49,57 @@ function Done({ children }: { children: ReactNode }) {
 }
 
 /* ---- a phone ---------------------------------------------------------------------------------------------------- */
+/* Every warning below is a problem met while connecting a real iPhone over Tailscale (firewall, certificate trust,
+   the Home Screen icon's own storage, codes expiring, Shortcuts pasted with stray characters, notes saved as
+   meetings, uploads lost with the connection). Keep them when changing the steps. */
+function Watch({ title, children }: { title: string; children: ReactNode }) {
+  return <div className="flex items-start gap-2 rounded-xl border border-danger-line bg-danger-soft px-3 py-2">
+    <TriangleAlert size={18} className="mt-0.5 shrink-0 text-danger" aria-hidden />
+    <div><b>{title}</b> <span className="text-ink-2">{children}</span></div></div>;
+}
+function Tip({ children }: { children: ReactNode }) {
+  return <div className="flex items-start gap-2 rounded-xl bg-paper-2 px-3 py-2">
+    <Lightbulb size={18} className="mt-0.5 shrink-0 text-muted" aria-hidden /><div className="text-ink-2">{children}</div></div>;
+}
+
+const PHONE_PROBLEMS: [string, ReactNode][] = [
+  ["Safari: \"can't open the page\" or \"the server stopped responding\"",
+    <>Windows Firewall is blocking the phone (step 2), Tailscale is off on the phone, or this PC is asleep.</>],
+  ["\"This connection is not private\"",
+    <>Expected until the phone trusts this PC (step 4). Install the certificate and turn on full trust.</>],
+  ["\"An access key is needed\"",
+    <>You opened another page of PIP. The phone's page is the address ending in <code>/phone/</code> (the plain address goes there too).</>],
+  ["It asks for the code again",
+    <>A Home Screen icon keeps its own connection, apart from Safari: connect once from inside the icon. Or the connection was
+      removed in Settings › Apps &amp; phones: remove only the ones you no longer use.</>],
+  ["The code doesn't work",
+    <>Each code works once, for 10 minutes. Go back to step 2 and press <b>Show the QR code</b> for a new one.</>],
+  ["Shortcut: \"the certificate is invalid\"",
+    <>Shortcuts needs full trust: Settings › General › About › Certificate Trust Settings › turn on <b>PIP on …</b>.</>],
+  ["Shortcut: \"Invalid HTTP request received\"",
+    <>A space or line break slipped into the URL or the header. Delete them and paste again with the <b>Copy</b> buttons on the phone page.</>],
+  ["A voice note was saved as a meeting",
+    <>On the phone page pick <b>Voice note</b> before recording. A Shortcut's URL must end in <code>/notes/import</code>, not <code>/meetings/import</code>.</>],
+  ["The connection dropped while sending",
+    <>Nothing half-made is saved on this PC, so just send it again. The phone page keeps an unsent note with <b>Send again</b> and
+      <b>Save to phone</b>. In a Shortcut, add <b>Save File</b> before sending so a copy stays on the phone. Live meetings
+      reconnect by themselves and send what was recorded while offline (up to 10 minutes).</>],
+  ["Works at home, not away",
+    <>Use the Tailscale address (100.x), not the home one (192.168.x). Only one VPN runs on an iPhone at a time: another VPN or
+      ad-blocker app can switch Tailscale off. Turn on <b>VPN On Demand</b> in the Tailscale app.</>],
+];
+
 export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
   const { run } = useLive();
   const [i, setI] = useState(0);
   const [name, setName] = useState("My phone");
+  const [where, setWhere] = useState<"home" | "anywhere">("anywhere");
+  const [info, setInfo] = useState<AppsInfo | null>(null);
   const [code, setCode] = useState<PairCode | null>(null);
   const [os, setOs] = useState("iphone");
   const [paired, setPaired] = useState<string | null>(null);
   const before = useRef<Set<string>>(new Set());
+  useEffect(() => { void api.apps().then(setInfo).catch(() => undefined); }, []);
   useEffect(() => { // waiting for the phone: a new phone key appears in the list
     if (!open || i < 2 || paired) return;
     const t = window.setInterval(() => void api.apps().then((a) => {
@@ -64,11 +108,43 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
     }).catch(() => undefined), 1500);
     return () => window.clearInterval(t);
   }, [open, i, paired]);
-  const link = code?.links[0];
+
+  const urls = code?.lan.urls ?? info?.lan.urls ?? [];
+  const tsUrl = urls.find(isTailscaleUrl);
+  const homeUrl = urls.find((u) => !isTailscaleUrl(u));
+  const base = (where === "anywhere" ? tsUrl : homeUrl) ?? urls[0] ?? "";
+  const link = code?.links.find((l) => base && l.startsWith(base)) ?? code?.links[0];
+  const port = code?.lan.port ?? info?.lan.port ?? 18424;
+  const windows = navigator.userAgent.includes("Windows");
+  const rule = `PIP phones (${port})`;
+  const firewall = `Remove-NetFirewallRule -DisplayName "${rule}" -ErrorAction SilentlyContinue; New-NetFirewallRule -DisplayName "${rule}" `
+    + `-Direction Inbound -Protocol TCP -LocalPort ${port} -RemoteAddress ${where === "anywhere" ? "LocalSubnet,100.64.0.0/10" : "LocalSubnet"} `
+    + "-Action Allow -Profile Any";
+
   const steps: WizardStep[] = [
-    { title: "Before you start", why: "Your phone records meetings or sends recordings; this PC transcribes and summarises them. Nothing goes to the cloud.",
-      body: <div className="space-y-3"><Steps items={["Put your phone on the same Wi-Fi as this PC.", "Have the phone's camera ready - no app to install."]} />
-        <div><Label htmlFor="pw-name">Call this phone</Label><Input id="pw-name" value={name} onChange={(e) => setName(e.target.value)} /></div></div>,
+    { title: "Where will you use your phone?", why: "Your phone records or sends recordings; this PC transcribes and summarises them. Nothing goes to the cloud.",
+      body: <div className="space-y-3">
+        <div role="radiogroup" className="space-y-2">
+          <Choice selected={where === "anywhere"} onClick={() => setWhere("anywhere")} icon={<Globe size={22} />} title="Anywhere"
+            hint="At home, at work, on mobile data. Needs Tailscale (free) on this PC and on the phone, signed in to the same account."
+            badge={tsUrl ? "Tailscale is on" : undefined} />
+          <Choice selected={where === "home"} onClick={() => setWhere("home")} icon={<Wifi size={22} />} title="Only at home"
+            hint="The phone must be on the same Wi-Fi as this PC." />
+        </div>
+        {where === "anywhere" && !tsUrl && <Watch title="This PC isn't on Tailscale yet.">Install Tailscale from tailscale.com, sign in,
+          then sign in to the Tailscale app on the phone with the same account. Open this wizard again afterwards.</Watch>}
+        <Tip>This PC must be on, awake and running PIP whenever the phone sends something. Check Windows' sleep settings.</Tip>
+        <div><Label htmlFor="pw-name">Call this phone</Label><Input id="pw-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
+      </div> },
+    { title: windows ? "Let the phone through Windows Firewall" : "Let the phone reach this PC",
+      why: "Windows blocks connections from other devices until a rule allows them. One time only.",
+      body: windows ? <div className="space-y-3">
+        <Steps items={[<>Click <b>Start</b>, type <b>PowerShell</b>, right-click it and choose <b>Run as administrator</b>.</>,
+          "Copy this command, paste it there and press Enter:"]} />
+        <CopyBox label="Firewall rule (only your home network and your Tailscale devices)" value={firewall} />
+        <Watch title="Skipped this?">The phone then says "can't open the page" or "the server stopped responding", even though
+          everything else is right. Running the command again is harmless: it replaces the rule.</Watch>
+      </div> : <Tip>If macOS asks whether PIP may accept incoming connections, choose <b>Allow</b>.</Tip>,
       nextLabel: "Show the QR code",
       next: async () => {
         const a = await run(() => api.apps());
@@ -77,28 +153,52 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
         if (!r) return false;
         setCode(r);
       } },
-    { title: "Scan this with your phone", why: "Open the camera app and point it at the code. Tap the link that appears.",
-      body: code && link ? <div className="space-y-3 text-center">
-        <img src={api.qrUrl(link)} alt="QR code for your phone" className="mx-auto h-60 w-60 rounded-2xl border border-line bg-surface p-2" />
-        <p className="text-muted">Or type this code on the PIP page: <b className="tabular tracking-widest">{code.code}</b> (works for 10 minutes, once)</p>
+    { title: "Scan this with your phone", why: "Open the camera, point it at the code and tap the link. The page opens in Safari.",
+      body: code && link ? <div className="space-y-3">
+        <img src={api.qrUrl(link)} alt="QR code for your phone" className="mx-auto h-56 w-56 rounded-2xl border border-line bg-surface p-2" />
+        <p className="text-center text-muted">Or open the address below and type <b className="tabular tracking-widest">{code.code}</b>
+          {" "}(works once, for 10 minutes).</p>
+        {base && <CopyBox label={lanUrlLabel(base)} value={`${base}/phone/`} />}
         {code.lan.error && <p className="text-danger">{code.lan.error}</p>}
+        {where === "anywhere" && <Watch title="Tailscale must be on on the phone.">Open the Tailscale app and check it says Connected.
+          Turn on VPN On Demand so it stays on; another VPN or ad-blocker app can switch it off.</Watch>}
+        <Watch title="Want PIP on the Home Screen?">Add it from Safari after connecting, then open the icon and connect once
+          more inside it with a new code. The icon keeps its own connection, apart from Safari.</Watch>
       </div> : <Loader2 className="animate-spin" aria-hidden /> },
-    { title: "Trust this PC (one time)", why: "The phone's browser asks before it lets a page use the microphone. PIP's certificate only works for your own network.",
-      body: <div><Tabs tabs={[["iphone", "iPhone"], ["android", "Android"]]} value={os} onChange={setOs} />
-        {os === "iphone" ? <Steps items={["On the PIP page, tap Download the certificate, then Allow.",
-          <>Open <b>Settings</b>, tap <b>Profile Downloaded</b>, then <b>Install</b>.</>,
-          <>Go to <b>Settings › General › About › Certificate Trust Settings</b> and turn on <b>PIP on …</b>.</>,
-          "Go back to the PIP page and reload it."]} />
+    { title: "Trust this PC (one time)", why: "Live recording and Shortcuts only work over a connection the phone fully trusts. PIP's certificate only covers your own devices.",
+      body: <div className="space-y-3"><Tabs tabs={[["iphone", "iPhone"], ["android", "Android"]]} value={os} onChange={setOs} />
+        {os === "iphone" ? <Steps items={[
+          <>In Safari open <code>{base ? `${base}/phone/pip-ca.crt` : "the PIP page › Download the certificate"}</code> and tap <b>Allow</b>.</>,
+          <>Open <b>Settings › General › VPN &amp; Device Management</b>, tap <b>PIP on …</b>, then <b>Install</b>.</>,
+          <>Open <b>Settings › General › About › Certificate Trust Settings</b> (at the bottom) and turn on <b>PIP on …</b>.</>,
+          "Go back to the PIP page and reload it: no more warning."]} />
           : <Steps items={["On the PIP page, tap Download the certificate.",
-            <>Open <b>Settings › Security › Encryption & credentials › Install a certificate › CA certificate</b>, pick the file.</>,
+            <>Open <b>Settings › Security › Encryption &amp; credentials › Install a certificate › CA certificate</b>, pick the file.</>,
             "Go back to the PIP page and reload it."]} />}
-        <p className="mt-3 text-xs text-muted">Only sending finished recordings? You can skip this step.</p></div> },
-    { title: paired ? "Your phone is connected" : "Waiting for your phone…", hideBack: !!paired,
-      body: paired ? <Done><b>{paired}</b> is connected. Tap <b>Start recording</b> on the phone, or <b>Send a recording</b> from Voice Memos / Recorder.
-        Remove it any time in Settings › Connections.</Done>
-        : <p className="flex items-center gap-2 text-muted"><Loader2 size={16} className="animate-spin" aria-hidden />
-          The phone connects by itself when the PIP page opens. Didn't work? Check both are on the same Wi-Fi and scan again.</p>,
-      nextLabel: paired ? "Done" : "Close" },
+        <Watch title="Don't stop at installing.">Safari's "visit this website anyway" only hides the warning. Without full trust
+          (step 3) Shortcuts says "the certificate is invalid" and live recording can't start.</Watch>
+        <Tip>The certificate only works for your home network and Tailscale addresses, so it can't be used to impersonate other sites.</Tip>
+      </div> },
+    { title: paired ? "Your phone is connected" : "Waiting for your phone…",
+      why: paired ? undefined : "The phone connects by itself once the code is entered on the PIP page.",
+      body: <div className="space-y-3">
+        {paired ? <Done><b>{paired}</b> is connected. On the phone page choose <b>Meeting</b> or <b>Voice note</b>, then record or send a file.</Done>
+          : <p className="flex items-center gap-2 text-muted"><Loader2 size={18} className="animate-spin" aria-hidden />
+            Nothing yet. If the page didn't open, see "If something goes wrong" on the next step.</p>}
+        <p className="font-semibold">Send straight from the phone with Shortcuts (no page, no code)</p>
+        <Steps items={[
+          <>On the phone page open <b>Send from other apps › iPhone</b>.</>,
+          <><b>PIP note</b>: Record Audio, then Get Contents of URL to the <code>…/notes/import</code> address. Saved in Notes.</>,
+          <><b>PIP meeting</b>: share a Voice Memos recording to the <code>…/meetings/import</code> address. Saved in Meetings.</>,
+          <>Paste the URL, the header name <code>Authorization</code> and its value with the page's <b>Copy</b> buttons, never by typing.</>]} />
+        <Tip>Recording a meeting? Record it in Voice Memos and share it: the recording stays on the phone even if sending fails.</Tip>
+      </div>,
+      nextLabel: "Next" },
+    { title: "If something goes wrong", why: "What the phone says, and what fixes it.", hideBack: false,
+      body: <dl className="space-y-2">{PHONE_PROBLEMS.map(([what, fix]) => (
+        <div key={what} className="rounded-xl border border-line px-3 py-2"><dt className="font-semibold">{what}</dt>
+          <dd className="mt-0.5 text-ink-2">{fix}</dd></div>))}</dl>,
+      nextLabel: "Done" },
   ];
   return <Wizard open={open} onOpenChange={onOpenChange} title="Connect a phone" steps={steps} step={i} onStep={setI} onFinish={onDone} />;
 }
@@ -149,7 +249,7 @@ export function AppWizard({ open, onOpenChange, onDone }: Open) {
         body: code ? <div className="space-y-2">
           <p className="text-center"><span className="tabular rounded-xl bg-paper-2 px-4 py-2 text-2xl font-extrabold tracking-[0.2em]">{code.code}</span></p>
           <p className="text-center text-xs text-muted">Works once, for 10 minutes.</p>
-          {code.lan.urls.map((u) => <CopyBox key={u} label="PIP's address on your network" value={u} />)}
+          {code.lan.urls.map((u) => <CopyBox key={u} label={lanUrlLabel(u)} value={u} />)}
           <p className="text-xs text-muted">The app calls <code>POST /api/v1/pair</code> with the code (docs/API.md). From outside your home: use Tailscale on the PC and the phone.</p>
         </div> : <Loader2 className="animate-spin" aria-hidden /> },
   ];

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -22,6 +21,7 @@ from ..meetings.obsidian import DEFAULT_FOLDER, detected_vaults
 from ..meetings.service import trimmed
 from ..planner import PlannerError
 from .routes_core import svc
+from .uploads import receive_to_temp
 
 router = APIRouter(prefix="/api/v1")
 
@@ -552,20 +552,7 @@ MAX_IMPORT_BYTES = 1024 * 1024 * 1024
 async def import_audio(req: Request, filename: str = "audio", title: str = "") -> dict[str, str]:
     """Transcribe an existing recording (wav, mp3, m4a...; raw request body) with the same pipeline."""
     s = svc(req)
-    suffix = "".join(c for c in Path(filename).suffix[:8] if c.isalnum() or c == ".") or ".bin"
-    size = 0
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp_path = Path(tmp.name)
-        async for chunk in req.stream():
-            size += len(chunk)
-            if size > MAX_IMPORT_BYTES:
-                tmp.close()
-                tmp_path.unlink(missing_ok=True)
-                raise HTTPException(413, "audio file too large (1 GB max)")
-            tmp.write(chunk)
-    if size == 0:
-        tmp_path.unlink(missing_ok=True)
-        raise HTTPException(422, "empty upload")
+    tmp_path = await receive_to_temp(req, filename, MAX_IMPORT_BYTES, "audio file too large (1 GB max)", "empty upload")
     try:
         mid = await asyncio.to_thread(s.meetings.import_audio, tmp_path, title.strip()[:80])
     except Exception as e:

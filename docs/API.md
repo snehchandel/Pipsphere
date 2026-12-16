@@ -81,6 +81,7 @@ limited to private addresses and `.local` names, so it can't vouch for any web s
 | `GET /meetings/actions` | action items from every meeting |
 | `PATCH /meetings/{id}/actions/{i}` | change an action item's `status`, `owner`, `due_date` |
 | `POST /meetings/import?filename=call.m4a&title=Call` | upload a recording (the request body is the file) |
+| `POST /notes/import?filename=idea.m4a` | upload a voice memo as a **note** (body = the file; permission `record`): transcribed, tidied and summarised on the PC; `GET /notes/record` shows its progress |
 | `POST /meetings/{id}/retranscribe` | transcribe again (another model or language) |
 | `POST /meetings/{id}/trim` | `{"start_s": 120, "end_s": 4500}` (either may be left out): keep only that part of the recording, redo the summary; the lines kept move to the new start |
 | `POST /meetings/{id}/untrim` | put the trimmed audio back and transcribe the whole recording again |

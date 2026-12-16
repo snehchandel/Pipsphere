@@ -120,6 +120,9 @@ def main() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    from .logsafe import protect_root
+
+    protect_root()
     s = get_settings()
     Path(s.pip_db_path).parent.mkdir(parents=True, exist_ok=True)
     uvicorn.run(create_app(s), host="127.0.0.1", port=s.pip_host_port, log_level="info")
