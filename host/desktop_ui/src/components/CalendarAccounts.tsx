@@ -37,13 +37,13 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
     <li aria-label={`${provider(a)} ${a.label}`} className="rounded-row bg-paper-2 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-tint-event text-tint-event-ink">
-          <CalendarDays size={18} /></span>
+          <CalendarDays size={20} /></span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">{provider(a)}</p>
           <p className="truncate text-sm text-muted" title={a.label}>{a.label}</p>
         </div>
         {!asking && <Button size="sm" variant="danger" onClick={() => setAsking(true)}>
-          <Trash2 size={13} aria-hidden /> Remove</Button>}
+          <Trash2 size={15} aria-hidden /> Remove</Button>}
       </div>
 
       {a.last_error
@@ -58,7 +58,7 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
             <button key={c.remote_id} type="button" aria-pressed={on} onClick={() => toggle(c.remote_id)}
               className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold",
                 on ? "bg-tint-event text-tint-event-ink" : "bg-surface text-muted hover:text-ink")}>
-              {on && <Check size={13} aria-hidden />}{c.name}</button>);
+              {on && <Check size={15} aria-hidden />}{c.name}</button>);
         })}
       </div>
 
@@ -76,7 +76,7 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
             and the items already on your phone stay there; delete that calendar on the phone if you no longer want it.</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="danger" onClick={async () => { await run(() => api.disconnectCalendar(a.id)); onChanged(); }}>
-              <Trash2 size={13} aria-hidden /> Remove</Button>
+              <Trash2 size={15} aria-hidden /> Remove</Button>
             <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
           </div>
         </div>
@@ -104,7 +104,7 @@ export function CalendarAccountsCard({ onConnect, reloadKey = 0 }: { onConnect: 
   return (
     <Card aria-label="Calendars" className="xl:col-span-2">
       <CardTitle aside={accounts?.length ? <Button size="sm" disabled={syncing} onClick={() => void syncNow()}>
-        <RefreshCw size={13} aria-hidden className={cn(syncing && "animate-spin")} /> Sync now</Button> : undefined}>
+        <RefreshCw size={15} aria-hidden className={cn(syncing && "animate-spin")} /> Sync now</Button> : undefined}>
         Phone calendars</CardTitle>
       <p className="text-sm text-muted">PIP shows the calendars you pick on Today and Upcoming, and can put its timed tasks and reminders in
         a calendar named PIP on your phone. The app has to be open; it syncs about every minute and a half and right after a change.</p>

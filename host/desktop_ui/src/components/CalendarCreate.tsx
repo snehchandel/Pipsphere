@@ -41,10 +41,10 @@ export function CreateBar({ onPick, kinds = ["event", "task", "reminder", "alarm
   return (
     <span className="flex items-center">
       <Button variant="primary" className="rounded-r-none" aria-label={`New ${main.label.toLowerCase()}`} onClick={() => onPick(main.key)}>
-        <Plus size={14} aria-hidden /> New {main.label.toLowerCase()}</Button>
+        <Plus size={16} aria-hidden /> New {main.label.toLowerCase()}</Button>
       <Button ref={setAnchor} variant="primary" className="w-7 rounded-l-none border-l border-on-action/25 px-0" aria-haspopup="menu" aria-expanded={menu}
         aria-label="Make something else" title="Event, task, reminder or alarm" onClick={() => setMenu(!menu)}>
-        <ChevronDown size={14} aria-hidden /></Button>
+        <ChevronDown size={16} aria-hidden /></Button>
       <Popover anchor={anchor} open={menu} onClose={() => setMenu(false)} align="end" className="w-44">
         <div role="menu" aria-label="Make something new">
           {kinds.map((key) => {
@@ -53,7 +53,7 @@ export function CreateBar({ onPick, kinds = ["event", "task", "reminder", "alarm
             return (
               <button key={k.key} type="button" role="menuitem" onClick={() => { setMenu(false); onPick(k.key); }}
                 className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-inner px-2 text-left text-sm text-ink hover:bg-paper-2">
-                <k.icon size={14} aria-hidden className="text-muted" />{k.label}</button>);
+                <k.icon size={16} aria-hidden className="text-muted" />{k.label}</button>);
           })}
         </div>
       </Popover>
@@ -109,7 +109,7 @@ export function NewItemPanel({ kind, onKind, date, time, onDate, onTime, onMade,
       <div className="mb-3 flex items-center gap-2">
         <h2 className="text-lg font-bold text-ink">New {NEW_KINDS.find((k) => k.key === kind)?.label.toLowerCase()}</h2>
         <Button size="icon" variant="ghost" className="ml-auto -mr-2 h-8 w-8" aria-label="Close the new item" title="Close (Esc)"
-          onClick={onClose}><X size={16} aria-hidden /></Button>
+          onClick={onClose}><X size={18} aria-hidden /></Button>
       </div>
       <form aria-label="Add to the calendar" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <div role="radiogroup" aria-label="Item type" className="grid grid-cols-4 gap-1 rounded-row bg-surface p-1">
@@ -117,7 +117,7 @@ export function NewItemPanel({ kind, onKind, date, time, onDate, onTime, onMade,
             <button key={k.key} type="button" role="radio" aria-checked={kind === k.key} onClick={() => pick(k.key)}
               className={cn("flex flex-col items-center gap-0.5 rounded-control px-1 py-1.5 text-xs font-semibold",
                 kind === k.key ? k.on : "text-muted hover:bg-paper-2 hover:text-ink")}>
-              <k.icon size={15} aria-hidden />{k.label}</button>))}
+              <k.icon size={18} aria-hidden />{k.label}</button>))}
         </div>
         <label className="block">
           <span className={field}>Name</span>
@@ -142,12 +142,12 @@ export function NewItemPanel({ kind, onKind, date, time, onDate, onTime, onMade,
               <Button type="button" size="icon" variant={important ? "primary" : "outline"} aria-pressed={important}
                 aria-label="Important" title={important ? "Important (click to unmark)" : "Mark important"}
                 className={cn("h-10 w-10", important && "bg-today text-on-today hover:bg-today")} onClick={() => setImportant((v) => !v)}>
-                <Flag size={16} aria-hidden /></Button>)}
+                <Flag size={18} aria-hidden /></Button>)}
           </div>)}
         {kind === "event" && (
           <label className="block"><span className={field}>Where</span>
             <span className="relative block">
-              <MapPin size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <MapPin size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
               <Input aria-label="Where" value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} className="pl-8"
                 placeholder="Optional" /></span></label>)}
         {kind !== "alarm" && (
@@ -160,7 +160,7 @@ export function NewItemPanel({ kind, onKind, date, time, onDate, onTime, onMade,
               <TagEditor id="cal-tags" value={tags} onChange={setTags} all={allTags} />
             </div>
           </>)}
-        <Button type="submit" variant="primary" className="w-full" disabled={!can}><Plus size={16} aria-hidden />
+        <Button type="submit" variant="primary" className="w-full" disabled={!can}><Plus size={18} aria-hidden />
           Add {NEW_KINDS.find((k) => k.key === kind)?.label.toLowerCase()}</Button>
         <p className="text-xs text-muted">
           {needsTime ? "An alarm needs a time." : kind === "event" ? "Events made here go to your phone with the calendar export."

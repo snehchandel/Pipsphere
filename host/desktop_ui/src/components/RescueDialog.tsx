@@ -41,7 +41,7 @@ export function RescueDialog({ open, onOpenChange, step, remainingMs }: {
         <Button variant="primary" onClick={async () => {
           await run(() => api.splitStep(step.id));
           onOpenChange(false);
-        }}><Scissors size={16} aria-hidden /> Cut in half</Button>
+        }}><Scissors size={18} aria-hidden /> Cut in half</Button>
       </div>
     </Dialog>
   );

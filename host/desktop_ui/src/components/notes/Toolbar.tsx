@@ -69,7 +69,7 @@ function Row({ t, onPick }: { t: Tool; onPick: (k: Insert) => void }) {
   return (
     <button type="button" role="menuitem" onClick={() => onPick(t.key)}
       className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-inner px-2 text-left hover:bg-paper-2 focus-visible:bg-paper-2">
-      <span className={tile}><t.icon size={16} aria-hidden /></span>
+      <span className={tile}><t.icon size={18} aria-hidden /></span>
       <span className="min-w-0 flex-1 text-sm">{t.label}</span>
       {t.hint && <span className="shrink-0 text-xs opacity-60">{t.hint}</span>}
     </button>
@@ -97,11 +97,11 @@ export function NotesToolbar({ onInsert, page }: { onInsert: (k: Insert) => void
         </div>
       ) : (
         <button key={t.key} type="button" aria-label={t.label} title={t.label} onClick={() => pick(t.key)} className={btn}>
-          <t.icon size={15} aria-hidden /></button>
+          <t.icon size={18} aria-hidden /></button>
       ))}
       <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
       <button type="button" aria-label="Everything you can add" title="More" aria-haspopup="menu" aria-expanded={open === "more"}
-        onClick={() => setOpen(open === "more" ? null : "more")} className={btn}><MoreHorizontal size={15} aria-hidden /></button>
+        onClick={() => setOpen(open === "more" ? null : "more")} className={btn}><MoreHorizontal size={18} aria-hidden /></button>
       {open === "more" && (
         <div role="menu" aria-label="Everything you can add" className={cn(pop, "right-0 max-h-[min(70vh,560px)] w-80 overflow-y-auto")}>
           <p className="px-2 pb-1 pt-1 text-xs font-semibold opacity-60">Blocks</p>
@@ -113,7 +113,7 @@ export function NotesToolbar({ onInsert, page }: { onInsert: (k: Insert) => void
             <button key={a.label} type="button" role="menuitem" onClick={() => { setOpen(null); a.run(); }}
               className={cn("flex h-8 w-full cursor-pointer items-center gap-2 rounded-inner px-2 text-left hover:bg-paper-2",
                 a.danger && "text-danger")}>
-              <span className={tile}><a.icon size={16} aria-hidden /></span>
+              <span className={tile}><a.icon size={18} aria-hidden /></span>
               <span className="min-w-0 flex-1 text-sm">{a.label}</span>
               {a.hint && <span className="shrink-0 text-xs opacity-60">{a.hint}</span>}
             </button>))}

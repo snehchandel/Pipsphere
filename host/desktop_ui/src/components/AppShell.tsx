@@ -67,28 +67,28 @@ function NoteRail() {
     <div className="mt-2 flex min-h-0 flex-1 flex-col border-t border-side-line pt-2">
       <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); localStorage.setItem("pip-rail-recent", open ? "0" : "1"); }}
         className="flex h-7 cursor-pointer items-center gap-1 px-2 text-side-muted hover:text-side-ink">
-        {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
         <span className="panel-title !text-side-muted">Pinned and recent</span></button>
       {open && <div className="min-h-0 flex-1 overflow-y-auto scroll-soft">
         {fav.map((n) => (
           <NavLink key={n.id} to={`/notes/${n.id}`} title={n.title} className={row}>
-            <Star size={12} aria-hidden className="shrink-0 text-side-muted" /><span className="truncate">{n.title}</span></NavLink>))}
+            <Star size={14} aria-hidden className="shrink-0 text-side-muted" /><span className="truncate">{n.title}</span></NavLink>))}
         {chats.map((t) => (
           <div key={t.id} className="group/row flex items-center">
             <button type="button" title={t.kind === "meeting" ? `Meetings · ${t.title}` : t.title}
               onClick={() => { openChat(t.id); nav(t.kind === "meeting" ? `/meetings/ask/${encodeURIComponent(t.id)}` : `/chat/${encodeURIComponent(t.id)}`); }}
               className={cn(row, "flex-1 cursor-pointer text-left", openId === t.id && "bg-side-active font-semibold text-side-ink")}>
-              {t.kind === "meeting" ? <Users size={12} aria-hidden className="shrink-0 text-side-muted" />
-                : t.kind === "day" ? <Sun size={12} aria-hidden className="shrink-0 text-side-muted" />
-                : <MessagesSquare size={12} aria-hidden className="shrink-0 text-side-muted" />}
+              {t.kind === "meeting" ? <Users size={14} aria-hidden className="shrink-0 text-side-muted" />
+                : t.kind === "day" ? <Sun size={14} aria-hidden className="shrink-0 text-side-muted" />
+                : <MessagesSquare size={14} aria-hidden className="shrink-0 text-side-muted" />}
               <span className="truncate">{t.title}</span></button>
             <button type="button" aria-label={`Delete ${t.title}`} title="Delete this chat"
               className="row-actions grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-control text-side-muted hover:bg-side-hover hover:text-side-ink"
-              onClick={() => void deleteChat(t.id)}><X size={12} aria-hidden /></button>
+              onClick={() => void deleteChat(t.id)}><X size={14} aria-hidden /></button>
           </div>))}
         {recent.map((n) => (
           <NavLink key={n.id} to={`/notes/${n.id}`} title={n.folder ? `${n.folder} · ${n.title}` : n.title} className={row}>
-            <NotebookPen size={12} aria-hidden className="shrink-0 text-side-muted" /><span className="truncate">{n.title}</span></NavLink>))}
+            <NotebookPen size={14} aria-hidden className="shrink-0 text-side-muted" /><span className="truncate">{n.title}</span></NavLink>))}
       </div>}
     </div>
   );
@@ -108,7 +108,7 @@ function AlarmBanner() {
   return (
     <div role="alert" className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 rounded-row border border-line
       bg-surface px-3 py-2 shadow-raised">
-      <p className="flex items-center gap-2 text-sm font-semibold text-ink"><AlarmClock size={15} aria-hidden className="text-tint-alarm-sub" />
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink"><AlarmClock size={18} aria-hidden className="text-tint-alarm-sub" />
         {r.test ? "Test alarm" : "Alarm"} · {formatTime(r.hhmm)} — {r.title}
         {left !== null && <span className="ml-2 font-normal">(closes by itself in {left} s)</span>}</p>
       <div className="flex gap-2">
@@ -150,7 +150,7 @@ function AckBanner() {
   if (!a || hidden === a.id || plan) return null;
   return (
     <div role="status" className="pointer-events-auto flex max-w-[360px] items-center gap-2 rounded-row bg-ink px-3 py-2 text-paper shadow-raised">
-      <Check size={15} aria-hidden className="text-ok-line" />
+      <Check size={18} aria-hidden className="text-ok-line" />
       <p className="truncate text-sm" title={a.text}>{a.text}</p>
     </div>
   );
@@ -181,13 +181,18 @@ function RecordingBanner() {
   if (!rec) return null;
   const hms = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
-    <div role="status" className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2 rounded-row border border-line
-      bg-surface px-3 py-2 shadow-raised">
-      <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-grad-live" aria-hidden />
-        PIP is recording a meeting · <span className="tabular">{hms}</span>
-        <span className="font-normal text-muted">Hold KEY on PIP to stop.</span></p>
-      <NavLink to="/meetings" className="text-sm font-semibold underline-offset-2 hover:underline">Open</NavLink>
+    <div role="status" aria-label={`PIP is recording a meeting, ${hms}`}
+      className="rec-card pointer-events-auto flex w-full items-center gap-3.5 rounded-panel py-3 pl-3.5 pr-3 text-paper shadow-raised">
+      <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10" aria-hidden>
+        <span className="absolute inset-0 animate-ping rounded-full bg-[var(--live-a)] opacity-25" />
+        <span className="h-3.5 w-3.5 rounded-full bg-grad-live" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-semibold leading-tight">Recording a meeting</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/65">On PIP · hold KEY to stop</p>
+      </div>
+      <span className="rec-bars flex h-6 items-end gap-[3px]" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ animationDelay: `${i * 120}ms` }} />)}</span>
+      <span className="tabular font-mono text-[22px] font-semibold leading-none tracking-tight">{hms}</span>
+      <NavLink to="/meetings" className="ml-1 inline-flex h-8 shrink-0 items-center rounded-control bg-white/12 px-3 text-sm font-semibold text-white hover:bg-white/20">Open</NavLink>
     </div>
   );
 }
@@ -210,7 +215,7 @@ function ConfirmBanner() {
 
 /* The rail (DESIGN v3 §5.1): 48 px of icons with tooltips, the selected view in the one selected style with a 2 px
    indicator. Ctrl+B (or the pin) opens it to labels; the choice is remembered. */
-const tile = "relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors";
+const tile = "relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors";
 const tileIdle = "text-side-muted hover:bg-side-hover hover:text-side-ink";
 const tileOn = "bg-side-active text-side-ink";
 
@@ -220,7 +225,7 @@ function ThemeTool({ wide }: { wide: boolean }) {
   const label = dark ? "Switch to light mode" : "Switch to dark mode";
   return (
     <button type="button" aria-label={label} title={label} onClick={() => setPref(dark ? "light" : "dark")}
-      className={cn(tile, tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>{dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+      className={cn(tile, tileIdle, wide && "w-full justify-start gap-3 px-2.5")}>{dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
       {wide && <span className="text-sm">{dark ? "Light mode" : "Dark mode"}</span>}</button>
   );
 }
@@ -233,8 +238,8 @@ function LinkTool({ wide }: { wide: boolean }) {
   const label = offline ? "Service offline" : linked ? `Linked · ${health.device_transport === "SIMULATOR" ? "Simulator" : "PIP device"}` : "Standalone / Disconnected";
   return (
     <NavLink to="/device" aria-label={`PIP device: ${label}`} title={label}
-      className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
-      <Cpu size={16} aria-hidden />
+      className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-3 px-2.5")}>
+      <Cpu size={18} aria-hidden />
       <span aria-hidden className={cn("absolute left-[21px] top-[5px] h-2 w-2 rounded-full ring-1 ring-side",
         linked ? "bg-side-ok" : offline ? "bg-side-danger" : "bg-side-muted")} />
       {wide && <span className="text-sm">PIP device</span>}
@@ -309,24 +314,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     <TopBarSlot.Provider value={{ left, right }}>
     <div className="flex h-screen min-h-0 overflow-hidden">
       <aside aria-label="Sidebar" className={cn("z-30 flex h-screen shrink-0 flex-col border-r border-side-line bg-side py-2 text-side-ink-2 transition-[width] duration-150 ease-out",
-        wide ? "w-[200px] px-2" : "w-12 items-center px-2")}>
-        <div className={cn("mb-2 flex h-8 items-center", wide ? "justify-between px-1" : "justify-center")}>
+        wide ? "w-[232px] px-2.5" : "w-16 items-center px-2")}>
+        <div className={cn("mb-3 flex h-10 items-center", wide ? "justify-between px-1" : "justify-center")}>
           <span className="flex items-center gap-2" title="PIP">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-side-ink">
-              <PipMark size={20} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
-            {wide && <span className="text-sm font-extrabold text-side-ink">PIP</span>}</span>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-side-ink">
+              <PipMark size={28} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
+            {wide && <span className="text-lg font-extrabold tracking-tight text-side-ink">PIP</span>}</span>
           {wide && <button type="button" onClick={pin} aria-label="Collapse the sidebar" title="Collapse the sidebar (Ctrl+B)"
-            className={cn(tile, tileIdle)}><PanelLeftClose size={15} aria-hidden /></button>}
+            className={cn(tile, tileIdle)}><PanelLeftClose size={18} aria-hidden /></button>}
         </div>
         <SearchPalette open={search} onOpenChange={setSearch} />
         <nav aria-label="Main" className={cn("flex flex-col gap-0.5", wide ? "" : "items-center")}>
           {nav.filter((n) => !("tool" in n)).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === "/"} aria-label={label(n.to, n.label)}
               aria-keyshortcuts={keyOf(n.to) <= 9 ? `Control+${keyOf(n.to)}` : undefined} title={label(n.to, n.label)}
-              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
+              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-3 px-2.5")}>
               {({ isActive }) => <>
                 {isActive && <span aria-hidden className={cn("absolute top-1.5 bottom-1.5 w-0.5 rounded-full bg-side-ink", wide ? "-left-2" : "-left-2")} />}
-                <n.icon size={16} aria-hidden />{wide && <span className={cn("truncate text-sm", isActive ? "font-semibold" : "font-medium")}>{n.label}</span>}
+                <n.icon size={20} aria-hidden />{wide && <span className={cn("truncate text-[15px]", isActive ? "font-semibold" : "font-medium")}>{n.label}</span>}
               </>}
             </NavLink>
           ))}
@@ -334,18 +339,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         {wide ? <NoteRail /> : <div className="flex-1" aria-hidden />}
         <nav aria-label="Tools" className={cn("relative mt-2 flex flex-col gap-0.5 border-t border-side-line pt-2", wide ? "" : "items-center")}>
           {!wide && <button type="button" onClick={pin} aria-label="Expand the sidebar" title="Expand the sidebar (Ctrl+B)"
-            className={cn(tile, tileIdle)}><PanelLeftOpen size={16} aria-hidden /></button>}
+            className={cn(tile, tileIdle)}><PanelLeftOpen size={18} aria-hidden /></button>}
           {pip.known && <LinkTool wide={wide} />}
           {nav.filter((n) => "tool" in n && !("pip" in n)).map((n) => (
             <NavLink key={n.to} to={n.to} aria-label={n.label} title={n.label}
-              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
-              <n.icon size={16} aria-hidden />{wide && <span className="text-sm">{n.label}</span>}
+              className={({ isActive }) => cn(tile, isActive ? tileOn : tileIdle, wide && "w-full justify-start gap-3 px-2.5")}>
+              <n.icon size={20} aria-hidden />{wide && <span className="text-sm">{n.label}</span>}
             </NavLink>
           ))}
           <ThemeTool wide={wide} />
           <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts" className={cn(tile, help ? tileOn : tileIdle, wide && "w-full justify-start gap-2.5 px-2")}>
-            <Keyboard size={16} aria-hidden />{wide && <span className="text-sm">Shortcuts</span>}</button>
+            title="Keyboard shortcuts" className={cn(tile, help ? tileOn : tileIdle, wide && "w-full justify-start gap-3 px-2.5")}>
+            <Keyboard size={18} aria-hidden />{wide && <span className="text-sm">Shortcuts</span>}</button>
           {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-0 left-full z-40 ml-2 w-72 space-y-1 rounded-row border border-line bg-surface p-3 text-xs text-ink shadow-raised">
             <p className="panel-title mb-1">Shortcuts</p>
             <p><kbd>Ctrl</kbd>+<kbd>K</kbd> search · <kbd>/</kbd> Ask PIP · <kbd>Ctrl</kbd>+<kbd>{"\\"}</kbd> side panel</p>
@@ -357,19 +362,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-10 shrink-0 items-center gap-3 border-b border-line bg-paper pl-3 pr-2">
+        <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-paper/85 pl-5 pr-3 backdrop-blur-xl">
           <div ref={setLeft} className="flex h-full min-w-0 flex-1 items-center" />
           <div ref={setRight} className="flex shrink-0 items-center" />
           <div className="flex shrink-0 items-center gap-1 border-l border-line pl-2">
-            <IconButton label="Open search" shortcut="Ctrl+K" onClick={openSearch}><Search size={15} aria-hidden /></IconButton>
+            <IconButton label="Open search" shortcut="Ctrl+K" onClick={openSearch}><Search size={18} aria-hidden /></IconButton>
             {!chatPage && <button type="button" onClick={() => setAsk(!ask)} aria-pressed={ask} aria-keyshortcuts="/" title="Ask PIP (/)"
-              className={cn("flex h-7 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm font-semibold transition-colors",
+              className={cn("flex h-9 cursor-pointer items-center gap-2 rounded-control px-3 text-sm font-semibold transition-colors",
                 ask ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
-              <PipMark size={16} ink="currentColor" face="var(--color-paper)" />Ask PIP</button>}
+              <PipMark size={20} ink="currentColor" face="var(--color-paper)" />Ask PIP</button>}
           </div>
         </header>
         <div className="flex min-h-0 flex-1">
-          <main className="scroll-soft min-w-0 flex-1 overflow-y-auto px-3 py-3">
+          <main className="scroll-soft min-w-0 flex-1 overflow-y-auto px-5 py-4">
             {children}
           </main>
           {ask && !chatPage && <AskPipPanel onClose={() => setAsk(false)} />}

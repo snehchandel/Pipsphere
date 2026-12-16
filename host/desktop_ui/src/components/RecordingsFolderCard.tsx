@@ -25,7 +25,7 @@ export function RecordingsFolderCard() {
   const changed = path.trim() !== m.recordings_dir;
   return (
     <Card aria-label="Recordings folder">
-      <CardTitle><span className="inline-flex items-center gap-2"><HardDrive size={16} aria-hidden /> Where recordings are kept</span></CardTitle>
+      <CardTitle><span className="inline-flex items-center gap-2"><HardDrive size={18} aria-hidden /> Where recordings are kept</span></CardTitle>
       <p className="mb-3 text-sm text-muted">Meeting audio is saved as WAV files here (about 115 MB per hour). Pick a bigger drive if this one fills up.</p>
       <Label htmlFor="rec-dir">Folder</Label>
       <div className="flex flex-wrap gap-2">
@@ -34,7 +34,7 @@ export function RecordingsFolderCard() {
           const r = await run(() => api.pickFolder(path));
           if (r?.path) setPath(r.path);
         }}>Choose…</Button>}
-        <Button variant="ghost" onClick={() => void run(() => api.openFolder())} title="Show it in Explorer"><FolderOpen size={14} aria-hidden /> Open</Button>
+        <Button variant="ghost" onClick={() => void run(() => api.openFolder())} title="Show it in Explorer"><FolderOpen size={16} aria-hidden /> Open</Button>
       </div>
       <label className="mt-2 flex items-center gap-2 text-sm">
         <Checkbox label="Also move the recordings I already have" checked={move} onChange={(checked: boolean) => setMove(checked)} />

@@ -31,7 +31,7 @@ export default function ChatView() {
   return (
     <section aria-label={chat.title} className="mx-auto flex h-[calc(100vh-48px)] min-h-[420px] max-w-[760px] flex-col">
       <header className="mb-3 flex items-center gap-2 border-b border-line pb-3">
-        <MessagesSquare size={18} aria-hidden className="shrink-0 text-muted" />
+        <MessagesSquare size={20} aria-hidden className="shrink-0 text-muted" />
         <div className="min-w-0">
           <h1 className="page-title truncate" title={chat.title}>{chat.title}</h1>
           <p className="text-xs text-muted">{chat.kind === "day" ? "Your day, as PIP read it" : "Ask PIP"} · kept under Recent · questions continue it</p>

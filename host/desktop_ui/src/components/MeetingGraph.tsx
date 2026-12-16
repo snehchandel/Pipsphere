@@ -372,11 +372,11 @@ function GraphCanvas({ nodes, edges, selected, matches, centerReq, onSelect, onO
 
       <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl bg-surface shadow-card">
         <button type="button" className="grid h-9 w-9 place-items-center text-ink-2 hover:bg-paper-2" onClick={() => zoom(1.3)}
-          aria-label="Zoom in" title="Zoom in (+)"><ZoomIn size={16} aria-hidden /></button>
+          aria-label="Zoom in" title="Zoom in (+)"><ZoomIn size={18} aria-hidden /></button>
         <button type="button" className="grid h-9 w-9 place-items-center border-y border-line text-ink-2 hover:bg-paper-2" onClick={() => zoom(1 / 1.3)}
-          aria-label="Zoom out" title="Zoom out (−)"><ZoomOut size={16} aria-hidden /></button>
+          aria-label="Zoom out" title="Zoom out (−)"><ZoomOut size={18} aria-hidden /></button>
         <button type="button" className="grid h-9 w-9 place-items-center text-ink-2 hover:bg-paper-2" onClick={fit}
-          aria-label="Fit the whole graph" title="Fit everything (0)"><Maximize2 size={15} aria-hidden /></button>
+          aria-label="Fit the whole graph" title="Fit everything (0)"><Maximize2 size={18} aria-hidden /></button>
       </div>
       <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded-lg bg-paper/85 px-2 py-1 text-xs text-muted md:block">
         Drag to move · scroll to zoom · click a dot to read it · double-click a meeting to open it</p>
@@ -416,7 +416,7 @@ const KIND_ICON: Record<GraphNodeKind, LucideIcon> = {
 function KindChip({ kind }: { kind: GraphNodeKind }) {
   const Icon = KIND_ICON[kind];
   return <span className="inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: kind === "summary" ? "var(--color-accent-ink)" : KINDS[kind].color }}>
-    <Icon size={12} aria-hidden />{KINDS[kind].name}</span>;
+    <Icon size={14} aria-hidden />{KINDS[kind].name}</span>;
 }
 
 function LinkChip({ node, onPick }: { node: GraphNode; onPick: (id: string) => void }) {
@@ -433,7 +433,7 @@ function PanelHeader({ node, title, sub, onClose, actions }: {
       <div className="flex items-start justify-between gap-2">
         <KindChip kind={node.kind} />
         <button type="button" onClick={onClose} aria-label="Close the preview" title="Close (Esc)"
-          className="-mr-1 -mt-1 rounded-lg p-1 text-muted hover:bg-paper-2 hover:text-ink"><X size={15} aria-hidden /></button>
+          className="-mr-1 -mt-1 rounded-lg p-1 text-muted hover:bg-paper-2 hover:text-ink"><X size={18} aria-hidden /></button>
       </div>
       <h2 className="mt-1 text-lg font-extrabold leading-snug">{title}</h2>
       {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
@@ -460,15 +460,15 @@ function TranscriptPreview({ node, graph, onPick, onOpen, onClose }: PreviewProp
         sub={<>{m ? when(m) : node.started_at && shortDate(node.started_at)} · <span className="tabular">{clock(node.duration_s ?? 0)}</span>
           {node.archived && " · archived"}</>}
         actions={<>
-          <Button size="sm" variant="secondary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
-          {summary ? <Button size="sm" onClick={() => onPick(summary.id)}><Sparkles size={14} aria-hidden /> Summary</Button>
+          <Button size="sm" variant="secondary" onClick={() => onOpen(mid)}><ExternalLink size={16} aria-hidden /> Open meeting</Button>
+          {summary ? <Button size="sm" onClick={() => onPick(summary.id)}><Sparkles size={16} aria-hidden /> Summary</Button>
             : <Badge className="self-center">{node.summary_status === "QUEUED" || node.summary_status === "SUMMARIZING"
               ? "Summary on its way…" : "No summary yet"}</Badge>}
         </>} />
       {people.length > 0 && <div className="flex flex-wrap gap-1.5 border-b border-line py-3">
         {people.map((p) => <LinkChip key={p.id} node={p} onPick={onPick} />)}</div>}
       <div className="flex min-h-0 flex-1 flex-col pt-3">
-        {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading transcript…</p>
+        {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Loading transcript…</p>
           : !m ? <p className="text-sm text-danger">Couldn't load this meeting{d.err ? `: ${d.err}` : ""}.</p>
             : m.status !== "READY" ? <Empty>{m.status === "FAILED" ? `Transcription failed: ${m.error ?? "unknown error"}. Open the meeting to try again.`
               : m.status === "RECORDING" ? "Still recording. The transcript appears here once it's transcribed."
@@ -476,7 +476,7 @@ function TranscriptPreview({ node, graph, onPick, onOpen, onClose }: PreviewProp
               : turns.length === 0 ? <Empty>No speech was found in this recording.</Empty> : (
                 <>
                   <div className="relative mb-2">
-                    <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+                    <Search size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
                     <Input aria-label="Find in this transcript" placeholder="Find in transcript…" value={q} onChange={(e) => setQ(e.target.value)}
                       className="h-8 pl-8 text-xs" />
                   </div>
@@ -507,11 +507,11 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
       <PanelHeader node={node} title={node.label.replace(/^Summary · /, "")} onClose={onClose}
         sub={<>Summary by {engine}{node.open_actions ? ` · ${node.open_actions} open action item${node.open_actions === 1 ? "" : "s"}` : ""}</>}
         actions={<>
-          <Button size="sm" variant="secondary" onClick={() => onOpen(mid)}><ExternalLink size={14} aria-hidden /> Open meeting</Button>
-          <Button size="sm" onClick={() => onPick(`meeting:${mid}`)}><FileText size={14} aria-hidden /> Transcript</Button>
+          <Button size="sm" variant="secondary" onClick={() => onOpen(mid)}><ExternalLink size={16} aria-hidden /> Open meeting</Button>
+          <Button size="sm" onClick={() => onPick(`meeting:${mid}`)}><FileText size={16} aria-hidden /> Transcript</Button>
         </>} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1 text-xs leading-relaxed">
-        {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading summary…</p>
+        {!d ? <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Loading summary…</p>
           : !s ? <p className="text-sm text-muted">This summary isn't available any more.</p> : (<>
             {s.outcome && <p className="rounded-lg bg-accent-soft/60 px-3 py-2"><b>Outcome: </b>{s.outcome}</p>}
             <p>{s.summary}</p>
@@ -564,7 +564,7 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
       <div className="flex flex-wrap gap-2 pt-3">
         <Button size="sm" variant="secondary" title="Questions read only the meetings of this topic or person"
           onClick={() => nav(`/meetings/ask?${node.kind === "person" ? "person" : "topic"}=${encodeURIComponent(node.label)}`)}>
-          <MessageCircleQuestion size={14} aria-hidden /> Ask about these meetings</Button>
+          <MessageCircleQuestion size={16} aria-hidden /> Ask about these meetings</Button>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1">
         <section>
@@ -580,7 +580,7 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
                   </button>
                   {sum && <button type="button" onClick={() => onPick(sum.id)}
                     className="flex w-full items-start gap-1.5 rounded-b-xl border-t border-line px-3 py-1.5 text-left text-xs text-ink-2 hover:bg-surface">
-                    <Sparkles size={12} className="mt-0.5 shrink-0 text-accent" aria-hidden /><span className="line-clamp-2">{sum.gist || "Summary"}</span></button>}
+                    <Sparkles size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden /><span className="line-clamp-2">{sum.gist || "Summary"}</span></button>}
                 </li>);
             })}
           </ul>
@@ -714,7 +714,7 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
       <Card aria-label="Meetings graph" className="flex h-[max(480px,calc(100vh-250px))] flex-col p-3">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative min-w-52 flex-1 sm:max-w-72">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <Input role="combobox" aria-expanded={found.length > 0} aria-controls="graph-found" aria-autocomplete="list"
               aria-activedescendant={found.length ? `graph-found-${Math.min(active, found.length - 1)}` : undefined}
               aria-label="Find a meeting, person or topic" placeholder="Find a meeting, person, topic…" value={q} className="h-9 pl-8"
@@ -759,7 +759,7 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
             <p className="text-danger">Couldn't load the graph: {err}</p>
             <Button size="sm" className="mt-2" onClick={load}>Try again</Button></div></div>
             : !graph ? <p className="grid h-full place-items-center text-sm text-muted"><span className="flex items-center gap-2">
-              <Loader2 size={14} className="animate-spin" aria-hidden /> Drawing your meetings…</span></p>
+              <Loader2 size={16} className="animate-spin" aria-hidden /> Drawing your meetings…</span></p>
               : empty ? <div className="grid h-full place-items-center p-6"><Empty>{archived ? "No meetings yet."
                 : "No meetings to show. Record one (Meetings > New recording) or import audio — archived meetings appear with “Include archived”."}</Empty></div>
                 : <GraphCanvas nodes={nodes} edges={edges} selected={selected} matches={matches} centerReq={centerReq}

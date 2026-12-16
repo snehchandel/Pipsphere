@@ -84,9 +84,9 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             onNext={next} nextLabel="Let's set it up" skip={() => void finish()}>
             <div className="flex items-center gap-4"><PipMark size={64} />
               <ul className="space-y-2 text-sm">
-                <li className="flex gap-2"><ShieldCheck size={18} className="shrink-0 text-ok" aria-hidden /> Meetings are recorded, transcribed and summarised on this PC. Nothing leaves it unless you choose to.</li>
-                <li className="flex gap-2"><Mic size={18} className="shrink-0 text-ok" aria-hidden /> Record with the PIP board, this PC's microphone, or your phone.</li>
-                <li className="flex gap-2"><Sparkles size={18} className="shrink-0 text-ok" aria-hidden /> Get the summary, decisions and your action items - ready for your calendar.</li>
+                <li className="flex gap-2"><ShieldCheck size={20} className="shrink-0 text-ok" aria-hidden /> Meetings are recorded, transcribed and summarised on this PC. Nothing leaves it unless you choose to.</li>
+                <li className="flex gap-2"><Mic size={20} className="shrink-0 text-ok" aria-hidden /> Record with the PIP board, this PC's microphone, or your phone.</li>
+                <li className="flex gap-2"><Sparkles size={20} className="shrink-0 text-ok" aria-hidden /> Get the summary, decisions and your action items - ready for your calendar.</li>
               </ul></div>
             <p className="mt-6 text-xs text-muted">About 3 minutes. Every step can be skipped and changed later in Settings.</p>
           </Shell>)}
@@ -99,10 +99,10 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                 ["phone", "My phone", Smartphone, "iPhone or Android, on the same Wi-Fi. No app to install."]] as const).map(([k, label, Icon, hint]) => (
                 <button key={k} type="button" role="checkbox" aria-checked={with_.includes(k)} onClick={() => toggle(k)}
                   className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-left", with_.includes(k) ? "border-ink bg-surface" : "border-line bg-surface/50 hover:bg-surface")}>
-                  <Icon size={20} className="mt-0.5 shrink-0" aria-hidden />
+                  <Icon size={22} className="mt-0.5 shrink-0" aria-hidden />
                   <span className="flex-1"><span className="block font-semibold">{label}</span><span className="text-sm text-muted">{hint}</span></span>
                   <span className={cn("mt-1 flex h-5 w-5 items-center justify-center rounded-md border", with_.includes(k) ? "border-accent bg-accent text-on-accent" : "border-line")}>
-                    {with_.includes(k) && <Check size={14} />}</span>
+                    {with_.includes(k) && <Check size={16} />}</span>
                 </button>))}
             </div>
           </Shell>)}
@@ -122,7 +122,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                   <Select aria-label="Microphone" value={mic} onChange={(e) => { setMic(e.target.value); setLevel(null); }}>
                     {mics.map((m) => <option key={m.id} value={m.id}>{m.name}{m.default ? " (Windows default)" : ""}</option>)}</Select>
                   <Button onClick={async () => { setLevel("busy"); const r = await run(() => api.micLevel(mic || null)); setLevel(r ?? null); }} disabled={level === "busy"}>
-                    {level === "busy" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Mic size={14} aria-hidden />} Test</Button>
+                    {level === "busy" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Mic size={16} aria-hidden />} Test</Button>
                 </div>
                 {level === "busy" && <p className="text-sm text-muted">Listening - say something…</p>}
                 {level && level !== "busy" && <p role="status" className={cn("text-sm", level.verdict === "good" ? "text-ok" : "text-danger")}>
@@ -144,14 +144,14 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                 <p className="text-xs text-muted">Without it, meetings are still recorded and transcribed. Summaries can use Kimi instead (Settings › Meetings).</p>
               </div>
             ) : ai.model_ready ? (
-              <p className="flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> Ready: {ai.model}.</p>
+              <p className="flex items-center gap-2 text-sm text-ok"><Check size={18} aria-hidden /> Ready: {ai.model}.</p>
             ) : ai.pull.active ? (
-              <p className="flex items-center gap-2 text-sm"><Loader2 size={14} className="animate-spin" aria-hidden /> Downloading {ai.pull.model}… {ai.pull.status}
+              <p className="flex items-center gap-2 text-sm"><Loader2 size={16} className="animate-spin" aria-hidden /> Downloading {ai.pull.model}… {ai.pull.status}
                 <span className="text-muted">- you can go on, it carries on in the background.</span></p>
             ) : (
               <div className="space-y-2 text-sm">
                 <p>Ollama is running. PIP needs its summary model, <b>{ai.model}</b> (about 5 GB).</p>
-                <Button variant="primary" onClick={() => void run(() => api.pullLocalModel(ai.model, true)).then(load)}><Cpu size={14} aria-hidden /> Download it</Button>
+                <Button variant="primary" onClick={() => void run(() => api.pullLocalModel(ai.model, true)).then(load)}><Cpu size={16} aria-hidden /> Download it</Button>
                 {ai.pull.error && <p className="text-danger">{ai.pull.error}</p>}
               </div>
             )}
@@ -162,8 +162,8 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
           <Shell {...common} title="Connect the PIP board" why="Plug PIP into this PC with the USB cable once - that pairs it. Then it can use Wi-Fi."
             onNext={next} skip={next}>
             <p className={cn("mb-3 flex items-center gap-2 text-sm", st?.pip.connected ? "text-ok" : "text-muted")}>
-              {st?.pip.connected ? <><Check size={16} aria-hidden /> PIP is connected ({st.pip.transport === "USB_HARDWARE" ? "USB cable" : st.pip.transport.toLowerCase()}).</>
-                : <><Loader2 size={14} className="animate-spin" aria-hidden /> Waiting for PIP… plug it in with a USB-C data cable.</>}</p>
+              {st?.pip.connected ? <><Check size={18} aria-hidden /> PIP is connected ({st.pip.transport === "USB_HARDWARE" ? "USB cable" : st.pip.transport.toLowerCase()}).</>
+                : <><Loader2 size={16} className="animate-spin" aria-hidden /> Waiting for PIP… plug it in with a USB-C data cable.</>}</p>
             {st?.pip.connected && <ConnectionCard />}
             <p className="mt-3 text-sm text-muted">No cable at hand? <button className="font-semibold text-ink underline" onClick={() => setPipWiz(true)}>Connect
               PIP over Wi-Fi step by step</button> (with your phone, the router's WPS button, or a code).</p>
@@ -173,15 +173,15 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         {id === "phone" && (
           <Shell {...common} title="Connect your phone" why="Scan a QR code with the phone's camera. Your phone and this PC need to be on the same Wi-Fi."
             onNext={next} skip={next}>
-            <Button variant="primary" onClick={() => setPhone(true)}><Smartphone size={14} aria-hidden /> Show the QR code</Button>
-            {(st?.apps ?? 0) > 0 && <p className="mt-3 flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> A phone or app is connected.</p>}
+            <Button variant="primary" onClick={() => setPhone(true)}><Smartphone size={16} aria-hidden /> Show the QR code</Button>
+            {(st?.apps ?? 0) > 0 && <p className="mt-3 flex items-center gap-2 text-sm text-ok"><Check size={18} aria-hidden /> A phone or app is connected.</p>}
             {phone && <PhoneWizard open onOpenChange={setPhone} onDone={load} />}
           </Shell>)}
 
         {id === "kimi" && (
           <Shell {...common} title="Planning with Kimi (optional)" why="For brain dumps: Kimi turns what you say into one focus task with small steps. It needs a Moonshot API key."
             onNext={next} skip={next}>
-            {st?.kimi_key ? <p className="flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden /> A Kimi key is set.</p> : (
+            {st?.kimi_key ? <p className="flex items-center gap-2 text-sm text-ok"><Check size={18} aria-hidden /> A Kimi key is set.</p> : (
               <p className="text-sm text-muted">Add your key later in <b>Settings › Kimi</b> (it's stored in Windows' credential manager). Meetings work without it.</p>)}
           </Shell>)}
 
@@ -190,8 +190,8 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             onNext={async () => { await run(() => updatesApi.setPrefs({ check: true, auto: true })); next(); }} nextLabel="Yes, install updates"
             skip={async () => { await run(() => updatesApi.setPrefs({ check: true, auto: false })); next(); }}>
             <ul className="space-y-2 text-sm">
-              <li className="flex gap-2"><RefreshCw size={16} className="mt-0.5 shrink-0" aria-hidden /> Only when nothing is going on: never during a recording, a focus session or a transcription.</li>
-              <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden /> Only versions signed by PIP's makers, checked before they run. Your data stays as it is.</li>
+              <li className="flex gap-2"><RefreshCw size={18} className="mt-0.5 shrink-0" aria-hidden /> Only when nothing is going on: never during a recording, a focus session or a transcription.</li>
+              <li className="flex gap-2"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden /> Only versions signed by PIP's makers, checked before they run. Your data stays as it is.</li>
             </ul>
             <p className="mt-4 text-xs text-muted">Skip, and PIP tells you about new versions and asks first. Change it any time in Settings › Updates &amp; help.</p>
           </Shell>)}
@@ -199,10 +199,10 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         {id === "done" && (
           <Shell {...common} title="You're set" why="Here's how to start." onNext={() => void finish()} nextLabel="Open PIP">
             <ul className="space-y-2 text-sm">
-              {with_.includes("pc") && <li className="flex gap-2"><Laptop size={16} className="mt-0.5 shrink-0" aria-hidden /> <span><b>Meetings › Record a meeting</b> - or the PIP icon in the tray: <i>Record a meeting</i>.</span></li>}
-              {with_.includes("pip") && <li className="flex gap-2"><Mic size={16} className="mt-0.5 shrink-0" aria-hidden /> <span>On PIP: <b>hold KEY</b>, pick <b>Meeting</b>, hold KEY again to start.</span></li>}
-              {with_.includes("phone") && <li className="flex gap-2"><Smartphone size={16} className="mt-0.5 shrink-0" aria-hidden /> <span>On your phone: open the PIP page you connected and tap <b>Start recording</b>.</span></li>}
-              <li className="flex gap-2"><Sparkles size={16} className="mt-0.5 shrink-0" aria-hidden /> <span>Afterwards: the meeting appears in <b>Meetings</b> with its summary, action items and a searchable transcript.</span></li>
+              {with_.includes("pc") && <li className="flex gap-2"><Laptop size={18} className="mt-0.5 shrink-0" aria-hidden /> <span><b>Meetings › Record a meeting</b> - or the PIP icon in the tray: <i>Record a meeting</i>.</span></li>}
+              {with_.includes("pip") && <li className="flex gap-2"><Mic size={18} className="mt-0.5 shrink-0" aria-hidden /> <span>On PIP: <b>hold KEY</b>, pick <b>Meeting</b>, hold KEY again to start.</span></li>}
+              {with_.includes("phone") && <li className="flex gap-2"><Smartphone size={18} className="mt-0.5 shrink-0" aria-hidden /> <span>On your phone: open the PIP page you connected and tap <b>Start recording</b>.</span></li>}
+              <li className="flex gap-2"><Sparkles size={18} className="mt-0.5 shrink-0" aria-hidden /> <span>Afterwards: the meeting appears in <b>Meetings</b> with its summary, action items and a searchable transcript.</span></li>
             </ul>
           </Shell>)}
       </div>

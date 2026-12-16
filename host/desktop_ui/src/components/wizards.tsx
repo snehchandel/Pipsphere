@@ -28,7 +28,7 @@ function CopyBox({ label, value, mono = true }: { label: string; value: string; 
       <div className="flex gap-2">
         <Input readOnly value={value} aria-label={label} className={cn("text-xs", mono && "font-mono")} onFocus={(e) => e.target.select()} />
         <Button onClick={async () => { if (await copyText(value)) { setOk(true); window.setTimeout(() => setOk(false), 1500); } }} title="Copy">
-          {ok ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}</Button>
+          {ok ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}</Button>
       </div>
     </div>
   );
@@ -44,7 +44,7 @@ function Tabs({ tabs, value, onChange }: { tabs: [string, string][]; value: stri
 }
 
 function Done({ children }: { children: ReactNode }) {
-  return <div className="flex items-start gap-3 rounded-2xl bg-ok-soft px-4 py-3 text-ok"><Check size={20} className="mt-0.5 shrink-0" aria-hidden />
+  return <div className="flex items-start gap-3 rounded-2xl bg-ok-soft px-4 py-3 text-ok"><Check size={22} className="mt-0.5 shrink-0" aria-hidden />
     <div className="text-ink">{children}</div></div>;
 }
 
@@ -218,9 +218,9 @@ export function AppWizard({ open, onOpenChange, onDone }: Open) {
   const steps: WizardStep[] = [
     { title: "Where does the app run?", why: "Phone and tablet apps pair with a short code; a script on this PC gets a key.",
       body: <div role="radiogroup" className="space-y-2">
-        <Choice selected={where === "device"} onClick={() => setWhere("device")} icon={<Smartphone size={20} />} title="On a phone, tablet or another computer"
+        <Choice selected={where === "device"} onClick={() => setWhere("device")} icon={<Smartphone size={22} />} title="On a phone, tablet or another computer"
           hint="Your app asks for a code once and gets its own key." />
-        <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={20} />} title="On this PC"
+        <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={22} />} title="On this PC"
           hint="A script or tool: copy a key into it." />
         <div className="pt-2"><Label htmlFor="aw-name">Name</Label><Input id="aw-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
       </div> },
@@ -269,14 +269,14 @@ export function AssistantWizard({ open, onOpenChange, onDone }: Open) {
   const steps: WizardStep[] = [
     { title: "Which assistant?", why: "PIP lets an AI assistant search your meetings, read summaries and start a recording - on this PC.",
       body: <div role="radiogroup" className="space-y-2">
-        <Choice selected={client === "desktop"} onClick={() => setClient("desktop")} icon={<Bot size={20} />} title="Claude Desktop" hint="The Claude app on this PC." />
-        <Choice selected={client === "code"} onClick={() => setClient("code")} icon={<Bot size={20} />} title="Claude Code" hint="Claude in a terminal or your code editor." />
-        <Choice selected={client === "other"} onClick={() => setClient("other")} icon={<Bot size={20} />} title="Another assistant" hint="Anything that speaks MCP over HTTP." />
+        <Choice selected={client === "desktop"} onClick={() => setClient("desktop")} icon={<Bot size={22} />} title="Claude Desktop" hint="The Claude app on this PC." />
+        <Choice selected={client === "code"} onClick={() => setClient("code")} icon={<Bot size={22} />} title="Claude Code" hint="Claude in a terminal or your code editor." />
+        <Choice selected={client === "other"} onClick={() => setClient("other")} icon={<Bot size={22} />} title="Another assistant" hint="Anything that speaks MCP over HTTP." />
       </div> },
     { title: "How much may it do?", why: "By default the assistant can do what this app can. You can limit it to reading meetings.",
       body: <div role="radiogroup" className="space-y-2">
-        <Choice selected={!limit} onClick={() => setLimit(false)} icon={<Check size={20} />} title="Everything" hint="Meetings, recording, tasks and the calendar." />
-        <Choice selected={limit} onClick={() => setLimit(true)} icon={<KeyRound size={20} />} title="Only read my meetings" hint="PIP makes a key that can only read." />
+        <Choice selected={!limit} onClick={() => setLimit(false)} icon={<Check size={22} />} title="Everything" hint="Meetings, recording, tasks and the calendar." />
+        <Choice selected={limit} onClick={() => setLimit(true)} icon={<KeyRound size={22} />} title="Only read my meetings" hint="PIP makes a key that can only read." />
       </div>,
       next: async () => {
         if (limit && !key) {
@@ -344,19 +344,19 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
   const steps: WizardStep[] = [
     { title: "How do you want to connect PIP?", why: "Pick one. You can add another way later.",
       body: <div role="radiogroup" className="space-y-2">
-        <Choice selected={how === "usb"} onClick={() => setHow("usb")} icon={<Cable size={20} />} title="USB cable" badge="Easiest"
+        <Choice selected={how === "usb"} onClick={() => setHow("usb")} icon={<Cable size={22} />} title="USB cable" badge="Easiest"
           hint="Plug PIP into this PC. Then you can give it your Wi-Fi from here." />
-        <Choice selected={how === "phone"} onClick={() => setHow("phone")} icon={<Smartphone size={20} />} title="Wi-Fi with my phone"
+        <Choice selected={how === "phone"} onClick={() => setHow("phone")} icon={<Smartphone size={22} />} title="Wi-Fi with my phone"
           hint="No cable: PIP shows a QR code, your phone tells it your home Wi-Fi. (Not for the phone's own hotspot: add that from this app.)" />
-        <Choice selected={how === "wps"} onClick={() => setHow("wps")} icon={<Router size={20} />} title="My router's WPS button"
+        <Choice selected={how === "wps"} onClick={() => setHow("wps")} icon={<Router size={22} />} title="My router's WPS button"
           hint="If your router has a WPS button." />
-        <Choice selected={how === "pair"} onClick={() => setHow("pair")} icon={<Wifi size={20} />} title="PIP is already on my Wi-Fi"
+        <Choice selected={how === "pair"} onClick={() => setHow("pair")} icon={<Wifi size={22} />} title="PIP is already on my Wi-Fi"
           hint="Just pair this PC with the code PIP shows." />
       </div> },
     ...(how === "usb" ? [
       { title: linked ? "PIP is connected" : "Plug PIP in", why: "Use a USB-C cable that carries data (not a charge-only cable).",
         body: linked ? <Done>PIP is connected over USB. Next: give it your Wi-Fi so it works without the cable.</Done>
-          : <p className="flex items-center gap-2 text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Waiting for PIP…
+          : <p className="flex items-center gap-2 text-muted"><Loader2 size={18} className="animate-spin" aria-hidden /> Waiting for PIP…
             It shows up within a few seconds of plugging it in.</p>, canNext: linked },
       { title: "Give PIP your Wi-Fi (optional)", why: "Then PIP can sit anywhere and run from any USB charger. The password goes to PIP only.",
         body: <ConnectionCard /> },
@@ -384,11 +384,11 @@ export function AwayWizard({ open, onOpenChange, onDone }: Open) {
   const steps: WizardStep[] = [
     { title: "Use PIP on another Wi-Fi", why: "At the office or on your phone's hotspot, PIP calls this PC over the internet - encrypted end to end. This PC has to be on.",
       body: <div role="radiogroup" className="space-y-2">
-        <Choice selected={how === "tailscale"} onClick={() => setHow("tailscale")} icon={<Globe size={20} />} title="Tailscale Funnel" badge="Recommended"
+        <Choice selected={how === "tailscale"} onClick={() => setHow("tailscale")} icon={<Globe size={22} />} title="Tailscale Funnel" badge="Recommended"
           hint="A free app gives this PC a secure public address. No router settings." />
-        <Choice selected={how === "router"} onClick={() => setHow("router")} icon={<Router size={20} />} title="A port on my router"
+        <Choice selected={how === "router"} onClick={() => setHow("router")} icon={<Router size={22} />} title="A port on my router"
           hint="For people who manage their router." />
-        <Choice selected={how === "relay"} onClick={() => setHow("relay")} icon={<Server size={20} />} title="My home server"
+        <Choice selected={how === "relay"} onClick={() => setHow("relay")} icon={<Server size={22} />} title="My home server"
           hint="An always-on server runs the PIP relay. This PC can be anywhere too." />
       </div> },
     { title: how === "tailscale" ? "Set up Tailscale" : how === "relay" ? "Set up the relay" : "Open a port on your router",

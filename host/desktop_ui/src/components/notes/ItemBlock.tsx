@@ -94,7 +94,7 @@ function When({ block, item, onSave, onClose }: {
         {kind !== "subtask" && item.hhmm && kind !== "reminder" && (
           <button type="button" onClick={() => onSave({ time: "" })} className={cn(chip, "bg-paper-2 text-ink-2 hover:bg-line")}>
             {kind === "event" ? "All day" : "Anytime"}</button>)}
-        <button type="button" aria-label="Close" onClick={onClose} className={cn(chip, "ml-auto text-muted hover:bg-paper-2")}><X size={13} aria-hidden /></button>
+        <button type="button" aria-label="Close" onClick={onClose} className={cn(chip, "ml-auto text-muted hover:bg-paper-2")}><X size={15} aria-hidden /></button>
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ export function ItemBlock({ block, item, text, subtasks, onToggle, onSave, onOpe
                 <button type="button" aria-haspopup="dialog" aria-expanded={when} onClick={() => setWhen((w) => !w)}
                   onMouseDown={(e) => e.preventDefault()} title="Change the day and time"
                   className={cn(chip, "bg-paper-2 text-ink-2 hover:bg-line")}>
-                  {kind === "reminder" ? <Bell size={12} aria-hidden /> : <CalendarDays size={12} aria-hidden />}
+                  {kind === "reminder" ? <Bell size={14} aria-hidden /> : <CalendarDays size={14} aria-hidden />}
                   {item.date ? dayLabel(item.date) : "No day"}
                   {item.hhmm ? <span className="tabular">{kind === "event" && item.minutes
                     ? `${fmtTime(item.hhmm)} – ${fmtTime(addMin(item.hhmm, item.minutes))}` : fmtTime(item.hhmm)}</span>
@@ -141,19 +141,19 @@ export function ItemBlock({ block, item, text, subtasks, onToggle, onSave, onOpe
                 </button>)}
               {kind === "subtask" && (
                 <button type="button" onClick={() => setWhen((w) => !w)} onMouseDown={(e) => e.preventDefault()} title="How long it takes"
-                  className={cn(chip, "bg-paper-2 text-ink-2 hover:bg-line")}><Clock size={12} aria-hidden />{item.minutes ?? 10} min</button>)}
+                  className={cn(chip, "bg-paper-2 text-ink-2 hover:bg-line")}><Clock size={14} aria-hidden />{item.minutes ?? 10} min</button>)}
               {left && <span className={cn(chip, left.late ? "bg-today-soft text-today" : "bg-paper-2 text-ink-2")}>{left.text}</span>}
-              {(item.priority ?? 0) > 0 && <span className={cn(chip, "bg-today-soft text-today")}><Flag size={12} aria-hidden />Important</span>}
+              {(item.priority ?? 0) > 0 && <span className={cn(chip, "bg-today-soft text-today")}><Flag size={14} aria-hidden />Important</span>}
               {subtasks && subtasks.total > 0 && (
                 <span className={cn(chip, "bg-paper-2 text-ink-2")} title="Subtasks done">
-                  <ListChecks size={12} aria-hidden /><span className="tabular">{subtasks.done}/{subtasks.total}</span></span>)}
-              {item.location && <span className={cn(chip, "bg-paper-2 text-ink-2")}><MapPin size={12} aria-hidden />{item.location}</span>}
-              {item.folder && <span className={cn(chip, "bg-tint-event text-tint-event-ink")}><Folder size={12} aria-hidden />{item.folder}</span>}
+                  <ListChecks size={14} aria-hidden /><span className="tabular">{subtasks.done}/{subtasks.total}</span></span>)}
+              {item.location && <span className={cn(chip, "bg-paper-2 text-ink-2")}><MapPin size={14} aria-hidden />{item.location}</span>}
+              {item.folder && <span className={cn(chip, "bg-tint-event text-tint-event-ink")}><Folder size={14} aria-hidden />{item.folder}</span>}
               {onOpen && (
                 <button type="button" onClick={onOpen} title={`Open in ${kind === "event" ? "Calendar" : kind === "reminder" ? "Reminders" : "Tasks"}`}
                   aria-label={`Open ${item.title ?? block.body}`}
                   className={cn(chip, "opacity-0 transition-opacity hover:bg-paper-2 hover:text-ink group-hover:opacity-100 focus-visible:opacity-100")}>
-                  <ArrowUpRight size={13} aria-hidden /></button>)}
+                  <ArrowUpRight size={15} aria-hidden /></button>)}
             </>
           )}
         </div>

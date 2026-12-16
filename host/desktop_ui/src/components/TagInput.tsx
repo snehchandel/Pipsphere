@@ -41,7 +41,7 @@ export function TagInput({ value, onChange, all: seed, id, limit }: {
         <span key={v} className="inline-flex items-center gap-1 rounded-full bg-paper-2 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-ink-2">
           {v}
           <button type="button" aria-label={`Remove tag ${v}`} onClick={() => onChange(value.filter((n) => n !== v))}
-            className="flex h-5 w-5 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink"><X size={12} aria-hidden /></button>
+            className="flex h-5 w-5 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink"><X size={14} aria-hidden /></button>
         </span>))}
       {limit !== undefined && value.length > limit && (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}
@@ -73,14 +73,14 @@ export function TagInput({ value, onChange, all: seed, id, limit }: {
                 <li key={o.key} role="option" aria-selected={k === index}>
                   <button type="button" onClick={() => add(o.name)} onMouseEnter={() => setIndex(k)}
                     className={cn("flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs text-ink", k === index && "bg-paper-2")}>
-                    {o.create ? <Plus size={13} aria-hidden className="text-muted" /> : <TagIcon size={13} aria-hidden className="text-muted" />}
+                    {o.create ? <Plus size={15} aria-hidden className="text-muted" /> : <TagIcon size={15} aria-hidden className="text-muted" />}
                     <span className="truncate">{o.create ? `Create “${o.name}”` : o.name}</span></button></li>))}
             </ul>)}
         </span>
       ) : (
         <button type="button" id={id} onClick={() => setOpen(true)}
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-control border border-dashed border-line-strong px-2.5 text-xs text-muted hover:bg-paper-2 hover:text-ink">
-          <TagIcon size={13} aria-hidden />Add a tag</button>)}
+          <TagIcon size={15} aria-hidden />Add a tag</button>)}
     </div>
   );
 }

@@ -83,12 +83,12 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
                   checked={picked.has(i) && !decided} onChange={() => toggle(i)} />
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm leading-snug", a.done && "line-through")}>
-                    {a.done && <CircleCheck size={13} className="mr-1 inline text-ok" aria-label="done" />}{a.task}</p>
+                    {a.done && <CircleCheck size={15} className="mr-1 inline text-ok" aria-label="done" />}{a.task}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     {a.mine ? <Badge tone="ok">yours</Badge> : a.owner ? <Badge>{a.owner}</Badge> : <Badge>no owner</Badge>}
                     {a.due && <span title="As said in the meeting">“{a.due}”</span>}
                     {t !== null && <button className="inline-flex items-center gap-0.5 hover:text-ink" onClick={() => onSeek(t)}
-                      aria-label={`Play from ${a.said_at}`}><Play size={11} aria-hidden />{a.said_at}</button>}
+                      aria-label={`Play from ${a.said_at}`}><Play size={13} aria-hidden />{a.said_at}</button>}
                     {decided && <Badge tone="ink">{STATUS[a.status ?? ""] ?? (a.done ? "done" : a.status)}</Badge>}
                     {decided && a.status === "dismissed" && <button className="underline" onClick={async () => {
                       await run(() => api.patchAction(m.id, i, { status: "new" })); reload(); }}>undo</button>}
@@ -96,9 +96,9 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
                 </div>
                 {!decided && (
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <DateInput aria-label={`Date for ${a.task}`} value={w.d} className="h-7 w-36 py-0 text-xs"
+                    <DateInput aria-label={`Date for ${a.task}`} value={w.d} className="h-8 w-36 py-0 text-sm"
                       onChange={(e) => setDates((x) => ({ ...x, [i]: { ...w, d: e.target.value } }))} onBlur={() => void saveDate(i)} />
-                    <TimeInput aria-label={`Time for ${a.task}`} value={w.t} className="h-7 w-36 py-0 text-xs"
+                    <TimeInput aria-label={`Time for ${a.task}`} value={w.t} className="h-8 w-36 py-0 text-sm"
                       onChange={(e) => setDates((x) => ({ ...x, [i]: { ...w, t: e.target.value } }))} onBlur={() => void saveDate(i)} />
                     {a.due_date && a.due_exact === false && !a.due_user && <span className="text-xs text-muted">approximate</span>}
                   </div>
@@ -111,13 +111,13 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
       <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Do with the selected items">
         <span className="text-xs text-muted">{sel.length ? `${sel.length} selected:` : "Tick items, then:"}</span>
         <Button size="sm" variant="secondary" disabled={busy || !sel.length} onClick={() => void convert("task")}
-          title="A task on its date (today if it has none)"><CalendarPlus size={14} aria-hidden /> Make tasks</Button>
+          title="A task on its date (today if it has none)"><CalendarPlus size={16} aria-hidden /> Make tasks</Button>
         <Button size="sm" disabled={busy || !sel.length} onClick={() => void convert("reminder")}
-          title="A ping on its date and time (09:00 if no time)"><Bell size={14} aria-hidden /> Reminders</Button>
+          title="A ping on its date and time (09:00 if no time)"><Bell size={16} aria-hidden /> Reminders</Button>
         <Button size="sm" disabled={busy || !sel.length} onClick={() => void convert("park")}
-          title="Into Parked tangents, no date"><CircleParking size={14} aria-hidden /> Park</Button>
+          title="Into Parked tangents, no date"><CircleParking size={16} aria-hidden /> Park</Button>
         <Button size="sm" variant="ghost" disabled={busy || !sel.length} onClick={() => void dismiss()}>
-          <X size={14} aria-hidden /> Not for me</Button>
+          <X size={16} aria-hidden /> Not for me</Button>
       </div>
     </div>
   );

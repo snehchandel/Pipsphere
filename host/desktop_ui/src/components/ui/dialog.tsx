@@ -18,7 +18,7 @@ export function Dialog({ open, onOpenChange, title, description, children }: {
                 : <D.Description className="sr-only">{title}</D.Description>}
             </div>
             <D.Close aria-label="Close dialog" className="rounded-full p-1.5 text-muted hover:bg-paper-2">
-              <X size={18} />
+              <X size={20} />
             </D.Close>
           </div>
           {children}

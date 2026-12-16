@@ -62,7 +62,7 @@ export function undoDelete(key?: string) {
 /** Remove an item at once with an Undo. `key` is unique for the item ("task:<id>"); `commit` does the real delete. */
 export function deleteWithUndo(key: string, what: string, doDelete: () => Promise<unknown>) {
   if (pending.has(key)) return;
-  const id = toast(`Deleted ${what}`, { action: { label: "Undo", run: () => undoDelete(key) }, ms: 6500 });
+  const id = toast(what.startsWith("Deleted") ? what : `Deleted ${what}`, { action: { label: "Undo", run: () => undoDelete(key) }, ms: 6500 });
   const timer = window.setTimeout(() => { dismissToast(id); commit(key); }, 6500);
   pending.set(key, { commit: doDelete, toast: id, timer });
   undoStack.push(key);

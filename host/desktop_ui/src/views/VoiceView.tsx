@@ -76,7 +76,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
                 <span className="flex-1">{p.title}</span>
                 <Button size="sm" variant="ghost" aria-label={`Drop ${p.title}`}
                   onClick={() => onChange({ ...plan, parked: plan.parked.filter((_, j) => j !== i) })}>
-                  <Trash2 size={14} aria-hidden /></Button>
+                  <Trash2 size={16} aria-hidden /></Button>
               </li>
             ))}
           </ul>
@@ -122,12 +122,12 @@ export default function VoiceView() {
         meta={voice && DEVICE_VOICE.has(voice.status) ? DEVICE_VOICE_COPY[voice.status] : undefined}
         primary={plan && result && !busy
           ? <Button variant="primary" disabled={committed} onClick={() => void accept()}>
-            <CheckCheck size={14} aria-hidden /> {committed ? "Saved" : "Accept all"}</Button>
+            <CheckCheck size={16} aria-hidden /> {committed ? "Saved" : "Accept all"}</Button>
           : <Button variant="primary" disabled={busy || !text.trim()} onClick={() => void parse()}>
-            <Sparkles size={14} aria-hidden /> Break it down</Button>} />
+            <Sparkles size={16} aria-hidden /> Break it down</Button>} />
       <div className={cn("grid items-start gap-3", (busy || (plan && result)) && "lg:grid-cols-2")}>
         <Panel aria-label="Brain dump input">
-          <PanelHeader title="What's on your mind?" actions={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="accent"><Mic size={12} aria-hidden />
+          <PanelHeader title="What's on your mind?" actions={voice && DEVICE_VOICE.has(voice.status) ? <Badge tone="accent"><Mic size={14} aria-hidden />
             {DEVICE_VOICE_COPY[voice.status]}</Badge> : null} />
           <label htmlFor="dump-text" className="sr-only">Brain dump text</label>
           <Textarea id="dump-text" rows={6} value={text} onChange={(e) => setText(e.target.value)}
@@ -136,7 +136,7 @@ export default function VoiceView() {
             <Segmented label="What is it about?" value={activity} onChange={setActivity}
               options={ACTIVITIES.map(([id, label]) => ({ value: id, label }))} />
             {plan && result && !busy && <Button variant="secondary" size="sm" disabled={!text.trim()} onClick={() => void parse()}>
-              <Sparkles size={13} aria-hidden /> Break it down again</Button>}
+              <Sparkles size={15} aria-hidden /> Break it down again</Button>}
           </div>
           <PanelHeader id="recent-title" title="Recent sessions" count={sessions.length || undefined} className="mt-3" />
           {sessions.length === 0 ? <Empty>No sessions yet.</Empty> : (
@@ -155,7 +155,7 @@ export default function VoiceView() {
           <PanelHeader title="Parsed plan" actions={result && !busy && <Badge>{result.planner_mode}</Badge>} />
           {busy || !plan || !result ? (
             <div role="status" className="flex items-center gap-3 rounded-row bg-paper-2 px-3 py-3 text-sm">
-              <Loader2 size={16} aria-hidden className="shrink-0 animate-spin text-muted" />
+              <Loader2 size={18} aria-hidden className="shrink-0 animate-spin text-muted" />
               <p><span className="font-semibold">Kimi is reading your brain dump…</span> The plan appears here in about
                 20–40 seconds. Nothing is saved until you accept it.</p>
             </div>
@@ -166,7 +166,7 @@ export default function VoiceView() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => { setText(`${text}\n`); document.getElementById("dump-text")?.focus(); }}>Edit text</Button>
                 <Button variant="ghost" onClick={() => setText(`${text} — I mean: `)}>
-                  <HelpCircle size={16} aria-hidden /> Request clarification</Button>
+                  <HelpCircle size={18} aria-hidden /> Request clarification</Button>
               </div>
             </>
           )}

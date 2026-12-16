@@ -426,11 +426,11 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
     if (menu.type === "link") {
       const q = menu.query.trim().toLowerCase();
       const hits = pages.filter((p) => p.id !== pageId && (!q || p.title.toLowerCase().includes(q))).slice(0, 7);
-      const items: Item[] = hits.map((p) => ({ key: p.id, label: <><FileText size={14} aria-hidden className="text-muted" />{p.title}</>,
+      const items: Item[] = hits.map((p) => ({ key: p.id, label: <><FileText size={16} aria-hidden className="text-muted" />{p.title}</>,
         run: () => replace(`[[${p.title}]]`) }));
       if (q && !pages.some((p) => p.title.toLowerCase() === q)) {
         const title = menu.query.trim();
-        items.push({ key: "new", label: <><FilePlus2 size={14} aria-hidden className="text-muted" />New page “{title}”</>,
+        items.push({ key: "new", label: <><FilePlus2 size={16} aria-hidden className="text-muted" />New page “{title}”</>,
           hint: "inside this page", run: () => {
             replace(`[[${title}]]`);
             void notesApi.resolve(title, pageId).catch(() => undefined);
@@ -440,8 +440,8 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
     }
     return mentions.map((m) => ({
       key: `${m.kind}:${m.id}`, hint: m.date,
-      label: <>{m.kind === "task" ? <SquareCheck size={14} aria-hidden className="text-tint-task-sub" />
-        : <Bell size={14} aria-hidden className="text-tint-reminder-sub" />}{m.title}</>,
+      label: <>{m.kind === "task" ? <SquareCheck size={16} aria-hidden className="text-tint-task-sub" />
+        : <Bell size={16} aria-hidden className="text-tint-reminder-sub" />}{m.title}</>,
       run: () => replace(`[@${m.title.replace(/[[\]]/g, "")}](pip:${m.kind}/${m.id})`),
     }));
   };
@@ -643,7 +643,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
               onClick={() => patch(b.id, { checked: !b.checked })}
               className={cn("mt-[0.3em] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-inner",
                 b.checked ? "bg-ok text-on-accent" : "border border-line-strong hover:bg-paper-2")}>
-              {b.checked && <Check size={13} strokeWidth={3} aria-hidden />}</button>
+              {b.checked && <Check size={15} strokeWidth={3} aria-hidden />}</button>
             {body(b, b.checked ? "text-done line-through" : undefined)}
           </div>);
       case "quote":
@@ -651,7 +651,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       case "callout":
         return (
           <div className="flex gap-3 rounded-control bg-paper-2 px-4 py-3">
-            <Lightbulb size={18} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />{body(b)}</div>);
+            <Lightbulb size={20} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />{body(b)}</div>);
       case "divider":
         return (
           <div role="separator" tabIndex={0} data-edit={b.id} aria-label="Divider (Backspace removes it)"
@@ -676,7 +676,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
               <button type="button" aria-expanded={isOpen} aria-label={isOpen ? "Fold" : "Unfold"}
                 onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(b.id)) n.delete(b.id); else n.add(b.id); return n; })}
                 className="mt-[0.25em] flex h-5 w-5 shrink-0 items-center justify-center rounded-inner text-muted hover:bg-paper-2">
-                <ChevronRight size={15} aria-hidden className={cn("transition-transform", isOpen && "rotate-90")} /></button>
+                <ChevronRight size={18} aria-hidden className={cn("transition-transform", isOpen && "rotate-90")} /></button>
               {body(b)}
             </div>
             {isOpen && (
@@ -721,14 +721,14 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
         <button key={label} type="button" role="menuitem" disabled={off} onClick={() => { run(); setBlockMenu(null); }}
           className="block w-full rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2 disabled:opacity-40">{label}</button>))}
       <button type="button" role="menuitem" onClick={() => { insertAfter(i, { ...b, id: blank().id }); setBlockMenu(null); }}
-        className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2"><Copy size={13} aria-hidden />Duplicate</button>
+        className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2"><Copy size={15} aria-hidden />Duplicate</button>
       {b.body.trim() && b.kind !== "code" && !isItem(b.kind) && !SOLID_KINDS.includes(b.kind) && (["task", "reminder", "event"] as const).map((as) => (
         <button key={as} type="button" role="menuitem" onClick={() => { onPromote(b.body.trim(), as); setBlockMenu(null); }}
           className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs hover:bg-paper-2">
-          {as === "task" ? <SquareCheck size={13} aria-hidden /> : as === "reminder" ? <Bell size={13} aria-hidden /> : <CalendarPlus size={13} aria-hidden />}
+          {as === "task" ? <SquareCheck size={15} aria-hidden /> : as === "reminder" ? <Bell size={15} aria-hidden /> : <CalendarPlus size={15} aria-hidden />}
           Make {as === "event" ? "a calendar item" : `a ${as}`}</button>))}
       <button type="button" role="menuitem" onClick={() => { remove(i); setBlockMenu(null); }}
-        className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs text-danger hover:bg-danger-soft"><Trash2 size={13} aria-hidden />Delete</button>
+        className="flex w-full items-center gap-2 rounded-row px-2 py-1 text-left text-xs text-danger hover:bg-danger-soft"><Trash2 size={15} aria-hidden />Delete</button>
     </div>
   );
 
@@ -766,13 +766,13 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
           <span className="absolute left-0 top-0.5 flex gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
             <button type="button" aria-label="Add a block below" title="Add a block below"
               onClick={() => insertAfter(i, blank())} className="flex h-6 w-6 items-center justify-center rounded-control text-muted hover:bg-paper-2">
-              <Plus size={15} aria-hidden /></button>
+              <Plus size={18} aria-hidden /></button>
             <button type="button" draggable aria-label="Drag to move, click for options" title="Drag to move, click for options"
               aria-haspopup="menu" aria-expanded={blockMenu === b.id}
               onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", b.id); setDragId(b.id); setBlockMenu(null); }}
               onClick={() => setBlockMenu((m) => (m === b.id ? null : b.id))}
               className="flex h-6 w-5 cursor-grab items-center justify-center rounded-control text-muted hover:bg-paper-2">
-              <GripVertical size={15} aria-hidden /></button>
+              <GripVertical size={18} aria-hidden /></button>
           </span>
           {blockMenu === b.id && blockMenuFor(b, i)}
           <div className="min-w-0 flex-1">{content(b, i)}</div>

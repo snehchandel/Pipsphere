@@ -31,7 +31,7 @@ export function conversationText(title: string, lines: ChatLine[]) {
 function Corrections({ items }: { items: AskCorrection[] }) {
   return (
     <p className="text-xs text-muted" aria-label="Spelling the search corrected">
-      <SpellCheck size={12} aria-hidden className="mr-1 inline-block align-[-2px]" />
+      <SpellCheck size={14} aria-hidden className="mr-1 inline-block align-[-2px]" />
       Read {items.map((c, i) => (
         <span key={c.typed}>{i > 0 && " · "}“<s>{c.typed}</s>” as <span className="font-semibold text-ink">{c.used}</span></span>))}
       {" "}- not what you meant? Ask again with the right spelling, or type @ to pick a person or meeting.
@@ -58,7 +58,7 @@ function CopyButton({ text, label, title }: { text: string; label?: string; titl
   return (
     <Button size="sm" variant="ghost" aria-label={title} title={title} disabled={!text}
       onClick={async () => { if (await copyText(text)) { setDone(true); window.setTimeout(() => setDone(false), 1600); } }}>
-      {done ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}{label && <> {done ? "Copied" : label}</>}
+      {done ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}{label && <> {done ? "Copied" : label}</>}
     </Button>
   );
 }
@@ -85,15 +85,15 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
     <section aria-label="Ask your meetings" className="flex h-[calc(100vh-40px)] min-h-[420px] flex-col rounded-2xl bg-surface shadow-card">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <Button size="sm" variant="ghost" onClick={onBack} title="Back to the meetings">
-          <ArrowLeft size={14} aria-hidden /> Meetings</Button>
+          <ArrowLeft size={16} aria-hidden /> Meetings</Button>
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 truncate text-lg font-extrabold" title={title}>
-            <MessagesSquare size={17} aria-hidden className="shrink-0" /> <span className="truncate">{title}</span></h2>
+            <MessagesSquare size={20} aria-hidden className="shrink-0" /> <span className="truncate">{title}</span></h2>
           <p className="truncate text-xs text-muted">Across all your meetings · kept under Recent</p>
         </div>
         {n > 0 && <CopyButton text={conversationText(title, lines)} label="Copy conversation" title="Copy the whole conversation" />}
         {n > 0 && <Button size="sm" variant="ghost" disabled={busy} onClick={onNew} title="Start a new conversation (this one stays under Recent)">
-          <RotateCcw size={13} aria-hidden /> New conversation</Button>}
+          <RotateCcw size={15} aria-hidden /> New conversation</Button>}
       </header>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
@@ -126,7 +126,7 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
             <p className="max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-sm text-ink">{pending.q}</p>
           </div>
           {error ? <p role="alert" className="max-w-[92%] rounded-2xl rounded-bl-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
-            : <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />
+            : <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden />
               {pending.engine === "kimi" ? "Kimi is reading the meetings…" : "Answering on this PC… (up to a minute)"}</p>}
         </div>}
         <div ref={end} />
@@ -148,9 +148,9 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
           </div>
           <div className="flex flex-col gap-1">
             <Button size="sm" variant="secondary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title="Answer on this PC">
-              <Cpu size={12} aria-hidden /> Ask</Button>
+              <Cpu size={14} aria-hidden /> Ask</Button>
             <Button size="sm" variant="ghost" disabled={busy || q.trim().length < 3} onClick={() => send("kimi")} title="Ask Kimi instead: it reads the relevant meetings whole (uses your AI budget)">
-              <Sparkles size={12} aria-hidden /> Kimi</Button>
+              <Sparkles size={14} aria-hidden /> Kimi</Button>
           </div>
         </div>
       </footer>

@@ -13,6 +13,8 @@ import { Empty, Input, Label, Textarea } from "../components/ui/primitives";
 import { ListRow } from "../components/ui/listrow";
 import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 import { deleteWithUndo, usePendingDeletes } from "../lib/toast";
+import { MeetingPill } from "../components/ui/pill";
+import { useMeetingSources } from "../lib/meetingSources";
 import { meetingHref } from "../lib/links";
 import { shortDay } from "../lib/taskView";
 import { cn, todayIso } from "../lib/utils";
@@ -63,6 +65,7 @@ function ReminderRow({ r, picked, folder, onOpen, showDay, lit = false }: {
   r: Reminder; picked: boolean; folder?: string; onOpen: () => void; showDay: boolean; lit?: boolean;
 }) {
   const { run } = useLive();
+  const sources = useMeetingSources();
   const nav = useNavigate();
   const done = !!r.done;
   const meeting = meetingOf(r);
@@ -71,6 +74,7 @@ function ReminderRow({ r, picked, folder, onOpen, showDay, lit = false }: {
     if (t) nav(`/tasks?open=${t.task_id}`);
   };
   const overdue = !done && localDate(r.due_utc) < todayIso();
+  const srcMeeting = !!sources[r.id];
   return (
     <ListRow data-testid="reminder-row" selected={picked} lit={lit} done={done}
       check={<KindCheck kind="reminder" checked={done} label={done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
@@ -78,10 +82,11 @@ function ReminderRow({ r, picked, folder, onOpen, showDay, lit = false }: {
       title={<>{r.title}{r.note && <span className="ml-2 text-xs font-normal text-muted">{r.note.split("\n")[0]}</span>}</>}
       titleText={r.note ? `${r.title}\n${r.note}` : r.title} onOpen={onOpen}
       tags={r.tags?.map((t) => t.name)}
-      icons={[!!meeting && { icon: Users, label: `From the meeting ${meeting}` }, !!folder && { icon: FolderIcon, label: `Folder: ${folder}` }]}
+      icons={[!!meeting && !srcMeeting && { icon: Users, label: `From the meeting ${meeting}` }, !!folder && { icon: FolderIcon, label: `Folder: ${folder}` }]}
+      pills={<MeetingPill id={r.id} />}
       time={`${showDay ? `${shortDay(localDate(r.due_utc))} ` : ""}${clock(r.due_utc)}`} timeTone={overdue ? "danger" : undefined}
       actions={!done ? <IconButton label={`Make ${r.title} a task`} title="Make it a task on its day (the reminder is removed)"
-        onClick={() => void toTask()}><ListChecks size={14} aria-hidden /></IconButton> : undefined} />
+        onClick={() => void toTask()}><ListChecks size={16} aria-hidden /></IconButton> : undefined} />
   );
 }
 
@@ -122,7 +127,7 @@ function NewReminder({ folders, allTags, onMade, onCancel }: {
           placeholder="Details, what to bring…" /></div>
       <div><Label htmlFor="nr-tags">Tags</Label><TagEditor id="nr-tags" value={tags} onChange={setTags} all={allTags} /></div>
       <div><Label htmlFor="nr-folder">Folder</Label><FolderSelect id="nr-folder" value={folder} folders={folders} onChange={setFolder} /></div>
-      <Button type="submit" variant="secondary" className="w-full" disabled={!title.trim()}><Plus size={16} aria-hidden /> Create reminder</Button>
+      <Button type="submit" variant="secondary" className="w-full" disabled={!title.trim()}><Plus size={18} aria-hidden /> Create reminder</Button>
     </form>
   );
 }
@@ -142,7 +147,7 @@ function ReminderEditor({ r, folders, allTags, onClose }: { r: Reminder; folders
         <h2 className="min-w-0 flex-1 text-lg font-bold leading-snug">
           <EditableText value={r.title} label="Reminder name" maxLength={64} className="px-1"
             onSave={(v) => void run(() => api.patchReminder(r.id, { title: v }))} /></h2>
-        <Button size="icon" variant="ghost" aria-label="Close the reminder" title="Close" onClick={onClose}><X size={16} aria-hidden /></Button>
+        <Button size="icon" variant="ghost" aria-label="Close the reminder" title="Close" onClick={onClose}><X size={18} aria-hidden /></Button>
       </div>
       <div className="-mt-2 flex flex-wrap items-center gap-1.5 px-1">
         <Pill kind="reminder" />
@@ -151,11 +156,11 @@ function ReminderEditor({ r, folders, allTags, onClose }: { r: Reminder; folders
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={done ? "outline" : "secondary"} onClick={() => void run(() => api.patchReminder(r.id, { done: !done }))}>
-          <Check size={14} aria-hidden /> {done ? "Mark not done" : "Mark done"}</Button>
+          <Check size={16} aria-hidden /> {done ? "Mark not done" : "Mark done"}</Button>
         {!done && <Button size="sm" title="It becomes a task on its day (the reminder is removed)" onClick={async () => {
           const t = await run(() => api.reminderToTask(r.id, false));
           if (t) nav(`/tasks?open=${t.task_id}`);
-        }}><ListChecks size={14} aria-hidden /> Make it a task</Button>}
+        }}><ListChecks size={16} aria-hidden /> Make it a task</Button>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div><Label htmlFor="re-date">Date</Label>
@@ -178,7 +183,7 @@ function ReminderEditor({ r, folders, allTags, onClose }: { r: Reminder; folders
         <Button size="sm" variant="ghost" className="text-muted hover:text-danger" onClick={() => {
           deleteWithUndo(`reminder:${r.id}`, `Deleted “${r.title}”`, () => run(() => api.deleteReminder(r.id)));
           onClose();
-        }}><Trash2 size={14} aria-hidden /> Delete</Button>
+        }}><Trash2 size={16} aria-hidden /> Delete</Button>
       </div>
     </div>
   );

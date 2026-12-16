@@ -76,9 +76,9 @@ export function StepList({ task, activeId, compact = false }: { task: Task; acti
               }}
               className={cn("group flex items-center rounded-xl border py-2", compact ? "gap-2 px-2.5" : "gap-3 px-3",
                 active ? "border-ok-line bg-ok-soft" : "border-line bg-surface/60")}>
-              {done ? <Check size={18} className="shrink-0 text-ok opacity-60" aria-label="Completed" />
-                : active ? <CircleDot size={18} className="shrink-0 text-timer" aria-label="Current step" />
-                : <Circle size={18} className="shrink-0 text-muted" aria-label="Pending" />}
+              {done ? <Check size={20} className="shrink-0 text-ok opacity-60" aria-label="Completed" />
+                : active ? <CircleDot size={20} className="shrink-0 text-timer" aria-label="Current step" />
+                : <Circle size={20} className="shrink-0 text-muted" aria-label="Pending" />}
               <span className={cn("flex min-w-0 flex-1 text-sm", done && "text-done line-through")}>
                 <EditableText value={s.title} label="Step name" className={cn("px-1 py-0.5", done && "text-done line-through")}
                   onSave={(v) => void run(() => api.renameStep(s.id, v))} />
@@ -86,7 +86,7 @@ export function StepList({ task, activeId, compact = false }: { task: Task; acti
               {done && (
                 <Button size="sm" variant="ghost" className="h-7 text-accent-ink" title="Not quite done? Make it the current step again"
                   aria-label={`Redo ${s.title}`} onClick={() => run(() => api.redoStep(s.id))}>
-                  <RotateCcw size={14} aria-hidden />{!compact && "Redo"}</Button>
+                  <RotateCcw size={16} aria-hidden />{!compact && "Redo"}</Button>
               )}
               {done ? <span className="tabular font-mono text-xs text-muted opacity-60">{s.duration_min} min</span> : (
                 <label className="flex items-center gap-1 text-xs text-muted" title="Minutes for this step">
@@ -101,17 +101,17 @@ export function StepList({ task, activeId, compact = false }: { task: Task; acti
               <span className={cn("flex items-center", compact && "hidden group-focus-within:flex group-hover:flex")}>
               {!done && !active && (
                 <Button size="sm" variant="ghost" className={cn(compact && "w-7 px-0")} aria-label={`Complete ${s.title}`}
-                  onClick={() => run(() => api.completeStep(s.id))}><Check size={14} aria-hidden /></Button>
+                  onClick={() => run(() => api.completeStep(s.id))}><Check size={16} aria-hidden /></Button>
               )}
               {!compact && <Button size="sm" variant="ghost" aria-label={`Move ${s.title} up`} disabled={i === 0}
-                onClick={() => move(i, -1)}><ArrowUp size={14} aria-hidden /></Button>}
+                onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden /></Button>}
               {!compact && <Button size="sm" variant="ghost" aria-label={`Move ${s.title} down`} disabled={i === task.steps.length - 1}
-                onClick={() => move(i, 1)}><ArrowDown size={14} aria-hidden /></Button>}
+                onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden /></Button>}
               <Button size="sm" variant="ghost" aria-label={`Remove ${s.title}`} disabled={task.steps.length <= 1}
                 title={task.steps.length <= 1 ? "A task keeps at least one step" : "Remove this step"}
                 className={cn("text-muted hover:text-danger", compact && "w-7 px-0")}
                 onClick={() => run(() => api.removeStep(s.id))}>
-                <Trash2 size={14} aria-hidden /></Button>
+                <Trash2 size={16} aria-hidden /></Button>
               </span>
             </li>
           );
@@ -119,7 +119,7 @@ export function StepList({ task, activeId, compact = false }: { task: Task; acti
       </ol>
       <form className="mt-2 flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-3 py-1.5"
         onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <Plus size={18} className="shrink-0 text-muted" aria-hidden />
+        <Plus size={20} className="shrink-0 text-muted" aria-hidden />
         <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={120} placeholder="Add a step"
           aria-label="New step name" className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink placeholder:text-muted focus:outline-none" />
         <label className="flex items-center gap-1 text-xs text-muted">

@@ -35,7 +35,7 @@ export function TableBlock({ id, rows, onChange }: { id: string; rows: string[][
                     {r === 0 && width > 1 && (
                       <button type="button" aria-label={`Remove column ${c + 1}`} title="Remove this column" onClick={() => dropCol(c)}
                         className="absolute -top-3 left-1/2 z-10 hidden h-5 w-5 -translate-x-1/2 place-items-center rounded-full bg-surface text-muted
-                          shadow-card ring-1 ring-line hover:text-danger group-hover/table:grid"><X size={11} aria-hidden /></button>)}
+                          shadow-card ring-1 ring-line hover:text-danger group-hover/table:grid"><X size={13} aria-hidden /></button>)}
                     <input data-cell={`${r}:${c}`} {...(r === 0 && c === 0 ? { "data-edit": id } : {})} value={cell}
                       aria-label={r === 0 ? `Header ${c + 1}` : `Row ${r}, column ${c + 1}`}
                       placeholder={r === 0 ? `Column ${c + 1}` : ""} onChange={(e) => set(r, c, e.target.value)} onKeyDown={(e) => key(e, r, c)}
@@ -45,7 +45,7 @@ export function TableBlock({ id, rows, onChange }: { id: string; rows: string[][
                   {rows.length > 1 && (
                     <button type="button" aria-label={`Remove row ${r + 1}`} title="Remove this row" onClick={() => dropRow(r)}
                       className="-mr-7 ml-1 hidden h-5 w-5 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-danger group-hover/row:grid">
-                      <X size={11} aria-hidden /></button>)}
+                      <X size={13} aria-hidden /></button>)}
                 </td>
               </tr>))}
           </tbody>
@@ -53,10 +53,10 @@ export function TableBlock({ id, rows, onChange }: { id: string; rows: string[][
       </div>
       <button type="button" onClick={() => addCol()} aria-label="Add a column" title="Add a column"
         className="absolute right-0 top-0 bottom-7 grid w-6 place-items-center rounded-row text-muted opacity-0 transition-opacity hover:bg-paper-2
-          hover:text-ink focus-visible:opacity-100 group-hover/table:opacity-100"><Plus size={14} aria-hidden /></button>
+          hover:text-ink focus-visible:opacity-100 group-hover/table:opacity-100"><Plus size={16} aria-hidden /></button>
       <button type="button" onClick={() => addRow()} aria-label="Add a row" title="Add a row"
         className="absolute inset-x-0 bottom-0 mr-8 grid h-6 place-items-center rounded-row text-muted opacity-0 transition-opacity hover:bg-paper-2
-          hover:text-ink focus-visible:opacity-100 group-hover/table:opacity-100"><Plus size={14} aria-hidden /></button>
+          hover:text-ink focus-visible:opacity-100 group-hover/table:opacity-100"><Plus size={16} aria-hidden /></button>
     </div>
   );
 }

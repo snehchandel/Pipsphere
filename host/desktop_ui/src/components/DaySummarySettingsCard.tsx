@@ -37,7 +37,7 @@ export function DaySummarySettingsCard() {
   return (
     <Card aria-label="Day summary">
       <CardTitle aside={<Badge tone="neutral">{kokoroVoice ? "Kokoro" : "Piper"}</Badge>}>
-        <span className="inline-flex items-center gap-2"><Sunset size={16} aria-hidden /> Day summary</span></CardTitle>
+        <span className="inline-flex items-center gap-2"><Sunset size={18} aria-hidden /> Day summary</span></CardTitle>
       <p className="mb-3 text-sm text-muted">PIP reads your day and tomorrow out loud, then asks about each action item
         from today&apos;s meetings. Everything runs on this PC: the voice, the listening and the reminders.</p>
       <div className="mb-3 grid gap-3 sm:grid-cols-2">
@@ -73,13 +73,13 @@ export function DaySummarySettingsCard() {
             : <>Kokoro&apos;s voice files are a one-time {k.size_mb} MB download (GitHub). Until then Piper speaks.
               <Button size="sm" variant="secondary" className="ml-2" onClick={async () => {
                 const r = await run(() => api.downloadKokoro()); if (r) setV({ ...v, kokoro: r }); }}>
-                <Download size={13} aria-hidden /> Download</Button></>}
+                <Download size={15} aria-hidden /> Download</Button></>}
           {k.error && <p role="alert" className="mt-1 text-danger">{k.error}</p>}
         </div>
       )}
       <Button size="sm" disabled={!playable} onClick={() => {
         if (audio.current) { audio.current.src = api.sampleVoiceUrl(cfg.voice); void audio.current.play(); } }}>
-        <Volume2 size={14} aria-hidden /> Hear this voice</Button>
+        <Volume2 size={16} aria-hidden /> Hear this voice</Button>
       <audio ref={audio} className="hidden" />
     </Card>
   );

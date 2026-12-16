@@ -24,7 +24,7 @@ export function Menu({ label, items, className, align = "left" }: {
   return (
     <div ref={box} className={cn("relative", className)}>
       <Button size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {label} <ChevronDown size={13} aria-hidden /></Button>
+        {label} <ChevronDown size={15} aria-hidden /></Button>
       {open && (
         <div role="menu" className={cn("absolute z-30 mt-1 min-w-48 rounded-xl bg-surface p-1 shadow-raised",
           align === "right" ? "right-0" : "left-0")}>

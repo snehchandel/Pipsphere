@@ -196,6 +196,8 @@ export const api = {
   meetingMentions: () => req<MentionList>("GET", "/meetings/mentions"),
   meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
+  /** item id -> the meeting it came from (ADR-071): every list shows a clickable pill naming it. */
+  meetingSources: () => req<{ items: Record<string, { meeting_id: string; title: string; kind: string }> }>("GET", "/meetings/sources"),
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
   cleanTranscripts: () => req<{ lines_changed: number; lines_removed: number }>("POST", "/meetings/clean-transcripts"),
   meetingSettings: () => req<MeetingSettings>("GET", "/settings/meetings"),

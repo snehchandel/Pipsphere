@@ -32,7 +32,7 @@ export function ConnectionCard() {
       <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
         <dt className="text-muted">PIP is on</dt>
         <dd className="flex items-center gap-1.5 font-semibold">
-          {n?.linked && state === "UP" ? <Wifi size={14} aria-hidden /> : <WifiOff size={14} aria-hidden />}
+          {n?.linked && state === "UP" ? <Wifi size={16} aria-hidden /> : <WifiOff size={16} aria-hidden />}
           {!n?.linked ? (w.ssid ? `Unknown right now (last seen on ${w.ssid})` : "Unknown right now")
             : state === "UP" ? w.ssid : state === "CONNECTING" ? `Joining ${w.ssid}…` : state === "FAILED"
             ? `Can't join ${w.ssid} (check the password)` : w.configured === false ? "No Wi-Fi yet" : String(state)}</dd>
@@ -45,7 +45,7 @@ export function ConnectionCard() {
               <button type="button" aria-label={`Forget ${x}`} title={`Forget ${x}`} disabled={busy || !n?.linked}
                 className="text-muted hover:text-ink disabled:opacity-40"
                 onClick={async () => { setBusy(true); const r = await run(() => api.forgetWifi(x)); setBusy(false); if (r) setN(r); }}>
-                <X size={12} aria-hidden /></button></li>))}</ul></dd></>}
+                <X size={14} aria-hidden /></button></li>))}</ul></dd></>}
       </dl>
 
       <form className="space-y-2 border-t border-line pt-3" onSubmit={async (e) => {
@@ -125,7 +125,7 @@ function NearbyNetworks({ selected, hotspot, onPick }: { selected: string; hotsp
       <div className="flex items-center justify-between gap-2">
         <Label>Nearby networks</Label>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void look()}>
-          <RefreshCw size={13} aria-hidden className={busy ? "animate-spin" : ""} /> {busy ? "Looking…" : "Look again"}</Button>
+          <RefreshCw size={15} aria-hidden className={busy ? "animate-spin" : ""} /> {busy ? "Looking…" : "Look again"}</Button>
       </div>
       {hotspot && <p className="text-xs text-muted">An iPhone hotspot only shows up while its <b>Personal Hotspot</b> screen is open:
         open it, then press <b>Look again</b>.</p>}
@@ -137,7 +137,7 @@ function NearbyNetworks({ selected, hotspot, onPick }: { selected: string; hotsp
               title={x.pip_ok ? `Use ${x.ssid}` : "5 GHz only: PIP's Wi-Fi works on 2.4 GHz"}
               aria-pressed={selected === x.ssid}
               className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-sm disabled:opacity-45 ${selected === x.ssid ? "border-accent bg-accent-soft text-accent-ink" : "border-line hover:bg-paper-2"}`}>
-              <span className="flex min-w-0 items-center gap-1.5"><Wifi size={14} aria-hidden className="shrink-0" />
+              <span className="flex min-w-0 items-center gap-1.5"><Wifi size={16} aria-hidden className="shrink-0" />
                 <span className="truncate font-semibold">{x.ssid}</span></span>
               <span className="shrink-0 text-xs text-muted">{x.pip_ok ? "" : "5 GHz only · "}{bars(x.signal)}{x.secured ? "" : " · open"}</span>
             </button></li>))}
@@ -247,7 +247,7 @@ export function AwayCard({ onGuide }: { onGuide?: () => void } = {}) {
   return (
     <Card aria-label="Away from home">
       <CardTitle aside={<Badge tone={tone}>{health?.device_transport === "WIFI_AWAY" ? "Linked" : a.enabled ? "On" : "Off"}</Badge>}>
-        <span className="inline-flex items-center gap-1.5"><Globe size={15} aria-hidden /> Away from home</span></CardTitle>
+        <span className="inline-flex items-center gap-1.5"><Globe size={18} aria-hidden /> Away from home</span></CardTitle>
       {a.enabled && <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
         <dt className="text-muted">This PC</dt>
         <dd className="font-semibold">{pcState}</dd>
@@ -330,7 +330,7 @@ export function FirmwareCard() {
               {!newer && <Badge tone="ok">installed</Badge>}
               <Button size="sm" variant={newer ? "primary" : "outline"} className="ml-auto" disabled={running || !f?.linked}
                 onClick={async () => { const r = await run(() => api.updateFirmware(k)); if (r) setF(r); }}>
-                <RefreshCw size={14} aria-hidden /> {newer ? "Update PIP" : "Reinstall"}</Button>
+                <RefreshCw size={16} aria-hidden /> {newer ? "Update PIP" : "Reinstall"}</Button>
             </li>);
         })}
         {options.length === 0 && <li className="text-sm text-muted">No firmware image found. Upload a pip_firmware.bin below.</li>}
@@ -338,7 +338,7 @@ export function FirmwareCard() {
       {f && f.status.state !== "IDLE" && (
         <div className="mb-3" role="status">
           <div className="h-2.5 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-accent" style={{ width: `${f.status.progress}%` }} /></div>
-          <p className="mt-1 flex items-center gap-1 text-xs">{f.status.state === "DONE" && <CheckCircle2 size={13} className="text-ok" aria-hidden />}
+          <p className="mt-1 flex items-center gap-1 text-xs">{f.status.state === "DONE" && <CheckCircle2 size={15} className="text-ok" aria-hidden />}
             {f.status.message}</p>
         </div>
       )}
@@ -349,7 +349,7 @@ export function FirmwareCard() {
         if (r) setF(r);
         e.target.value = "";
       }} />
-      <Button size="sm" disabled={running} onClick={() => file.current?.click()}><CloudUpload size={14} aria-hidden /> Upload .bin</Button>
+      <Button size="sm" disabled={running} onClick={() => file.current?.click()}><CloudUpload size={16} aria-hidden /> Upload .bin</Button>
       <p className="mt-2 text-xs text-muted">Works over USB or Wi-Fi (about 10-20 s). PIP checks the image, restarts into it, and goes back to the
         previous version by itself if the new one doesn't start properly.</p>
     </Card>
@@ -371,7 +371,7 @@ export function DayEndCard() {
   return (
     <Card aria-label="End of day">
       <CardTitle aside={<Badge tone={d.enabled ? "ok" : "neutral"}>{d.enabled ? `Ends ${d.end}` : "Off"}</Badge>}>
-        <span className="inline-flex items-center gap-1.5"><Moon size={15} aria-hidden /> End of day</span></CardTitle>
+        <span className="inline-flex items-center gap-1.5"><Moon size={18} aria-hidden /> End of day</span></CardTitle>
       <div className="mb-3 flex items-center gap-2 text-sm">
         <Checkbox id="day-end-on" checked={d.enabled} disabled={same}
           onChange={(checked: boolean) => void save(checked)} />
@@ -417,7 +417,7 @@ export function WakeWordCard() {
           setTest("Testing…");
           const r = await run(() => api.testWake());
           setTest(r ? (r.detected ? `PIP recognised "${r.phrase}"` : `PIP did not react to "${r.phrase}"`) : null);
-        }}><Mic size={14} aria-hidden /> Test</Button>
+        }}><Mic size={16} aria-hidden /> Test</Button>
       </div>
       {test && <p className="mt-2 text-xs" role="status">{test}</p>}
       <p className="mt-2 text-xs text-muted">Runs entirely on PIP: the microphone audio never leaves the device until it hears the word.

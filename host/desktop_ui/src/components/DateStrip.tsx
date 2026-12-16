@@ -27,8 +27,16 @@ function stripDays(today: string, selected: string): string[] {
   return out;
 }
 
-export function DateStrip({ selected, onSelect, busy }: {
-  selected: string; onSelect: (iso: string) => void; busy?: (iso: string) => boolean;
+/** What is open on a day, by kind: the strip draws it as a small stacked column under the date (ADR-071). */
+export type DayLoad = { task: number; reminder: number; meeting: number; event: number; alarm: number };
+const LOAD_ORDER: (keyof DayLoad)[] = ["event", "meeting", "alarm", "reminder", "task"];
+const LOAD_COLOR: Record<keyof DayLoad, string> = {
+  task: "bg-kind-task", reminder: "bg-kind-reminder", meeting: "bg-kind-meeting", event: "bg-kind-event", alarm: "bg-kind-alarm",
+};
+const LOAD_MAX = 6; // a full column = 6 or more open items
+
+export function DateStrip({ selected, onSelect, load }: {
+  selected: string; onSelect: (iso: string) => void; load?: (iso: string) => DayLoad;
 }) {
   const today = todayIso();
   const days = useMemo(() => stripDays(today, selected), [today, selected]);
@@ -59,47 +67,51 @@ export function DateStrip({ selected, onSelect, busy }: {
   }, []);
 
   const sel = dateOf(selected);
-  // one 32 px line (DESIGN v3 §8 Today): month + arrows, then the days; today is red text with a 2 px underline,
-  // the chosen day the one selected style, a dot under days with something open
+  // month + arrows, then the days (ADR-071): weekday over a large date, today red with an underline, the chosen day
+  // the one selected style, and under each date a small column whose height is how much is open, coloured by kind
   return (
-    <div className="flex h-8 min-w-0 items-center gap-1">
-      <p className="w-28 shrink-0 truncate text-sm font-semibold text-ink">
+    <div className="flex min-w-0 items-center gap-1.5">
+      <p className="w-32 shrink-0 truncate text-lg font-bold tracking-tight text-ink">
         {sel.toLocaleDateString([], { month: "long", year: "numeric" })}</p>
       <button type="button" className={navBtn} aria-label="A week back" title="A week back"
-        onClick={() => onSelect(shiftIso(selected, -7))}><ChevronLeft size={15} aria-hidden /></button>
+        onClick={() => onSelect(shiftIso(selected, -7))}><ChevronLeft size={20} aria-hidden /></button>
       <div ref={strip} role="listbox" aria-label="Choose a day"
-        className="relative flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
+        className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
           [mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]">
         {days.map((iso) => {
           const d = dateOf(iso);
           const isToday = iso === today;
           const isSel = iso === selected;
           const wd = d.toLocaleDateString([], { weekday: "short" }).slice(0, 2);
+          const l = load?.(iso);
+          const total = l ? LOAD_ORDER.reduce((n, k) => n + l[k], 0) : 0;
           return (
             <button key={iso} data-iso={iso} type="button" role="option" aria-selected={isSel}
-              aria-label={`${d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${isToday ? ", today" : ""}`}
+              aria-label={`${d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}${isToday ? ", today" : ""}${total ? `, ${total} open` : ""}`}
               title={d.getDate() === 1 ? d.toLocaleDateString([], { month: "long" }) : undefined}
               onClick={() => onSelect(iso)}
-              className={cn("relative flex h-8 w-12 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-control text-center",
-                isSel ? "bg-accent-soft text-ink" : "hover:bg-paper-2", isToday ? "text-today" : !isSel && "text-ink-2",
+              className={cn("relative flex h-[68px] w-14 shrink-0 cursor-pointer flex-col items-center justify-start gap-0.5 rounded-row pt-1.5 text-center transition-colors",
+                isSel ? "bg-accent-soft text-ink shadow-[inset_0_0_0_1px_var(--color-accent-line)]" : "hover:bg-paper-2", isToday ? "text-today" : !isSel && "text-ink-2",
                 d.getDate() === 1 && "border-l border-line-strong")}>
-              <span className={cn("text-2xs", isToday ? "text-today" : "text-muted")}>{wd}</span>
-              <span className={cn("tabular font-mono text-sm", isToday ? "font-bold underline decoration-2 underline-offset-[5px]" : "font-medium")}>{d.getDate()}</span>
-              <span aria-hidden className={cn("absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full",
-                busy?.(iso) ? "bg-muted" : "bg-transparent")} />
+              <span className={cn("text-2xs font-semibold uppercase tracking-wide", isToday ? "text-today" : "text-muted")}>{wd}</span>
+              <span className={cn("tabular text-xl leading-none", isToday ? "font-extrabold underline decoration-2 underline-offset-[5px]" : isSel ? "font-bold" : "font-semibold")}>{d.getDate()}</span>
+              <span aria-hidden className="mt-auto mb-1.5 flex h-[18px] w-2 flex-col-reverse gap-px overflow-hidden rounded-full bg-line/70">
+                {l && LOAD_ORDER.map((k) => l[k] > 0 && (
+                  <span key={k} className={cn("w-full shrink-0", LOAD_COLOR[k])} style={{ height: `${(Math.min(l[k], LOAD_MAX) / LOAD_MAX) * 100}%` }} />))}
+              </span>
             </button>);
         })}
       </div>
       <button type="button" className={navBtn} aria-label="A week on" title="A week on"
-        onClick={() => onSelect(shiftIso(selected, 7))}><ChevronRight size={15} aria-hidden /></button>
+        onClick={() => onSelect(shiftIso(selected, 7))}><ChevronRight size={20} aria-hidden /></button>
       <button type="button" disabled={selected === today} onClick={() => onSelect(today)}
-        className={cn(navBtn, "w-auto px-2 text-xs font-semibold disabled:opacity-45 disabled:hover:bg-transparent")}>Today</button>
+        className={cn(navBtn, "w-auto px-3 text-sm font-semibold disabled:opacity-45 disabled:hover:bg-transparent")}>Today</button>
       <MonthPicker selected={selected} onSelect={onSelect} />
     </div>
   );
 }
 
-const navBtn = "grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-control text-ink-2 hover:bg-paper-2 hover:text-ink";
+const navBtn = "grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-control text-ink-2 hover:bg-paper-2 hover:text-ink";
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 /** A month calendar in a popover, Monday first like the Calendar page, for jumping to any date. */
@@ -131,17 +143,17 @@ function MonthPicker({ selected, onSelect }: { selected: string; onSelect: (iso:
     <div ref={box} className="relative">
       <button type="button" aria-label="Pick a date" title="Pick a date" aria-expanded={open} aria-haspopup="dialog"
         onClick={() => { setMonth(selected.slice(0, 7)); setOpen((o) => !o); }}
-        className={cn(navBtn, open && "bg-paper-2 text-ink")}><CalendarDays size={15} aria-hidden /></button>
+        className={cn(navBtn, open && "bg-paper-2 text-ink")}><CalendarDays size={18} aria-hidden /></button>
       {open && (
         <div role="dialog" aria-label="Pick a date"
           className="absolute right-0 top-full z-30 mt-1 w-64 rounded-row border border-line bg-surface p-2 shadow-raised">
           <div className="mb-2 flex items-center">
             <button type="button" className={navBtn} aria-label="Previous month" onClick={() => moveMonth(-1)}>
-              <ChevronLeft size={17} aria-hidden /></button>
+              <ChevronLeft size={20} aria-hidden /></button>
             <p className="flex-1 text-center text-sm font-bold text-ink">
               {first.toLocaleDateString([], { month: "long", year: "numeric" })}</p>
             <button type="button" className={navBtn} aria-label="Next month" onClick={() => moveMonth(1)}>
-              <ChevronRight size={17} aria-hidden /></button>
+              <ChevronRight size={20} aria-hidden /></button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center">
             {WEEKDAYS.map((w) => <span key={w} className="pb-1 text-xs font-semibold text-muted">{w}</span>)}

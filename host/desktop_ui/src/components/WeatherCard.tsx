@@ -24,7 +24,7 @@ export function WeatherCard() {
   const insideHum = state?.device.telemetry?.indoor_hum as number | undefined;
   return (
     <Card aria-label="Weather">
-      <CardTitle><span className="inline-flex items-center gap-2"><CloudSun size={16} aria-hidden /> Temperature & weather</span></CardTitle>
+      <CardTitle><span className="inline-flex items-center gap-2"><CloudSun size={18} aria-hidden /> Temperature & weather</span></CardTitle>
       <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
         <dt className="text-muted">Inside (PIP sensor)</dt>
         <dd className="tabular font-semibold">{inside !== undefined && inside > -9999 ? `${fmtTemp(inside)} · ${insideHum}%` : "—"}</dd>
@@ -41,7 +41,7 @@ export function WeatherCard() {
       }}>
         <label htmlFor="wx-q" className="sr-only">City</label>
         <Input id="wx-q" placeholder="Change city…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Button type="submit" disabled={q.trim().length < 2}><Search size={15} aria-hidden /> Find</Button>
+        <Button type="submit" disabled={q.trim().length < 2}><Search size={18} aria-hidden /> Find</Button>
       </form>
       {hits.length > 0 && (
         <ul className="mt-2 space-y-1">
@@ -49,7 +49,7 @@ export function WeatherCard() {
             <li key={`${h.latitude},${h.longitude}`}>
               <button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-paper-2"
                 onClick={async () => { const r = await run(() => api.setWeatherLocation(h)); if (r) { setW(r); setHits([]); setQ(""); } }}>
-                <MapPin size={14} aria-hidden /> {h.name}{h.admin1 ? `, ${h.admin1}` : ""}, {h.country}</button>
+                <MapPin size={16} aria-hidden /> {h.name}{h.admin1 ? `, ${h.admin1}` : ""}, {h.country}</button>
             </li>))}
         </ul>
       )}

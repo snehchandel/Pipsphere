@@ -1,4 +1,5 @@
-import { AlarmClock, ArrowRight, CalendarArrowDown, CalendarClock, CalendarDays, CalendarPlus, Clock, Plus, Repeat, Search, Users, X } from "lucide-react";
+import { AlarmClock, ArrowRight, CalendarArrowDown, CalendarClock, CalendarDays, CalendarPlus, CalendarRange, Clock, Hourglass, Play, Plus, Repeat, Search, Sun, Sunrise, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -8,11 +9,13 @@ import type { CalItem } from "../api/types";
 import { CalendarWizard } from "../components/CalendarWizard";
 import { PipMark } from "../components/PipMark";
 import { Button } from "../components/ui/button";
-import { ListRow } from "../components/ui/listrow";
+import { ListRow, RowAction } from "../components/ui/listrow";
+import { MeetingPill, Pill, PILL_OF_KIND } from "../components/ui/pill";
+import { focusItem } from "../components/SidePanels";
 import { Empty, Select } from "../components/ui/primitives";
-import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
+import { Panel, TopBar } from "../components/ui/shell";
 import { homeOf, hrefOf } from "../lib/links";
-import { toast } from "../lib/toast";
+import { deleteWithUndo, toast, usePendingDeletes } from "../lib/toast";
 import { cn } from "../lib/utils";
 import { formatTime } from "../lib/format";
 import { IconButton, KindCheck, Segmented, Tabs, TimeInput } from "../components/ui/controls";
@@ -132,11 +135,12 @@ export default function UpcomingView() {
 
   const nowMin = hostNow ? Math.floor(hostNow.min + (tick - hostNow.at) / 60_000) : new Date(tick).getHours() * 60 + new Date(tick).getMinutes();
 
+  const pending = usePendingDeletes();
   /* every open item once, in order, with its bucket */
-  const rows = useMemo<Row[]>(() => groups.flatMap((g) => g.items.map((item) => {
+  const rows = useMemo<Row[]>(() => groups.flatMap((g) => g.items.filter((item) => !pending.has(`${moveKind(item.kind)}:${item.id}`)).map((item) => {
     const day = item.date || g.date;
     return { key: `${item.kind}:${item.id}:${day}`, item, day, bucket: g.bucket ?? bucketOf(g.date, today) };
-  })), [groups, today]);
+  })), [groups, today, pending]);
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => rows.filter(({ item }) => {
@@ -198,6 +202,13 @@ export default function UpcomingView() {
       say(`“${r.item.title}” is now later today, at ${clock(at)}`);
     });
   };
+  const remove = (r: Row) => {
+    const mk = moveKind(r.item.kind);
+    if (!mk || (r.item.kind === 2 && r.item.recurring)) return;
+    const del = mk === "task" ? () => api.deleteTask(r.item.id) : mk === "reminder" ? () => api.deleteReminder(r.item.id) : () => api.deleteAlarm(r.item.id);
+    deleteWithUndo(`${mk}:${r.item.id}`, `“${r.item.title}”`, () => run(del));
+  };
+  const focus = (r: Row) => void focusItem(run, { kind: r.item.kind === 1 ? "reminder" : "task", id: r.item.id });
   const open = (r: Row) => nav(hrefOf({ kind: r.item.kind, id: r.item.id, meeting_id: r.item.meeting_id }, r.day));
   const allToToday = () => {
     const late = rows.filter((r) => r.bucket === "overdue" && movable(r.item));
@@ -250,7 +261,7 @@ export default function UpcomingView() {
   };
   const firstKey = filtered[0]?.key;
   const rowProps = { focusKey: focusKey ?? firstKey ?? null, setFocusKey, onKey: onRowKey, finish, snooze, open,
-    canLater };
+    canLater, remove, focus, today };
 
   /* ---- layout ---- */
   const inBucket = (b: Bucket) => filtered.filter((r) => r.bucket === b);
@@ -266,14 +277,14 @@ export default function UpcomingView() {
       <div key={day} {...dropZone(day)} data-testid="upcoming-day" data-day={day}
         className={cn("rounded-row transition-shadow", overDay === day && "ring-1 ring-accent")}>
         {opts.title && (
-          <div className="group/day flex h-7 items-center gap-2 px-2 pt-1">
+          <div className="group/day mt-1 flex h-8 items-center gap-2 border-t border-line px-2 pt-1 first:mt-0 first:border-t-0">
             {opts.title}
             {!list.length && adding !== day && <span className="text-xs text-muted">{overDay === day ? "Drop it here." : "Free"}</span>}
             <IconButton label={`Add something on ${dayLong(day)}`} title="Add something on this day"
               className="ml-auto opacity-0 focus-visible:opacity-100 group-hover/day:opacity-100"
-              onClick={() => setAdding(day)}><Plus size={14} aria-hidden /></IconButton>
+              onClick={() => setAdding(day)}><Plus size={16} aria-hidden /></IconButton>
           </div>)}
-        {list.length > 0 ? <ul>{list.map((r) => <UpRow key={r.key} r={r} lit={next?.key === r.key} {...rowProps} />)}</ul>
+        {list.length > 0 ? <ul>{list.map((r) => <UpRow key={r.key} r={r} lit={false} {...rowProps} />)}</ul>
           : opts.showEmpty && !opts.title && adding !== day && (
             <p className={cn("px-2 text-xs text-muted", opts.compact ? "pb-1" : "py-3")}>
               {overDay === day ? "Drop it here." : opts.compact ? "Free" : "Nothing left today. That's okay."}</p>)}
@@ -283,19 +294,29 @@ export default function UpcomingView() {
     );
   };
 
-  // one list, sticky group headers (DESIGN v3 §8 Upcoming)
-  const panel = (b: Bucket, title: string, body: ReactNode, aside?: ReactNode, count = inBucket(b).length) => (
-    <section aria-label={title} data-testid={`upcoming-${b}`}>
-      <PanelHeader title={title} count={count} actions={aside}
-        className={cn("sticky top-0 z-10 bg-surface", b === "today" && "[&_h2]:!text-today")} />
-      {body}
-    </section>
-  );
+  // each time span is its own panel with its own colour band, icon and title (ADR-071), so it is plain which span an
+  // item sits under; Overdue is red, Today the signal red-orange, Tomorrow blue, This week violet, Later grey
+  const panel = (b: Bucket, title: string, body: ReactNode, aside?: ReactNode, count = inBucket(b).length) => {
+    const t = SPAN[b];
+    return (
+      <Panel list aria-label={title} data-testid={`upcoming-${b}`} className={cn("relative overflow-hidden pl-3", t.panel)}>
+        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", t.band)} />
+        <div className="flex h-11 items-center gap-2.5 px-2">
+          <span className={cn("grid h-7 w-7 place-items-center rounded-control", t.chip)}><t.icon size={16} aria-hidden strokeWidth={2.3} /></span>
+          <h2 className={cn("text-base font-bold tracking-tight", t.title)}>{title}</h2>
+          <span className="tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{count}</span>
+          {t.note && <span className="hidden text-xs text-muted sm:inline">{t.note}</span>}
+          {aside && <div className="ml-auto flex shrink-0 items-center gap-1">{aside}</div>}
+        </div>
+        {body}
+      </Panel>
+    );
+  };
 
   const weekDays = daysOf("week");
   const laterDays = daysOf("later").filter((d) => filtered.some((r) => r.day === d) || adding === d);
   const subTitle = (day: string) => (
-    <h3 className="text-xs font-semibold text-ink-2">{dayLong(day)}
+    <h3 className="text-sm font-semibold text-ink">{dayLong(day)}
       <span className="tabular ml-2 font-mono font-normal text-muted">{monthDay(day)}</span></h3>);
   const kindTabs = [{ value: "all", label: "All", count: rows.length },
     ...kindCounts.map((n, k) => ({ value: String(k), label: KIND_LABEL[k], count: n })).filter((t) => t.count > 0)];
@@ -306,9 +327,9 @@ export default function UpcomingView() {
         tip="The next 30 days in one list. j/k move, Enter opens, x done, l later today, t tomorrow, w next week, a add, / search. Drag a row onto another day."
         tabs={<Tabs label="Show kind" hotkeys value={kind === null ? "all" : String(kind)} onChange={(v) => setKind(v === "all" ? null : Number(v))}
           tabs={kindTabs} />}
-        primary={<Button variant="primary" onClick={() => setAdding(today)} aria-label="Add something today"><Plus size={14} aria-hidden /> Add</Button>}>
+        primary={<Button variant="primary" onClick={() => setAdding(today)} aria-label="Add something today"><Plus size={16} aria-hidden /> Add</Button>}>
         <Button size="sm" variant="ghost" onClick={() => setWiz(true)} title={connected ? "Connect another calendar" : "Connect a calendar and events from your phone show up here too"}>
-          <CalendarPlus size={14} aria-hidden /> Connect a calendar</Button>
+          <CalendarPlus size={16} aria-hidden /> Connect a calendar</Button>
       </TopBar>
       {failing.map((f) => <p key={f} role="status" className="mb-2 rounded-row border border-danger-line bg-surface px-3 py-2 text-sm text-danger">{f}</p>)}
 
@@ -323,14 +344,15 @@ export default function UpcomingView() {
             onClose={() => setAdding(null)} onAdded={(t) => say(`Added “${t}” to today`)} /></div>}
         </Panel>
       ) : (
-        <Panel list className="gap-1">
-          <div className="flex items-center gap-1.5 px-1 pb-1">
+        <div className="flex flex-col gap-3">
+          {next && <NextUp r={next} nowMin={nowMin} today={today} open={open} focus={focus} />}
+          <div className="flex items-center gap-2">
             <label className="relative w-56">
-              <Search size={14} aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
+              <Search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
               <input ref={search} type="search" value={query} placeholder="Search  ( / )" data-testid="upcoming-search"
                 aria-label="Search upcoming" onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
-                className="h-7 w-full rounded-control border border-line bg-surface pl-7 pr-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none" />
+                className="h-9 w-full rounded-control border border-line bg-surface pl-8 pr-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
             {tags.length > 0 && <div className="w-40"><Select aria-label="Show tag" size="sm" value={tag ?? ""} onValueChange={(v) => setTag(v || null)}>
               <option value="">All tags</option>
@@ -342,7 +364,7 @@ export default function UpcomingView() {
 
           {filtering && filtered.length === 0 && <Empty>Nothing matches{q ? <> “{query.trim()}”</> : " these filters"}.</Empty>}
 
-          <div ref={listRef} className="space-y-2">
+          <div ref={listRef} className="flex flex-col gap-3">
             {overdue.length > 0 && panel("overdue", "Overdue", (
               <ul>{overdue.map((r) => <UpRow key={r.key} r={r} lit={false} {...rowProps} />)}</ul>),
               overdue.some((r) => movable(r.item)) && <Button size="sm" variant="ghost" onClick={allToToday} title="No rush. Pick one, or move them on.">All to today</Button>)}
@@ -350,14 +372,14 @@ export default function UpcomingView() {
               <span className="tabular font-mono text-xs text-muted">{clock(hhmmOf(Math.min(nowMin, 1439)))}</span>)}
             {today && (!filtering || inBucket("tomorrow").length > 0) && panel("tomorrow", "Tomorrow",
               daySection(tomorrow, { showEmpty: true, compact: true }),
-              <IconButton label="Add something tomorrow" onClick={() => setAdding(tomorrow)}><Plus size={14} aria-hidden /></IconButton>)}
+              <IconButton label="Add something tomorrow" onClick={() => setAdding(tomorrow)}><Plus size={16} aria-hidden /></IconButton>)}
             {weekDays.length > 0 && (!filtering || inBucket("week").length > 0) && panel("week", "This week", (
               <div>{weekDays.map((d) => daySection(d, { title: subTitle(d), compact: true, showEmpty: !filtering }))}</div>))}
             {(laterDays.length > 0 || !filtering) && panel("later", "Later", laterDays.length ? (
               <div>{laterDays.map((d) => daySection(d, { title: subTitle(d), compact: true }))}</div>
             ) : <Empty>Nothing further out yet. Drag something here when it can wait.</Empty>)}
           </div>
-        </Panel>
+        </div>
       )}
       <CalendarWizard open={wiz} onOpenChange={(o) => { setWiz(o); if (!o) void load(); }} />
     </>
@@ -365,10 +387,11 @@ export default function UpcomingView() {
 }
 
 /* ---- one 32 px row (DESIGN v3 §4.4): kind is the checkbox, the note's first line after the name, time on the right ---- */
-function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, canLater }: {
+function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, canLater, remove, focus, today }: {
   r: Row; lit: boolean; focusKey: string | null; setFocusKey: (k: string) => void;
   onKey: (e: ReactKeyboardEvent<HTMLLIElement>, r: Row) => void; finish: (r: Row) => unknown;
   snooze: (r: Row, how: Snooze) => void; open: (r: Row) => void; canLater: (i: Item) => boolean;
+  remove: (r: Row) => void; focus: (r: Row) => void; today: string;
 }) {
   const { item } = r;
   const drag = movable(item);
@@ -379,7 +402,7 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
   const check = tickable(item)
     ? <KindCheck kind={item.kind === 1 ? "reminder" : "task"} checked={!!item.done} important={important}
         label={item.done ? `Mark ${item.title} not done` : `Mark ${item.title} done`} onChange={() => void finish(r)} />
-    : <Icon size={15} aria-hidden className={cn("shrink-0", item.kind === 2 ? "text-tint-alarm-sub" : item.kind === 4 ? "text-tint-event-sub" : "text-muted")} />;
+    : <Icon size={18} aria-hidden className={cn("shrink-0", item.kind === 2 ? "text-tint-alarm-sub" : item.kind === 4 ? "text-tint-event-sub" : "text-muted")} />;
   return (
     <ListRow data-row={r.key} data-testid="upcoming-row" tabIndex={focusKey === r.key ? 0 : -1}
       aria-label={`${item.title}${when ? `, ${when}` : ""}`} lit={lit}
@@ -390,24 +413,66 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
       } : undefined}
       className={cn("outline-none focus-visible:bg-paper-2 focus-visible:ring-1 focus-visible:ring-accent", drag && "cursor-grab active:cursor-grabbing")}
       check={check} onOpen={() => open(r)} titleText={`${item.title}${item.note ? `\n${item.note}` : ""} · open in ${homeOf(item.kind)}`}
-      title={<>{item.title}{note && <span className="ml-2 text-xs font-normal text-muted">{note}</span>}
-        {item.kind === 3 && item.meeting && <span className="ml-2 text-xs font-normal text-muted">· {item.meeting}</span>}</>}
+      title={<>{item.title}{note && <span className="ml-2 text-xs font-normal text-muted">{note}</span>}</>}
+      pills={<>
+        <Pill kind={PILL_OF_KIND[item.kind] ?? "task"}>{item.kind === 3 ? "To decide" : undefined}</Pill>
+        <MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />
+        {important && <Pill kind="important" />}
+      </>}
       tags={item.tags?.map((t) => t.name)}
       icons={[item.recurring && { icon: Repeat, label: "Repeats" },
         item.kind === 4 && !!item.source && { icon: CalendarDays, label: `From ${item.source}` }]}
       time={when} timeTone={r.bucket === "overdue" ? "danger" : undefined}
       actions={<>
-        {canLater(item) && <IconButton tabIndex={-1} label={`Snooze ${item.title} to later today`} title="Later today (l)"
-          onClick={() => snooze(r, "later")}><Clock size={14} aria-hidden /></IconButton>}
+        {canLater(item) && <RowAction icon={Clock} label={`Snooze ${item.title} to later today`} title="Later today (l)" onClick={() => snooze(r, "later")} />}
         {drag && <>
-          <IconButton tabIndex={-1} label={`Snooze ${item.title} to tomorrow`} title="Tomorrow (t)"
-            onClick={() => snooze(r, "tomorrow")}><CalendarClock size={14} aria-hidden /></IconButton>
-          <IconButton tabIndex={-1} label={`Snooze ${item.title} to next week`} title="Next week (w)"
-            onClick={() => snooze(r, "week")}><CalendarArrowDown size={14} aria-hidden /></IconButton>
+          <RowAction icon={CalendarClock} label={`Snooze ${item.title} to tomorrow`} title="Tomorrow (t)" onClick={() => snooze(r, "tomorrow")} />
+          <RowAction icon={CalendarArrowDown} label={`Snooze ${item.title} to next week`} title="Next week (w)" onClick={() => snooze(r, "week")} />
+          <RowAction icon={Trash2} tone="danger" label={`Delete ${item.title}`} title="Delete (Undo for a few seconds)" onClick={() => remove(r)} />
         </>}
-        <IconButton tabIndex={-1} label={`Open ${item.title} in ${homeOf(item.kind)}`} title={`Open in ${homeOf(item.kind)} (Enter)`}
-          onClick={() => open(r)}><ArrowRight size={14} aria-hidden /></IconButton>
+        {tickable(item) && (r.bucket === "today" || r.bucket === "overdue") && today
+          ? <RowAction primary icon={Play} text="Focus" label={`Focus on ${item.title}`} title="Start this now (it goes on the timer)" onClick={() => focus(r)} />
+          : <RowAction primary icon={ArrowRight} text="Open" label={`Open ${item.title} in ${homeOf(item.kind)}`} title={`Open in ${homeOf(item.kind)} (Enter)`} onClick={() => open(r)} />}
       </>} />
+  );
+}
+
+const SPAN: Record<Bucket, { icon: LucideIcon; band: string; chip: string; title: string; panel?: string; note?: string }> = {
+  overdue: { icon: TriangleAlert, band: "bg-danger", chip: "bg-danger-soft text-danger", title: "text-danger", note: "no guilt: move it on or let it go" },
+  today: { icon: Sun, band: "bg-grad-live", chip: "bg-today-soft text-today", title: "text-today" },
+  tomorrow: { icon: Sunrise, band: "bg-kind-event", chip: "bg-tint-event text-tint-event-ink", title: "text-ink" },
+  week: { icon: CalendarRange, band: "bg-kind-meeting", chip: "bg-kind-meeting-soft text-kind-meeting-ink", title: "text-ink", note: "to Sunday" },
+  later: { icon: Hourglass, band: "bg-line-strong", chip: "bg-paper-2 text-ink-2", title: "text-ink" },
+};
+
+/* The next thing due (ADR-071): the page's focal point even when nothing is hovered. Its time is the hero readout, a
+   countdown says how far off it is, and its one key (Focus for something you do today, else Open) is lit. */
+function NextUp({ r, nowMin, today, open, focus }: { r: Row; nowMin: number; today: string; open: (r: Row) => void; focus: (r: Row) => void }) {
+  const { item } = r;
+  const dayDiff = Math.round((new Date(`${r.day}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000);
+  const mins = dayDiff * 1440 + toMin(item.hhmm) - nowMin;
+  const away = mins < 1 ? "now" : mins < 60 ? `in ${mins} min` : mins < 1440 ? `in ${Math.floor(mins / 60)} h ${mins % 60 ? `${mins % 60} min` : ""}`.trim()
+    : dayDiff === 1 ? "tomorrow" : `in ${dayDiff} days`;
+  const doIt = tickable(item) && r.day === today;
+  return (
+    <section aria-label="Next up" className="lit flex flex-wrap items-center gap-5 rounded-panel bg-surface px-5 py-4 shadow-card">
+      <div className="flex flex-col">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted">Next up · {away}</span>
+        <span className="tabular mt-1 text-[34px] font-bold leading-none tracking-tight text-ink">{clock(item.hhmm)}</span>
+        {r.day !== today && <span className="mt-1 text-sm text-ink-2">{dayShort(r.day)}</span>}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-ink">{item.title}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Pill kind={PILL_OF_KIND[item.kind] ?? "task"}>{item.kind === 3 ? "To decide" : undefined}</Pill>
+          <MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />
+          {item.location && <span className="text-xs text-muted">{item.location}</span>}
+        </div>
+      </div>
+      <button type="button" onClick={() => (doIt ? focus(r) : open(r))}
+        className="key-primary inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-control px-4 text-[15px] font-semibold active:scale-[0.97]">
+        {doIt ? <><Play size={18} aria-hidden strokeWidth={2.4} /> Focus</> : <>Open <ArrowRight size={18} aria-hidden strokeWidth={2.4} /></>}</button>
+    </section>
   );
 }
 
@@ -435,7 +500,7 @@ function QuickAdd({ day, today, onClose, onAdded }: { day: string; today: string
       <Segmented label="Kind" value={as} onChange={setAs} options={[{ value: "task", label: "Task" }, { value: "reminder", label: "Reminder" }]} />
       <TimeInput value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time (optional)" placeholder="Time" className="h-7 w-24" />
       <Button size="sm" variant="secondary" type="submit" disabled={!title.trim()}>Add</Button>
-      <IconButton label="Close" shortcut="Esc" onClick={onClose}><X size={14} aria-hidden /></IconButton>
+      <IconButton label="Close" shortcut="Esc" onClick={onClose}><X size={16} aria-hidden /></IconButton>
     </form>
   );
 }

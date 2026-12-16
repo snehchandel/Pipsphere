@@ -64,13 +64,13 @@ export function ErrorReportDialog() {
             <Checkbox checked={logs} onChange={(checked: boolean) => setLogs(checked)} />
             Include the end of PIP's main log (helps most)</label>
           <p className="flex items-start gap-2 rounded-xl bg-paper-2 p-3 text-xs text-ink-2">
-            <ShieldCheck size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden />
+            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden />
             Before you see it, PIP removes keys, passwords, names, your tasks, notes and meetings, transcripts, Wi-Fi names,
             IP and MAC addresses and folder names with your user name. Nothing is sent until you choose to.</p>
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
           <div className="flex justify-end">
             <Button variant="primary" onClick={() => void build()} disabled={busy}>
-              {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <FileText size={14} aria-hidden />} Show what will be sent</Button>
+              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <FileText size={16} aria-hidden />} Show what will be sent</Button>
           </div>
         </div>)}
 
@@ -91,21 +91,21 @@ export function ErrorReportDialog() {
             <Button variant="ghost" onClick={() => setStep("write")}>Back</Button>
             <Button onClick={() => void save(false)} disabled={busy}>Save the report only</Button>
             <Button variant="primary" onClick={() => void save(true)} disabled={busy}>
-              <ExternalLink size={14} aria-hidden /> Save and open a GitHub issue</Button>
+              <ExternalLink size={16} aria-hidden /> Save and open a GitHub issue</Button>
           </div>
         </div>)}
 
       {step === "saved" && saved && (
         <div className="space-y-3 text-sm">
-          <p className="flex items-center gap-2 text-ok"><Check size={16} aria-hidden /> Saved: {saved.file_name}</p>
+          <p className="flex items-center gap-2 text-ok"><Check size={18} aria-hidden /> Saved: {saved.file_name}</p>
           <ol className="list-decimal space-y-1 pl-5 text-ink-2">
             <li>In the GitHub page that opened, attach <b>{saved.file_name}</b> (drag it into the text box).</li>
             <li>Press <b>Submit new issue</b>. That's when it is sent - not before.</li>
           </ol>
           <p className="break-all text-xs text-muted">{saved.path}</p>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button onClick={() => void updatesApi.reveal(saved.file_name)}><FolderOpen size={14} aria-hidden /> Show the file</Button>
-            <Button onClick={() => window.open(saved.issue_url, "_blank", "noopener")}><ExternalLink size={14} aria-hidden /> Open the issue page</Button>
+            <Button onClick={() => void updatesApi.reveal(saved.file_name)}><FolderOpen size={16} aria-hidden /> Show the file</Button>
+            <Button onClick={() => window.open(saved.issue_url, "_blank", "noopener")}><ExternalLink size={16} aria-hidden /> Open the issue page</Button>
             <Button variant="primary" onClick={() => setOpen(false)}>Done</Button>
           </div>
         </div>)}
@@ -122,7 +122,7 @@ export function ErrorReportCard() {
       <CardTitle>Error reports</CardTitle>
       <p className="text-sm text-muted">Something not working? Send us a report. You see every word of it first, and it never
         contains your tasks, meetings, notes, names, keys or network details.</p>
-      <Button variant="primary" size="sm" className="mt-3" onClick={() => openErrorReport()}><Bug size={14} aria-hidden /> Send error report</Button>
+      <Button variant="primary" size="sm" className="mt-3" onClick={() => openErrorReport()}><Bug size={16} aria-hidden /> Send error report</Button>
       {r && <div className="mt-4 border-t border-line pt-3">
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={r.crash_reports}

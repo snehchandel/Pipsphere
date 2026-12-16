@@ -103,6 +103,10 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         assert [t["name"] for t in c.get("/api/v1/tasks").json()[0]["tags"]] == ["Q3 budget"]
         assert c.get(f"/api/v1/tasks/{task['id']}/related").json()["meeting"]["id"] == mid
         assert c.get("/api/v1/state").json()["ack"]["text"] == "1 task, 1 reminder set"  # PIP confirms it
+        # every list shows a clickable pill naming the meeting an item came from (ADR-071)
+        src = c.get("/api/v1/meetings/sources").json()["items"]
+        assert src[made[0]["id"]] == {"meeting_id": mid, "title": "Weekly sync", "kind": "task"}
+        assert src[made[1]["id"]]["kind"] == "reminder" and src[made[1]["id"]]["meeting_id"] == mid
         cal = c.get("/api/v1/calendar?start=2026-11-23&days=14&others=true").json()
         by_day = {d["date"]: d["items"] for d in cal}
         assert any(i["kind"] == 0 and i["title"] == "Send the Q3 budget" for i in by_day["2026-11-26"])

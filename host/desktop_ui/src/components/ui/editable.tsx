@@ -30,7 +30,7 @@ export function EditableText({ value, onSave, label, className, inputClassName, 
     <button type="button" onClick={() => setEditing(true)} title={`${label}: click to rename`} aria-label={`${label}: ${value}. Rename`}
       className={cn("group/edit inline-flex min-w-0 items-start gap-1.5 rounded-control text-left hover:bg-paper-2", className)}>
       <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
-      <Pencil size={13} className="mt-1 shrink-0 text-muted opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" aria-hidden />
+      <Pencil size={15} className="mt-1 shrink-0 text-muted opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" aria-hidden />
     </button>
   );
 }

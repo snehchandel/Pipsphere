@@ -100,7 +100,7 @@ export function useMentionMenu<T extends Field>({ value, setValue, field, placem
             <button id={`${id}-${k}`} type="button" role="option" aria-selected={k === sel} tabIndex={-1}
               onClick={() => pick(it)} onMouseEnter={() => setIndex(k)}
               className={cn("flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-sm text-ink", k === sel && "bg-paper-2")}>
-              <Icon size={14} aria-hidden className="shrink-0 text-muted" />
+              <Icon size={16} aria-hidden className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
               <span className="shrink-0 text-xs text-muted">{it.hint}</span>
             </button>

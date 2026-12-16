@@ -44,11 +44,11 @@ export function UpdatesCard() {
   return (
     <Card aria-label="Updates">
       <CardTitle aside={<Button size="sm" onClick={() => void act(updatesApi.check)} disabled={busyStates.has(u.state)}>
-        {u.state === "CHECKING" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />} Check now</Button>}>
+        {u.state === "CHECKING" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />} Check now</Button>}>
         Updates</CardTitle>
       {u.just_updated && (
         <div role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-ok-soft p-3 text-sm">
-          <Sparkles size={16} className="text-ok" aria-hidden />
+          <Sparkles size={18} className="text-ok" aria-hidden />
           <span className="flex-1">PIP was updated from {u.just_updated.from} to {u.just_updated.to}.</span>
           <Button size="sm" variant="ghost" onClick={() => void act(updatesApi.dismiss)}>OK</Button>
         </div>)}
@@ -64,7 +64,7 @@ export function UpdatesCard() {
           <p className="mt-1 max-h-40 overflow-auto whitespace-pre-line text-ink-2">{u.latest.notes || "No notes for this release."}</p>
           {u.can_install ? (
             <Button variant="secondary" size="sm" className="mt-3" disabled={u.install_requested || busyStates.has(u.state)}
-              onClick={() => void act(updatesApi.install)}><Download size={14} aria-hidden /> Update now</Button>
+              onClick={() => void act(updatesApi.install)}><Download size={16} aria-hidden /> Update now</Button>
           ) : <p className="mt-2 text-xs text-muted">This copy runs from the source folder: update it with git.</p>}
           {u.install_requested && u.waiting_for.length > 0 && (
             <p className="mt-2 text-xs text-muted">Waiting for a quiet moment: {u.waiting_for.join(", ")}.</p>)}
@@ -93,11 +93,11 @@ export function UpdatesCard() {
       </div>
       {u.firmware.offer && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft p-3 text-sm">
-          <Cpu size={16} aria-hidden />
+          <Cpu size={18} aria-hidden />
           <span className="flex-1">This app brings PIP firmware {u.firmware.bundled}; your PIP has {u.firmware.device}.</span>
           <Button size="sm" variant="secondary" disabled={u.firmware.busy}
             onClick={() => void act(async () => { await api.updateFirmware("build"); return updatesApi.status(); })}>
-            {u.firmware.busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />} Update PIP</Button>
+            {u.firmware.busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Update PIP</Button>
         </div>)}
       {err && <p role="alert" className="mt-2 text-sm text-danger">{err}</p>}
     </Card>

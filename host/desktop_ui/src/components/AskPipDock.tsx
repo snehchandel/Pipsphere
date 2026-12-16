@@ -23,9 +23,9 @@ export function AskPipPanel({ onClose }: { onClose: () => void }) {
       <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-3">
         <h2 className="panel-title flex-1">Ask PIP</h2>
         {!today && saved && <Button size="sm" variant="ghost" onClick={() => { onClose(); nav(`/chat/${encodeURIComponent(saved)}`); }}>
-          <ExternalLink size={13} aria-hidden />Open as page</Button>}
+          <ExternalLink size={15} aria-hidden />Open as page</Button>}
         {!today && <Button size="sm" variant="ghost" onClick={() => { setRound((r) => r + 1); setSaved(null); }}>New chat</Button>}
-        <IconButton label="Close" shortcut="Esc" onClick={onClose}><X size={15} aria-hidden /></IconButton>
+        <IconButton label="Close" shortcut="Esc" onClick={onClose}><X size={18} aria-hidden /></IconButton>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3"
         onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>

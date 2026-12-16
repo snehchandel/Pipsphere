@@ -14,13 +14,13 @@ const RULES: { rx: RegExp; render: (m: RegExpExecArray, key: string, h: Handlers
         className={`mx-px inline-flex items-center gap-1 rounded-full px-1.5 align-baseline text-[0.92em] font-semibold ${
           m[2] === "task" ? "bg-tint-task text-tint-task-ink" : "bg-tint-reminder text-tint-reminder-ink"} hover:underline`}
         onMouseDown={stop} onClick={(e) => { stop(e); h.onMention(m[2], m[3]); }}>
-        <Icon size={12} aria-hidden />{m[1]}</button>);
+        <Icon size={14} aria-hidden />{m[1]}</button>);
   } },
   { rx: /\[\[([^[\]|#\n]+)(?:#[^[\]|\n]*)?(?:\|([^[\]\n]+))?\]\]/, render: (m, key, h) => (
     <button key={key} type="button" data-page-link={m[1].trim()} title={`Open ${m[1].trim()}`}
       className="mx-px inline-flex items-center gap-1 rounded-control px-1 align-baseline font-semibold text-ink underline decoration-line-strong underline-offset-2 hover:bg-paper-2"
       onMouseDown={stop} onClick={(e) => { stop(e); h.onPage(m[1].trim()); }}>
-      <FileText size={13} aria-hidden className="text-muted" />{m[2] ?? m[1]}</button>) },
+      <FileText size={15} aria-hidden className="text-muted" />{m[2] ?? m[1]}</button>) },
   { rx: /\[([^\]\n]+)\]\(((?:https?:|mailto:)[^)\s]+)\)/, render: (m, key) => (
     <a key={key} href={m[2]} target="_blank" rel="noreferrer" onMouseDown={stop} onClick={stop}
       className="text-event underline underline-offset-2">{m[1]}</a>) },

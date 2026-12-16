@@ -59,19 +59,19 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
           </div>
           <div className="flex gap-2">
             <Button disabled={busy} onClick={() => void run(() => api.pauseRecording(!!pcRec.paused))}>
-              {pcRec.paused ? <><Play size={14} aria-hidden /> Resume</> : <><Pause size={14} aria-hidden /> Pause</>}</Button>
+              {pcRec.paused ? <><Play size={16} aria-hidden /> Resume</> : <><Pause size={16} aria-hidden /> Pause</>}</Button>
             <Button variant="primary" disabled={busy} onClick={() => void stop()}>
-              {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Square size={14} aria-hidden />} Stop</Button>
+              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Square size={16} aria-hidden />} Stop</Button>
           </div>
         </div>
         {pcRec.warning && <p role="alert" className="flex items-start gap-2 text-sm text-accent-ink">
-          <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden /> {pcRec.warning}</p>}
-        {pcRec.mic?.bluetooth && <p className="flex items-start gap-2 text-xs text-muted"><Bluetooth size={14} aria-hidden />
+          <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-hidden /> {pcRec.warning}</p>}
+        {pcRec.mic?.bluetooth && <p className="flex items-start gap-2 text-xs text-muted"><Bluetooth size={16} aria-hidden />
           A Bluetooth headset's microphone records at phone-call quality. The PC's own microphone usually sounds better.</p>}
       </>}
       {streams.map((s) => (
         <p key={s.meeting_id} className="flex items-center gap-2 text-sm">
-          <Smartphone size={14} aria-hidden /> <b>{s.name}</b> is recording · <span className="tabular">{clock(s.seconds)}</span>
+          <Smartphone size={16} aria-hidden /> <b>{s.name}</b> is recording · <span className="tabular">{clock(s.seconds)}</span>
           {s.paused && <Badge>paused</Badge>}{!s.connected && <Badge tone="accent">reconnecting</Badge>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => onOpen(s.meeting_id)}>Open</Button></p>))}
     </div>
@@ -133,11 +133,11 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
               {src?.default_mic === "pip" && ` When PIP isn't connected, ${winDefault ?? "this PC's microphone"} is used.`}</p>
           </div>
           <div role="radiogroup" aria-label="Record with" className="space-y-2">
-            <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={20} />} title="This PC"
+            <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={22} />} title="This PC"
               hint="Its microphone, a headset or a USB mic - and the sound of a call." />
-            {pip.known && <Choice selected={where === "pip"} onClick={() => setWhere("pip")} icon={<Mic size={20} />} title="PIP"
+            {pip.known && <Choice selected={where === "pip"} onClick={() => setWhere("pip")} icon={<Mic size={22} />} title="PIP"
               hint={src?.pip.connected ? "Records the room on your desk." : "PIP isn't connected right now."} />}
-            <Choice selected={where === "phone"} onClick={() => setWhere("phone")} icon={<Smartphone size={20} />} title="A phone"
+            <Choice selected={where === "phone"} onClick={() => setWhere("phone")} icon={<Smartphone size={22} />} title="A phone"
               hint="iPhone or Android on the same Wi-Fi. No app needed." />
           </div>
           {where === "pc" && (src && src.microphones.length === 0
@@ -149,7 +149,7 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
                     {(src?.microphones ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}{m.default ? " (Windows default)" : ""}</option>)}</Select>
                   <Button onClick={async () => { setTest("busy"); const r = await run(() => api.micLevel(mic || null)); setTest(r ?? null); }}
                     disabled={test === "busy"} title="Listen for a moment">
-                    {test === "busy" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Mic size={14} aria-hidden />} Test</Button>
+                    {test === "busy" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Mic size={16} aria-hidden />} Test</Button>
                 </div>
                 {test && test !== "busy" && <div className="mt-2 space-y-1"><Meter label="Sound level" level={test.rms} />
                   <p role="status" className={cn("text-xs", test.verdict === "good" ? "text-ok" : "text-danger")}>
@@ -163,12 +163,12 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
               <div><Label htmlFor="nr-title">What is it? <span className="normal-case text-muted">(optional)</span></Label>
                 <Input id="nr-title" value={title} placeholder="Named after your calendar if you leave it empty" onChange={(e) => setTitle(e.target.value)} /></div>
               <Button variant="accent" size="lg" className="w-full" disabled={busy || !src} onClick={() => void start()}>
-                {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <span className="h-3 w-3 rounded-full bg-surface" />} Start recording</Button>
+                {busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <span className="h-3 w-3 rounded-full bg-surface" />} Start recording</Button>
             </div>)}
           {where === "pip" && <p className="text-sm">On PIP: <b>hold KEY</b>, choose <b>Meeting</b>, then <b>hold KEY again</b> to start. Hold KEY once more to stop.
             The recording appears in the list.</p>}
           {where === "phone" && <div className="space-y-2 text-sm"><p>Connect your phone once - it takes about a minute.</p>
-            <Button variant="primary" onClick={() => { onOpenChange(false); setPhone(true); }}><Smartphone size={14} aria-hidden /> Connect a phone</Button>
+            <Button variant="primary" onClick={() => { onOpenChange(false); setPhone(true); }}><Smartphone size={16} aria-hidden /> Connect a phone</Button>
             <p className="text-xs text-muted">Already connected? Open the PIP page on the phone and tap Start recording.</p></div>}
         </div>
       </Dialog>

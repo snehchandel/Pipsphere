@@ -104,24 +104,41 @@ Motion stops when reduced motion is asked for and while the window is in the bac
 - **Today** is a red numeral with a 2 px underline (date strip, calendar day header, month cell) and the red
   now-line. Never a filled red block, never a tinted column.
 - **Kinds** keep fixed colours everywhere: the checkbox square (task) or circle (reminder) takes the kind's tint; an
-  alarm shows its clock, a meeting item its people icon, an event its calendar icon. Rows do **not** repeat the kind
-  as a pill (D8).
+  alarm shows its clock, a meeting item its people icon, an event its calendar icon. Each kind also has one strong
+  mark colour (`kind-task` green, `kind-reminder` pink, `kind-alarm` amber, `kind-event` blue, `kind-meeting`
+  violet) for dots, pill icons and the date-strip bars. Rows on Today, Upcoming and the Calendar day list carry a
+  **kind pill** (ADR-071, replaces D8).
+- **Meeting source pill (a standing rule, ADR-071):** every item whose source is a meeting (a task, reminder or
+  parked note made from an action item, an action item still to decide) shows a violet pill naming the meeting,
+  on **every** tab and list, and that pill is **always clickable** and opens the meeting. Use `MeetingPill`
+  (`components/ui/pill.tsx`; it looks the item up in `GET /meetings/sources`) or `SourcePill` for a task; never
+  write the meeting name as plain text or as an icon only. A new list or row type must pass the item's id to it.
+
+### 3.4 The lit key (hardware-panel rule, ADR-071)
+
+On a panel of grey keys, the one that matters is the coloured one. When an item is hovered, focused or opened, its
+row actions appear as grey icon keys and **one** of them, the action that matters for that item, is the lit key:
+`RowAction primary` / `.key-primary`, an orange key with its word (Focus on a task or a reminder for today, Task on
+an action item to decide, Open elsewhere). The running Now focusing card's lit key is **Open Focus**, Upcoming's
+**Next up** card has one too. Never two lit keys in one row or card. Orange `#d93f00` carries white text at 4.5:1;
+dark mode uses `#ff6a1f` with near-black text. Delete is always a grey key that turns red on hover, with Undo.
 
 ## 4. Type, shape, space
 
 - **Font:** Figtree (variable, SIL OFL, bundled through `@fontsource-variable/figtree`), fallback Segoe UI.
   **Mono:** Cascadia Mono (fallback Consolas) with tabular figures for times, dates, durations and counts.
-- **Scale** (`index.css`): 11 px `text-2xs` (time columns, hour labels), 12 px `text-xs` (metadata, panel titles),
-  14 px `text-sm` (rows, body), 15 px `text-base`, 16/18 px `text-lg`/`text-xl` (the view title in the top bar
-  uses `.page-title`), 28 px `text-hero` (the running timer only). Weights: 400 body, 500 row titles, 600 titles.
+- **Scale** (`index.css`, ADR-071 one step up from v3): 12 px `text-2xs`, 13 px `text-xs` (metadata), 15 px
+  `text-sm` (rows, body), 16 px `text-base`, 17/20 px `text-lg`/`text-xl`, 34 px `text-hero`. View title
+  (`.page-title`) 21 px / 700 with tight tracking; `.doc-title` 26 px. Large numerals (day counts, the Next up time,
+  the focus step) are 22-34 px bold. Weights: 400 body, 500 row titles, 600-700 titles.
 - **Panel titles** (`.panel-title`, `PanelHeader`) are the one place for capitals: 12 px / 600, uppercase, a little
   tracking, `muted`, with a mono count after them (D3). Everything else is sentence case.
-- **Corners:** panels 12 px (`rounded-panel`), rows 8 px (`rounded-row`), controls 6 px (`rounded-control`),
+- **Corners:** panels 14 px (`rounded-panel`), rows 10 px (`rounded-row`), controls 8 px (`rounded-control`),
   inner marks 4 px (`rounded-inner`), pills and dots full.
-- **Space:** panel padding 12 px (8 px for a list), 12 px between panels, 32 px rows, 4–8 px inside a row.
-- **Depth:** panels are flat white on the grey page. Menus, popovers and toasts use `shadow-raised`. Focus is a 2 px
-  `accent` outline.
-- **Icons:** Lucide, 14–16 px, 1.75–2 px stroke.
+- **Space:** panel padding 12-16 px (8 px for a list), 12 px between panels, 44 px rows, 52 px top bar, 64 px rail.
+- **Depth:** panels are white sheets with a hairline and a soft lift (`shadow-card`); dark mode grades page,
+  panel and raised surfaces. Menus, popovers and toasts use `shadow-raised`. Focus is a 2 px `accent` outline.
+- **Icons:** Lucide, 16–20 px (rail 20, rows 16-18), 2 px stroke; 2.3-2.4 on a lit key or a pill.
 
 ## 5. Components (`host/desktop_ui/src/components/ui/`)
 
@@ -129,26 +146,26 @@ Motion stops when reduced motion is asked for and while the window is in the bac
 |---|---|---|
 | `TopBar` | `shell.tsx` | Every view's one bar: title + muted meta (count or date), optional `tabs`, then ghost actions and the one `primary`. Portaled into the shell's 40 px header. |
 | `Panel`, `PanelHeader` | `shell.tsx` | The one surface (`list` for 8 px padding). Header: optional fold chevron, uppercase title, mono count, note, ghost actions. |
-| `ListRow` | `listrow.tsx` | 32 px row: check or icon, title, inline note, icon columns, mono time column, hover actions (`.row-actions`), `lit`. |
+| `ListRow`, `RowAction` | `listrow.tsx` | 44 px row: check or icon, title, inline note, `pills` (kind + meeting source), tags, hover actions beside (never over) the time, icon columns, mono time, `lit`. `RowAction primary` = the lit key (§3.4). |
 | `Tabs` | `controls.tsx` | Views of the same content (List / Board / Table, kind filters). Selected = accent-soft + 2 px underline. Ctrl+Tab with `hotkeys`. |
 | `Segmented` | `controls.tsx` | A choice inside a form (destination, repeat). Same selected style. |
 | `Button` | `button.tsx` | `primary` (G1, one per view), `secondary` (soft fill), `outline`, `ghost`, `danger`. Heights 28/32/36. |
 | `IconButton` | `controls.tsx` | Ghost 28 px icon with a label and optional shortcut in its tooltip. |
 | `Checkbox`, `KindCheck` | `controls.tsx` | The only checkboxes (`role="checkbox"`); `KindCheck` takes the kind's tint and shape. |
 | `Select`, `Popover` | `controls.tsx` | Button + listbox; menus. Never a native select. |
-| `TimeInput`, `DateInput` | `controls.tsx` | Follow the Windows regional clock (D10). |
-| `Pill`, `Badge` | `pill.tsx`, `primitives.tsx` | User tags and the few status words. Not on every row. |
+| `TimeInput`, `DateInput` | `controls.tsx` | Follow the Windows regional clock (D10). A time is typed or picked from a 15-minute list that opens under the field. |
+| `Pill`, `MeetingPill`, `Badge` | `pill.tsx`, `primitives.tsx` | Kind pills, the clickable meeting source pill (§3.3), user tags and the few status words. |
 | `AudioPlayer`, `LiveMeter` | `listrow.tsx` | The one player (play, scrub, time, speed); the recording level (G3). |
 | `ToastRegion`, `toast()` | `shell.tsx`, `lib/toast.ts` | Bottom-right, ink, pauses on hover, optional action (Undo). |
 | `formatTime`, `formatDate` | `lib/format.ts` | The only time and date formats. |
 
 ## 6. The shell (`components/AppShell.tsx`)
 
-- **Rail:** 48 px of icons (Today, Upcoming, Calendar, Notes, Tasks, Reminders, Brain Dump, Focus, Review, Meetings,
+- **Rail:** 64 px of icons (Today, Upcoming, Calendar, Notes, Tasks, Reminders, Brain Dump, Focus, Review, Meetings,
   Alarms), the current one with the selected style; at its foot the side-panel pin, PIP device (with its link dot:
   green linked, grey standalone, red service offline), Settings, light/dark and the shortcut card. Ctrl+B or the pin
-  widens it to 200 px with labels and a folded **Pinned and recent** list (D1).
-- **Top bar:** 40 px. The view's `TopBar` on the left and right, then search (Ctrl+K) and **Ask PIP**.
+  widens it to 232 px with labels and a folded **Pinned and recent** list (D1).
+- **Top bar:** 52 px. The view's `TopBar` on the left and right, then search (Ctrl+K) and **Ask PIP**.
 - **Ask PIP:** a 380 px side panel that pushes the view (Ctrl+\\ or `/`), collapsed by default everywhere (D7); on
   Today it holds the day chat, elsewhere a new chat; "Open as page" moves it to its own page.
 - **Notices and toasts:** bottom right, never over the title; they move left of Ask PIP when it is open.
@@ -162,14 +179,19 @@ rail lists them.
 
 ## 8. View notes
 
-- **Today:** top bar "Today · date" with the counts, next alarm and weather as small mono facts; primary **Start
-  focus** (Open focus while running). One panel: a 32 px date strip, Now focusing as one 40–64 px row (`Dial` 56 px,
-  lit while running), the day's rows (first open one lit). Right: Parked and Tomorrow, folded panels.
-- **Upcoming:** kind tabs with counts, a search and a tag select; one list with sticky Overdue / Today / Tomorrow /
-  This week / Later headers; the next timed item lit. No hero readout (D9).
+- **Today:** top bar "Today · date", next alarm and weather; primary **Start focus** (Open focus while running). One
+  panel: the date strip (weekday over a 20 px date, under it a small stacked column of what is open, coloured by
+  kind), the day's counts as tiles (Tasks, Reminders, To decide, Events, Next alarm; each opens its tab), Now
+  focusing (idle: one dashed line; running: a large card with a 112 px dial, the step at 24 px, step bars and the
+  lit **Open Focus** key), the day's rows with kind and meeting pills and the lit Focus key on hover. Right: Parked
+  and Tomorrow, folded panels.
+- **Upcoming:** kind tabs with counts; a **Next up** card (time as the hero, a countdown, pills, its lit key); then
+  one panel per span, each with its own colour band, icon and title: Overdue (red), Today (signal red-orange),
+  Tomorrow (blue), This week (violet), Later (grey). Rows carry kind and meeting pills.
 - **Calendar:** range title, Previous / Today / Next, a view menu and filters; primary **New <kind>** with a menu of
-  kinds. 44 px an hour (no zoom), overlapping blocks share lanes per cluster, the time shows on blocks of 34 px or
-  more, today = red numeral + now-line.
+  kinds. 56 px an hour by default: drag the hour labels or Ctrl + wheel over the grid to change it (32-160 px,
+  remembered). Overlapping blocks share lanes per cluster, the time shows on blocks of 34 px or more, today = red
+  numeral + now-line.
 - **Tasks:** List / Board / Table tabs; primary **Add task** (inline composer); group, sort and filter as small
   selects; the first open row lit; Done folded.
 - **Reminders, Alarms:** primary New; the next one lit; delete with Undo.
@@ -179,6 +201,8 @@ rail lists them.
   the shared `AudioPlayer`.
 - **Brain Dump:** primary **Break it down**, then **Accept all** once there is a plan; the destination is a
   `Segmented`; the Parsed plan panel appears only while planning or with a plan.
+- **Notices:** the meeting recording notice is a dark capsule in both themes: a live dot, "Recording a meeting / On
+  PIP · hold KEY to stop", a small level meter, the time at 22 px and **Open**.
 - **Focus, Review, PIP device, Settings, folders:** top bar title; one primary at most (Settings has none).
 
 ## 9. Light and dark

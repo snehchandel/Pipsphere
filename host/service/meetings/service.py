@@ -1552,6 +1552,23 @@ class MeetingService:
             self.touched(mid)
         return made
 
+    def item_sources(self) -> dict[str, dict[str, str]]:
+        """Item id -> the meeting it was made from: action items turned into tasks, reminders or parked notes
+        (their ref_id), plus tasks stored with source "meeting" (ADR-071)."""
+        out: dict[str, dict[str, str]] = {}
+        titles: dict[str, str] = {}
+        for m in self.repo.all_with_summaries():
+            titles[m["id"]] = m.get("title") or "Meeting"
+            for a in (m.get("summary") or {}).get("action_items") or []:
+                ref, status = a.get("ref_id"), a.get("status", "new")
+                if ref and status in ("task", "reminder", "parked"):
+                    out[str(ref)] = {"meeting_id": m["id"], "title": titles[m["id"]], "kind": status}
+        for r in self.m.tasks.db.query("SELECT id, source_ref FROM tasks WHERE source = 'meeting' AND source_ref IS NOT NULL"):
+            mid = r["source_ref"]
+            if mid in titles and r["id"] not in out:
+                out[r["id"]] = {"meeting_id": mid, "title": titles[mid], "kind": "task"}
+        return out
+
     def reopen_orphans(self, moved: dict[str, tuple[str, str]] | None = None) -> int:
         """An action item whose task, reminder or parked note was deleted is undecided again, so it can be made
         into something new (Meetings, the day summary). moved: old ref id -> (status, new ref id) when the thing

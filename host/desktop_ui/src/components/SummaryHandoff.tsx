@@ -50,13 +50,13 @@ export function SummaryHandoff({ meetingId, open, onOpenChange, onSaved }: {
         <li>
           <p className="mb-1.5"><b>1.</b> Download the transcript. The instructions for the AI are at the top of the file.</p>
           <Button size="sm" asChild><a href={api.meetingExportUrl(meetingId, "ai")} download>
-            <Download size={14} aria-hidden /> Transcript for AI (.md)</a></Button>
+            <Download size={16} aria-hidden /> Transcript for AI (.md)</a></Button>
         </li>
         <li>
           <p className="mb-1.5"><b>2.</b> Give the file to the AI. If it ignores the instructions in the file, paste the prompt
             too (it also works with the ordinary Markdown export).</p>
           <Button size="sm" onClick={() => void copyPrompt()}>
-            {copied ? <><Check size={14} aria-hidden /> Copied</> : <><ClipboardCopy size={14} aria-hidden /> Copy prompt</>}</Button>
+            {copied ? <><Check size={16} aria-hidden /> Copied</> : <><ClipboardCopy size={16} aria-hidden /> Copy prompt</>}</Button>
         </li>
         <li>
           <p className="mb-1.5"><b>3.</b> Paste the AI's reply here, or choose the .md file it gave you.</p>
@@ -70,7 +70,7 @@ export function SummaryHandoff({ meetingId, open, onOpenChange, onSaved }: {
                 if (f) setText(await f.text());
                 e.target.value = "";
               }} />
-            <Button size="sm" onClick={() => file.current?.click()}><FileUp size={14} aria-hidden /> Choose file…</Button>
+            <Button size="sm" onClick={() => file.current?.click()}><FileUp size={16} aria-hidden /> Choose file…</Button>
             <div className="min-w-40 flex-1">
               <Label htmlFor="handoff-source">Which AI (optional)</Label>
               <Input id="handoff-source" value={source} maxLength={40} placeholder="e.g. Claude, ChatGPT"
@@ -83,7 +83,7 @@ export function SummaryHandoff({ meetingId, open, onOpenChange, onSaved }: {
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button variant="secondary" disabled={!text.trim() || saving} onClick={() => void save()}>
-          {saving && <Loader2 size={14} className="animate-spin" aria-hidden />} Use this summary</Button>
+          {saving && <Loader2 size={16} className="animate-spin" aria-hidden />} Use this summary</Button>
       </div>
     </Dialog>
   );

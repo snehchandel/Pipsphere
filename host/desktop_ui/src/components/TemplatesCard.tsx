@@ -33,12 +33,12 @@ function Editor({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: 
               <Input aria-label={`Section ${i + 1} title`} value={s.title} placeholder="Section title, e.g. Votes" onChange={(e) => set(i, { title: e.target.value })} />
               <Select aria-label={`Section ${i + 1} layout`} value={s.format} className="w-32" onChange={(e) => set(i, { format: e.target.value as TemplateSection["format"] })}>
                 <option value="list">List</option><option value="paragraph">Paragraph</option></Select>
-              {secs.length > 1 && <Button size="icon" variant="ghost" aria-label="Remove section" onClick={() => setSecs((x) => x.filter((_, j) => j !== i))}><X size={14} /></Button>}
+              {secs.length > 1 && <Button size="icon" variant="ghost" aria-label="Remove section" onClick={() => setSecs((x) => x.filter((_, j) => j !== i))}><X size={16} /></Button>}
             </div>
             <Textarea aria-label={`Section ${i + 1} instruction`} value={s.instruction} className="min-h-14"
               placeholder="What goes here, e.g. Every vote taken, with the result." onChange={(e) => set(i, { instruction: e.target.value })} />
           </div>))}
-        {secs.length < 10 && <Button size="sm" onClick={() => setSecs((x) => [...x, { ...EMPTY }])}><Plus size={13} aria-hidden /> Add a section</Button>}
+        {secs.length < 10 && <Button size="sm" onClick={() => setSecs((x) => [...x, { ...EMPTY }])}><Plus size={15} aria-hidden /> Add a section</Button>}
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <Button onClick={close}>Cancel</Button>
@@ -62,8 +62,8 @@ export function TemplatesCard() {
   useEffect(() => { load(); }, [load]);
   return (
     <Card aria-label="Summary formats">
-      <CardTitle aside={<Button size="sm" onClick={() => setEdit(true)}><Plus size={13} aria-hidden /> New format</Button>}>
-        <span className="inline-flex items-center gap-2"><LayoutTemplate size={16} aria-hidden /> Summary formats</span></CardTitle>
+      <CardTitle aside={<Button size="sm" onClick={() => setEdit(true)}><Plus size={15} aria-hidden /> New format</Button>}>
+        <span className="inline-flex items-center gap-2"><LayoutTemplate size={18} aria-hidden /> Summary formats</span></CardTitle>
       <Label htmlFor="tpl-default">New meetings get</Label>
       <Select id="tpl-default" value={def} onChange={async (e) => {
         const v = e.target.value;
@@ -76,7 +76,7 @@ export function TemplatesCard() {
           <div className="min-w-0 flex-1"><span className="font-semibold">{t.name}</span> {t.builtin ? null : <Badge tone="ok">yours</Badge>}
             <span className="block text-xs text-muted">{t.description || t.sections.map((s) => s.title).join(" · ")}</span></div>
           {!t.builtin && <Button size="sm" variant="ghost" aria-label={`Delete ${t.name}`} onClick={async () => { await run(() => api.deleteTemplate(t.id)); load(); }}>
-            <Trash2 size={13} aria-hidden /></Button>}
+            <Trash2 size={15} aria-hidden /></Button>}
         </li>))}</ul>
       <Editor open={edit} onOpenChange={setEdit} onSaved={load} />
     </Card>

@@ -140,7 +140,7 @@ export function StepBars({ total, current }: { total: number; current: number })
   return (
     <div className="flex gap-1" role="img" aria-label={`Step ${current + 1} of ${total}`}>
       {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={cn("h-1.5 flex-1 rounded-full",
+        <span key={i} className={cn("h-2 flex-1 rounded-full",
           i < current ? "bg-ok" : i === current ? "bg-accent" : "bg-line")} />
       ))}
     </div>

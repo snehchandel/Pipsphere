@@ -137,7 +137,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
         <h2 id="focus-title" className="min-w-0 text-sm font-bold">
           <EditableText value={task.title} label="Task name" maxLength={200} inputClassName="w-[28rem] max-w-full"
             onSave={(v) => void run(() => api.patchTask(task.id, { title: v }))} /></h2>
-        {when && <Badge tone="neutral" title="When this task is scheduled"><CalendarClock size={12} aria-hidden />
+        {when && <Badge tone="neutral" title="When this task is scheduled"><CalendarClock size={14} aria-hidden />
           Scheduled <span className="tabular">{when}</span></Badge>}
         {step && <Badge tone={starter ? "accent" : "neutral"}>
           Step {idx + 1}/{task.steps.length}{starter ? " · 2-min starter" : ""}</Badge>}
@@ -153,7 +153,7 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
             {onBreak ? "break" : done && step ? "up next · not started" : total ? `of ${fmtMs(total)} · ${running ? "running" : t?.started ? "paused" : "not started"}` : "no timer"}</p>
           {done ? <>
             <p className="mt-4 flex items-start gap-2 text-sm text-muted [overflow-wrap:anywhere]">
-              <CircleCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-ok" />
+              <CircleCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-ok" />
               <span>Done: <span className="line-through decoration-1">{state.done_title}</span></span></p>
             {step ? (
               /* the step that comes next is the one thing to look at: a lit key, an ink frame, its number and length in mono */
@@ -180,25 +180,25 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
             aria-label="Main actions">
             {done ? <>
               {step && <Button variant="primary" size="lg" className={cn(MAIN, "col-span-2")} onClick={() => run(() => api.timer("next"))}>
-                <SkipForward size={18} aria-hidden /> Start next step</Button>}
+                <SkipForward size={20} aria-hidden /> Start next step</Button>}
               <Button variant="rest" size="lg" className={MAIN} onClick={() => run(() => api.timer("break"))}>
-                <Coffee size={18} aria-hidden /> 5-min break</Button>
+                <Coffee size={20} aria-hidden /> 5-min break</Button>
               {justDone && <Button variant="more" size="lg" className={MAIN}
                 title={`Not finished: back to "${justDone.title}" with 5 more minutes, running`}
-                onClick={() => run(() => api.addTime(5))}><Plus size={18} aria-hidden /> 5 min more</Button>}
+                onClick={() => run(() => api.addTime(5))}><Plus size={20} aria-hidden /> 5 min more</Button>}
             </> : onBreak ? (
               <Button variant="primary" size="lg" className={cn(MAIN, "col-span-2")} onClick={() => run(() => api.timer("end-break"))}>
-                <Play size={18} aria-hidden /> I'm back</Button>
+                <Play size={20} aria-hidden /> I'm back</Button>
             ) : <>
               <Button variant="primary" size="lg" className={MAIN} disabled={!step}
                 onClick={() => run(() => api.timer(running ? "pause" : "start"))} aria-keyshortcuts="Space">
-                {running ? <><Pause size={18} aria-hidden /> Pause</> : <><Play size={18} aria-hidden /> {t?.started ? "Resume" : "Start"}</>}
+                {running ? <><Pause size={20} aria-hidden /> Pause</> : <><Play size={20} aria-hidden /> {t?.started ? "Resume" : "Start"}</>}
               </Button>
               <Button variant="secondary" size="lg" className={MAIN} disabled={!step}
                 onClick={() => step && run(() => api.completeStep(step.id))}>
-                <Check size={18} aria-hidden /> Complete step</Button>
+                <Check size={20} aria-hidden /> Complete step</Button>
               {step && <Button variant="more" size="lg" className="px-4" title="Need longer? 5 more minutes on this step"
-                onClick={() => run(() => api.addTime(5))}><Plus size={18} aria-hidden /> 5 min</Button>}
+                onClick={() => run(() => api.addTime(5))}><Plus size={20} aria-hidden /> 5 min</Button>}
             </>}
           </div>
 
@@ -206,28 +206,28 @@ export function FocusCard({ autoOpenSplit = false }: { autoOpenSplit?: boolean }
             <div className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1" aria-label="More actions">
               {done ? <>
                 {justDone && <Button variant="ghost" size="sm" className={QUIET} title="Make it the current step again, with its full time"
-                  onClick={() => run(() => api.redoStep(justDone.id))}><RotateCcw size={14} aria-hidden /> Not done yet</Button>}
+                  onClick={() => run(() => api.redoStep(justDone.id))}><RotateCcw size={16} aria-hidden /> Not done yet</Button>}
               </> : step && <>
                 {/* hard to begin: a 2-minute first move in front of the step (only before the task has begun) */}
                 {!starter && !begun && <Button variant="ghost" size="sm" className={QUIET}
                   title="Do only the first move, for 2 minutes. Your step comes right after with all its time; need longer? Add 5 min."
                   onClick={() => void run(() => review.starter(step.id))}>
-                  <Timer size={14} aria-hidden /> Just start: 2 min</Button>}
+                  <Timer size={16} aria-hidden /> Just start: 2 min</Button>}
                 {/* started and paused: start this step's time over from the full length */}
                 {!running && t?.started && <Button variant="ghost" size="sm" className={QUIET}
                   title={`Start this step's ${step.duration_min} min again from the top`}
-                  onClick={() => run(() => api.timer("reset"))}><RotateCcw size={14} aria-hidden /> Restart</Button>}
+                  onClick={() => run(() => api.timer("reset"))}><RotateCcw size={16} aria-hidden /> Restart</Button>}
                 <Button variant="ghost" size="sm" className={QUIET} onClick={() => setSplitOpen(true)} aria-keyshortcuts="S">
-                  <Scissors size={14} aria-hidden /> Cut in half</Button>
+                  <Scissors size={16} aria-hidden /> Cut in half</Button>
                 {/* AI, only when asked: Kimi replaces the open steps with smaller ones that fit the time they still need */}
                 <Button variant="ghost" size="sm" className={QUIET} disabled={running}
                   title={running ? "Pause the timer first" : `Kimi splits the ${openMin} min ${open.length === 1 ? "you set" : "still open"} into smaller steps`}
                   onClick={() => void breakDown(run, task.id, task.title)}>
-                  <Sparkles size={14} aria-hidden /> Smaller steps</Button>
+                  <Sparkles size={16} aria-hidden /> Smaller steps</Button>
               </>}
               <Button variant="ghost" size="sm" className={QUIET} title="Not now: move it to Parked tangents with its steps, resume it later"
                 onClick={() => run(() => api.parkTask(task.id))}>
-                <CircleParking size={14} aria-hidden /> Park for later</Button>
+                <CircleParking size={16} aria-hidden /> Park for later</Button>
             </div>
           )}
 

@@ -68,7 +68,7 @@ function AppearanceCard() {
           <button key={t.id} type="button" role="radio" aria-checked={pref === t.id} onClick={() => setPref(t.id)}
             className={cn("flex items-center gap-1.5 rounded-row px-3.5 py-1.5 text-sm font-semibold",
               pref === t.id ? "bg-surface text-ink" : "text-ink-2 hover:text-ink")}>
-            <t.icon size={15} aria-hidden /> {t.label}</button>
+            <t.icon size={18} aria-hidden /> {t.label}</button>
         ))}
       </div>
       <p className="mt-3 text-sm text-muted">Light is a light sidebar and white panels with dark type. Dark turns both black with light type. Today keeps its red mark in both.</p>
@@ -111,7 +111,7 @@ export default function SettingsView() {
               onClick={() => setParams(x.id === "general" ? {} : { section: x.id }, { replace: true })}
               className={cn("flex w-full shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold",
                 x.id === sec ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-paper-2")}>
-              <x.icon size={16} aria-hidden /> {x.label}</button></li>))}
+              <x.icon size={18} aria-hidden /> {x.label}</button></li>))}
         </ul>
       </nav>
 
@@ -127,7 +127,7 @@ export default function SettingsView() {
                   : health?.device_transport === "SIMULATOR" ? "Simulator" : health?.link_state === "TETHERED" ? "Connected over Wi-Fi" : "Not connected right now"}</dd></>}
               </dl>
               <div className="mt-4 flex items-start gap-2 rounded-xl bg-paper-2 p-3 text-sm">
-                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden />
+                <ShieldCheck size={20} className="mt-0.5 shrink-0 text-ok" aria-hidden />
                 <p><span className="font-semibold">Privacy: </span>{s.privacy} Transcripts are never written to logs.</p>
               </div>
               {s.missed_alarms.length > 0 && <p className="mt-3 text-sm text-muted">
@@ -141,8 +141,8 @@ export default function SettingsView() {
               <p className="text-sm text-muted">Something not working? Export a report and send it with a description of what happened.
                 It contains settings and logs, never your transcripts or keys.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => openErrorReport()}><Bug size={14} aria-hidden /> Send error report</Button>
-                <Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export a report</Button>
+                <Button size="sm" variant="secondary" onClick={() => openErrorReport()}><Bug size={16} aria-hidden /> Send error report</Button>
+                <Button size="sm" onClick={() => void exportJson()}><Download size={16} aria-hidden /> Export a report</Button>
               </div>
             </Card>
           </>}
@@ -157,7 +157,7 @@ export default function SettingsView() {
             <FirmwareCard />
             <WakeWordCard />
             <Card aria-label="Device diagnostics">
-              <CardTitle aside={<Button size="sm" onClick={() => void exportJson()}><Download size={14} aria-hidden /> Export JSON</Button>}>
+              <CardTitle aside={<Button size="sm" onClick={() => void exportJson()}><Download size={16} aria-hidden /> Export JSON</Button>}>
                 Device report</CardTitle>
               <details className="text-sm"><summary className="cursor-pointer text-muted">For troubleshooting: everything PIP reports</summary>
                 <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-ink p-3 text-xs leading-relaxed text-paper">
@@ -168,7 +168,7 @@ export default function SettingsView() {
               <CardTitle>No PIP connected yet</CardTitle>
               <p className="text-sm text-muted">PIP is an optional desk companion: one focus step at a time on its screen, a room microphone for
                 meetings, alarms that ring even when the PC is off. Everything else in this app works without it.</p>
-              <Button variant="secondary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={14} aria-hidden /> Connect a PIP</Button>
+              <Button variant="secondary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={16} aria-hidden /> Connect a PIP</Button>
             </Card>))}
           {sec === "weather" && <WeatherCard />}
           {sec === "updates" && <><UpdatesCard /><ErrorReportCard /></>}

@@ -47,7 +47,7 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   return (
     <Card aria-label="Kimi API key">
       <CardTitle aside={k.configured ? <Badge tone="ok">Kimi active · {k.hint}</Badge> : <Badge tone="accent">AI not set up</Badge>}>
-        <span className="inline-flex items-center gap-2"><KeyRound size={16} aria-hidden /> Kimi (Moonshot) API key</span></CardTitle>
+        <span className="inline-flex items-center gap-2"><KeyRound size={18} aria-hidden /> Kimi (Moonshot) API key</span></CardTitle>
       <p className="mb-3 text-sm text-muted">
         PIP uses Kimi to break your brain dumps into steps. Without a working key PIP shows
         “AI has left the device” and keeps your words as a parked note. The key is stored in Windows Credential
@@ -72,10 +72,10 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
           </div>
         </form>
       )}
-      {busy && <p className="mt-2 flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Working…</p>}
+      {busy && <p className="mt-2 flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Working…</p>}
       {result && !busy && (
         <p role="status" className={`mt-2 flex items-center gap-2 text-sm ${result.ok ? "text-ok" : "text-danger"}`}>
-          {result.ok ? <CheckCircle2 size={15} aria-hidden /> : <XCircle size={15} aria-hidden />} {result.detail}</p>
+          {result.ok ? <CheckCircle2 size={18} aria-hidden /> : <XCircle size={18} aria-hidden />} {result.detail}</p>
       )}
     </Card>
   );
@@ -123,7 +123,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   const allVoices = [...s.voices, ...(s.kokoro_voices ?? [])];  // Piper first: the recommended one
   return (
     <Card aria-label="Speech">
-      <CardTitle><span className="inline-flex items-center gap-2"><Mic size={16} aria-hidden /> Voice</span></CardTitle>
+      <CardTitle><span className="inline-flex items-center gap-2"><Mic size={18} aria-hidden /> Voice</span></CardTitle>
       <dl className="mb-4 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
         <dt className="text-muted">Speech-to-text</dt>
         <dd className="flex flex-wrap items-center gap-2">
@@ -163,11 +163,11 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
       <div className="mt-2 flex flex-wrap gap-2">
         <Button disabled={!s.tts_enabled || !text.trim()} onClick={() => {
           if (audio.current) { audio.current.src = api.sayWavUrl(text); void audio.current.play(); } }}>
-          <Volume2 size={15} aria-hidden /> Play on this PC</Button>
+          <Volume2 size={18} aria-hidden /> Play on this PC</Button>
         {pip.known && <Button variant="secondary" disabled={!s.tts_enabled || !linked || !text.trim()} onClick={async () => {
           const r = await run(() => api.sayOnDevice(text));
           setNote(r?.played_on_device ? "Playing on PIP." : "PIP is not connected."); }}>
-          <Volume2 size={15} aria-hidden /> Play on PIP</Button>}
+          <Volume2 size={18} aria-hidden /> Play on PIP</Button>}
       </div>
       {note && <p role="status" className="mt-2 text-sm text-muted">{note}</p>}
       <audio ref={audio} className="hidden" />
@@ -196,7 +196,7 @@ export function GpuSpeechCard() {
     <Card aria-label="GPU speech">
       <CardTitle aside={g.gpu_in_use ? <Badge tone="ok">Using the GPU</Badge>
         : g.installed ? <Badge tone="accent">Restart needed</Badge> : <Badge tone="neutral">CPU</Badge>}>
-        <span className="inline-flex items-center gap-2"><Cpu size={16} aria-hidden /> GPU speech</span></CardTitle>
+        <span className="inline-flex items-center gap-2"><Cpu size={18} aria-hidden /> GPU speech</span></CardTitle>
       <p className="mb-3 text-sm text-muted">
         {g.gpu ? `${g.gpu} found. ` : ""}Speech-to-text runs much faster on the graphics card (an hour-long meeting in
         about two minutes). That needs NVIDIA&apos;s CUDA libraries: a one-time {Math.round(g.total_mb / 100) / 10} GB
@@ -212,7 +212,7 @@ export function GpuSpeechCard() {
         {!g.installed && !busy && <Button variant="secondary" onClick={async () => {
           const r = await run(() => api.installGpuPack()); if (r) setG(r); }}>Download GPU speech</Button>}
         {g.restart_needed && g.can_restart && <Button variant="secondary" onClick={() => void run(() => api.restartApp())}>
-          <RefreshCw size={15} aria-hidden /> Restart PIP</Button>}
+          <RefreshCw size={18} aria-hidden /> Restart PIP</Button>}
         {g.restart_needed && !g.can_restart && <p className="text-sm text-muted">Quit PIP from the tray and open it again.</p>}
         {g.installed && <Button variant="outline" onClick={async () => {
           const r = await run(() => api.removeGpuPack()); if (r) setG(r); }}>Remove</Button>}
@@ -239,7 +239,7 @@ export function MeetingAiCard() {
   const ai = m.local_ai;
   return (
     <Card aria-label="Meetings">
-      <CardTitle><span className="inline-flex items-center gap-2"><Cpu size={16} aria-hidden /> Meetings</span></CardTitle>
+      <CardTitle><span className="inline-flex items-center gap-2"><Cpu size={18} aria-hidden /> Meetings</span></CardTitle>
       <p className="text-xs text-muted">No meeting is summarised by itself: press Generate note on a meeting when you want its summary.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="sum-quality">Summary quality (on this PC)</Label>
@@ -284,7 +284,7 @@ export function MeetingAiCard() {
         <ModelChooser running={ai.running} onChanged={load} />
       </div>
       <div className="mt-3">
-        <Label htmlFor="vault"><span className="inline-flex items-center gap-1"><NotebookPen size={13} aria-hidden /> Obsidian vault</span></Label>
+        <Label htmlFor="vault"><span className="inline-flex items-center gap-1"><NotebookPen size={15} aria-hidden /> Obsidian vault</span></Label>
         <div className="flex gap-2">
           <Input id="vault" value={vault} list="vaults" placeholder="C:\Users\you\Documents\MyVault" onChange={(e) => setVault(e.target.value)} />
           <datalist id="vaults">{m.obsidian.detected.map((v) => <option key={v} value={v} />)}</datalist>
@@ -297,7 +297,7 @@ export function MeetingAiCard() {
           : m.obsidian.detected.length ? "Pick one of your vaults (suggested as you type) or paste its folder." : "Paste the folder of your vault."}</p>
         {m.obsidian.enabled && <Button size="sm" className="mt-2" onClick={async () => {
           const r = await run(() => api.syncVault()); if (r) setNote(`${r.written} meeting(s) written to Obsidian.`); }}>
-          <RefreshCw size={14} aria-hidden /> Write all meetings now</Button>}
+          <RefreshCw size={16} aria-hidden /> Write all meetings now</Button>}
       </div>
       <SearchSettings m={m} save={save} onPulled={load} />
       {note && <p role="status" className="mt-2 text-sm text-muted">{note}</p>}

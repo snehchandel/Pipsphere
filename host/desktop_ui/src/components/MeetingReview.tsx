@@ -30,9 +30,9 @@ type Engine = "local" | "kimi" | "other";
 const ENGINES: Record<Engine, string> = { local: "On this PC", kimi: "Kimi", other: "Another AI" };
 
 export function StatusBadge({ m }: { m: { status: string; progress: number; trimming?: boolean } }) {
-  if (m.trimming) return <Badge tone="accent"><Loader2 size={11} className="animate-spin" aria-hidden />Trimming</Badge>;
+  if (m.trimming) return <Badge tone="accent"><Loader2 size={13} className="animate-spin" aria-hidden />Trimming</Badge>;
   if (m.status === "RECORDING") return <Badge tone="accent"><span className="h-2 w-2 animate-pulse rounded-full bg-danger" />Recording</Badge>;
-  if (m.status === "TRANSCRIBING") return <Badge tone="accent"><Loader2 size={11} className="animate-spin" aria-hidden />Transcribing {Math.round(m.progress * 100)}%</Badge>;
+  if (m.status === "TRANSCRIBING") return <Badge tone="accent"><Loader2 size={13} className="animate-spin" aria-hidden />Transcribing {Math.round(m.progress * 100)}%</Badge>;
   if (m.status === "QUEUED") return <Badge>Waiting to transcribe</Badge>;
   if (m.status === "FAILED") return <Badge className="border-danger-line bg-danger-soft text-danger">Failed</Badge>;
   return <Badge tone="ok">Ready</Badge>;
@@ -119,7 +119,7 @@ function SegmentRow({ m, seg, speakers, playing, hit, onSeek, reload }: {
           <p className="flex gap-1 text-sm leading-6">
             <span className="flex-1">{seg.text}</span>
             <button className="row-actions grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-control text-muted hover:bg-surface hover:text-ink"
-              aria-label="Edit this line" title="Edit this line" onClick={() => setEdit(true)}><Pencil size={13} aria-hidden /></button>
+              aria-label="Edit this line" title="Edit this line" onClick={() => setEdit(true)}><Pencil size={15} aria-hidden /></button>
           </p>
         )}
       </div>
@@ -159,7 +159,7 @@ function RetranscribeDialog({ m, open, onOpenChange, onDone }: { m: MeetingDetai
             setBusy(false);
             onOpenChange(false);
             onDone();
-          }}>{busy && <Loader2 size={14} className="animate-spin" aria-hidden />} Transcribe again</Button>
+          }}>{busy && <Loader2 size={16} className="animate-spin" aria-hidden />} Transcribe again</Button>
         </div>
       </div>
     </Dialog>
@@ -183,7 +183,7 @@ function TimeFields({ label, value, onChange, at, onListen }: {
       {field(0, "hours", 23)}{field(1, "minutes", 59)}{field(2, "seconds", 59)}
       <Button size="sm" variant="ghost" disabled={at <= 0} title="Where the player is now" onClick={() => onChange(toHms(at))}>
         Player position{at > 0 && ` (${clock(at)})`}</Button>
-      <Button size="sm" variant="ghost" onClick={onListen}><Play size={13} aria-hidden /> Listen</Button>
+      <Button size="sm" variant="ghost" onClick={onListen}><Play size={15} aria-hidden /> Listen</Button>
     </div>);
 }
 
@@ -245,7 +245,7 @@ function TrimDialog({ m, at, seek, onOpenChange, onDone }: {
             setBusy(false);
             onOpenChange(false);
             onDone();
-          }}>{busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Scissors size={14} aria-hidden />} Trim</Button>
+          }}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Scissors size={16} aria-hidden />} Trim</Button>
         </div>
       </div>
     </Dialog>
@@ -262,7 +262,7 @@ function SpeakersDialog({ m, open, onOpenChange, reload }: { m: MeetingDetail; o
       <ul className="max-h-[50vh] space-y-2 overflow-y-auto">{m.speakers.map((sp) => <SpeakerRow key={`${sp.key}:${sp.name}`} m={m} sp={sp} reload={reload}
         others={m.speakers.filter((o) => o.key !== sp.key)} />)}</ul>
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-        <Button size="sm" variant="ghost" onClick={async () => { await run(() => api.addSpeaker(m.id)); reload(); }}><UserPlus size={14} aria-hidden /> Add a speaker</Button>
+        <Button size="sm" variant="ghost" onClick={async () => { await run(() => api.addSpeaker(m.id)); reload(); }}><UserPlus size={16} aria-hidden /> Add a speaker</Button>
         <Label htmlFor="spk-count" className="mb-0 ml-auto normal-case">People</Label>
         <Select id="spk-count" value={count} onChange={(e) => setCount(e.target.value)} className="h-8 w-24 py-0">
           <option value="auto">Auto</option>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -272,7 +272,7 @@ function SpeakersDialog({ m, open, onOpenChange, reload }: { m: MeetingDetail; o
           await run(() => api.rediarize(m.id, count === "auto" ? null : Number(count)));
           setBusy(false);
           reload();
-        }}>{busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />} Detect again</Button>
+        }}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />} Detect again</Button>
       </div>
     </Dialog>
   );
@@ -453,19 +453,19 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const transcriptPane = (
     <section aria-label="Transcript" className={cn("flex min-w-0 flex-col", paneH)}>
       <div className="flex flex-wrap items-center justify-center gap-1.5 border-b border-line pb-2">
-        <Menu label={<><ClipboardCopy size={13} aria-hidden /> {copied === "transcript" ? "Copied" : "Copy"}</>} items={[
+        <Menu label={<><ClipboardCopy size={15} aria-hidden /> {copied === "transcript" ? "Copied" : "Copy"}</>} items={[
           { label: "Transcript", hint: "With times and speaker names", disabled: !ready, onSelect: () => void copy("transcript", transcriptText(m)) }]} />
-        <Menu label={<><FolderOpen size={13} aria-hidden /> Recording</>} items={[
+        <Menu label={<><FolderOpen size={15} aria-hidden /> Recording</>} items={[
           { label: "Show in folder", hint: "Open the folder with the audio file", onSelect: () => void run(() => api.openFolder(m.id)) },
           { label: "Download audio (WAV)", href: api.meetingAudioUrl(m.id, true), download: true },
           { label: "Transcribe again…", hint: "Another speech model or language", disabled: !["READY", "FAILED"].includes(m.status), onSelect: () => setDlg("redo") },
-          { label: <span className="flex items-center gap-1.5"><Scissors size={13} /> Trim the recording…</span>, hint: "Set where the meeting started and ended",
+          { label: <span className="flex items-center gap-1.5"><Scissors size={15} /> Trim the recording…</span>, hint: "Set where the meeting started and ended",
             disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => setDlg("trim") },
           ...(aside > 0 ? [{ label: `Undo the trim (${clock(aside)} set aside)`, hint: "Puts it back and transcribes the whole recording again",
             disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => void act("untrim", () => api.untrimMeeting(m.id)) }] : [])]} />
-        <ToolButton onClick={() => setDlg("speakers")} disabled={!ready}><Users size={13} aria-hidden /> Speakers ({m.speakers.length})</ToolButton>
+        <ToolButton onClick={() => setDlg("speakers")} disabled={!ready}><Users size={15} aria-hidden /> Speakers ({m.speakers.length})</ToolButton>
         <div className="relative ml-auto w-44">
-          <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+          <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
           <Input ref={search} aria-label="Search the transcript" placeholder="Search  ( / )" value={query} className="h-8 pl-7 text-xs"
             onChange={(e) => { setQuery(e.target.value); setMatchAt(0); }}
             onKeyDown={(e) => { if (e.key === "Enter" && matches.length) { const n = (matchAt + (e.shiftKey ? matches.length - 1 : 1)) % matches.length; setMatchAt(n); scrollTo(matches[n]); } }} />
@@ -501,26 +501,26 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
     <section aria-label="Summary" className={cn("flex min-w-0 flex-col", paneH)}>
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line pb-2">
         <Button size="sm" variant="secondary" disabled={!ready || busy !== null || summarizing} onClick={generate}>
-          {busy === "local" || busy === "kimi" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+          {busy === "local" || busy === "kimi" ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Sparkles size={15} aria-hidden />}
           {m.summary ? "Generate again" : "Generate note"}</Button>
-        <Menu label={<>{engine === "local" ? <Cpu size={13} aria-hidden /> : <Bot size={13} aria-hidden />} {ENGINES[engine]}</>} items={[
-          { label: <span className="flex items-center gap-1.5">{engine === "local" && <Check size={12} />}On this PC</span>, hint: "Free and private (default)", onSelect: () => setEngine("local") },
-          { label: <span className="flex items-center gap-1.5">{engine === "kimi" && <Check size={12} />}Kimi</span>, hint: "Uses your AI budget", onSelect: () => setEngine("kimi") },
-          { label: <span className="flex items-center gap-1.5">{engine === "other" && <Check size={12} />}Another AI</span>, hint: "Give it the transcript, paste its summary", onSelect: () => setEngine("other") }]} />
-        <Menu label={<><LayoutTemplate size={13} aria-hidden /> {templates.find((t) => t.id === tpl)?.name ?? "Template"}</>} items={templates.map((t) => ({
-          label: <span className="flex items-center gap-1.5">{t.id === tpl && <Check size={12} />}{t.name}</span>, hint: t.description,
+        <Menu label={<>{engine === "local" ? <Cpu size={15} aria-hidden /> : <Bot size={15} aria-hidden />} {ENGINES[engine]}</>} items={[
+          { label: <span className="flex items-center gap-1.5">{engine === "local" && <Check size={14} />}On this PC</span>, hint: "Free and private (default)", onSelect: () => setEngine("local") },
+          { label: <span className="flex items-center gap-1.5">{engine === "kimi" && <Check size={14} />}Kimi</span>, hint: "Uses your AI budget", onSelect: () => setEngine("kimi") },
+          { label: <span className="flex items-center gap-1.5">{engine === "other" && <Check size={14} />}Another AI</span>, hint: "Give it the transcript, paste its summary", onSelect: () => setEngine("other") }]} />
+        <Menu label={<><LayoutTemplate size={15} aria-hidden /> {templates.find((t) => t.id === tpl)?.name ?? "Template"}</>} items={templates.map((t) => ({
+          label: <span className="flex items-center gap-1.5">{t.id === tpl && <Check size={14} />}{t.name}</span>, hint: t.description,
           disabled: busy !== null || summarizing,
           onSelect: () => void act("format", () => m.summary ? api.setMeetingTemplate(m.id, t.id) : api.setMeetingTemplate(m.id, t.id)) }))} />
         <div className="ml-auto flex gap-1.5">
-          <Menu align="right" label={<><ClipboardCopy size={13} aria-hidden /> {copied && copied !== "transcript" ? "Copied" : "Copy"}</>} items={[
+          <Menu align="right" label={<><ClipboardCopy size={15} aria-hidden /> {copied && copied !== "transcript" ? "Copied" : "Copy"}</>} items={[
             { label: "Summary", hint: "Everything on this page", disabled: !m.summary, onSelect: () => void copy("summary", summaryText(m)) },
             { label: "Action items", hint: "As a checklist", disabled: !m.summary?.action_items.length, onSelect: () => void copy("actions", actionsText(m)) }]} />
-          <Menu align="right" label={<><Download size={13} aria-hidden /> Export</>} items={ready ? ([["md", "Markdown", "Obsidian-ready note"], ["txt", "Text", "Summary + transcript"],
+          <Menu align="right" label={<><Download size={15} aria-hidden /> Export</>} items={ready ? ([["md", "Markdown", "Obsidian-ready note"], ["txt", "Text", "Summary + transcript"],
             ["srt", "Subtitles (SRT)", "For a video"], ["json", "JSON", "Everything, for other programs"]] as const).map(([f, label, hint]) => ({ label, hint, href: api.meetingExportUrl(m.id, f), download: true })) : []} />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1 py-4">
-        {summarizing && <p role="status" className="mb-3 flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />
+        {summarizing && <p role="status" className="mb-3 flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden />
           {m.summary_status === "QUEUED" ? "Waiting its turn (transcriptions and voice commands go first)…"
             : part ? `Writing the note on this PC — step ${Math.min(part.part + 1, part.parts)} of ${part.parts}…` : "Writing the note…"}</p>}
         {busy === "kimi" && <p role="status" className="mb-3 text-sm text-muted">Asking Kimi…</p>}
@@ -544,12 +544,12 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
         </div>
         {m.archived ? <Badge>Archived</Badge> : null}
         <StatusBadge m={m} />
-        <Menu align="right" label={<><MoreHorizontal size={14} aria-hidden /><span className="sr-only">More</span></>} items={[
-          { label: <span className="flex items-center gap-1.5"><Waypoints size={13} /> Show in graph</span>, onSelect: onShowInGraph },
-          { label: <span className="flex items-center gap-1.5">{m.archived ? <ArchiveRestore size={13} /> : <Archive size={13} />} {m.archived ? "Restore" : "Archive"}</span>,
+        <Menu align="right" label={<><MoreHorizontal size={16} aria-hidden /><span className="sr-only">More</span></>} items={[
+          { label: <span className="flex items-center gap-1.5"><Waypoints size={15} /> Show in graph</span>, onSelect: onShowInGraph },
+          { label: <span className="flex items-center gap-1.5">{m.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />} {m.archived ? "Restore" : "Archive"}</span>,
             hint: m.archived ? "Back into search and the calendar" : "Keep it, but out of search and the calendar", disabled: m.status === "RECORDING",
             onSelect: () => void act("archive", () => api.archiveMeeting(m.id, !m.archived)) },
-          { label: <span className="flex items-center gap-1.5 text-danger"><Trash2 size={13} /> Delete</span>, disabled: m.status === "RECORDING", onSelect: () => setDlg("delete") }]} />
+          { label: <span className="flex items-center gap-1.5 text-danger"><Trash2 size={15} /> Delete</span>, disabled: m.status === "RECORDING", onSelect: () => setDlg("delete") }]} />
       </div>
       {m.status === "TRANSCRIBING" && (
         <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar" aria-label="Transcription progress"
@@ -586,7 +586,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
         <div className="flex justify-end gap-2">
           <Button onClick={() => setDlg("")}>Keep it</Button>
           <Button variant="danger" onClick={async () => { setDlg(""); await run(() => api.deleteMeeting(m.id)); onDeleted(); }}>
-            <Trash2 size={14} aria-hidden /> Delete</Button>
+            <Trash2 size={16} aria-hidden /> Delete</Button>
         </div>
       </Dialog>
     </div>

@@ -49,7 +49,7 @@ export function PanelHeader({ title, count, actions, open, onToggle, id, classNa
   className?: string; note?: ReactNode;
 }) {
   const head = <>
-    {onToggle && (open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />)}
+    {onToggle && (open ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />)}
     <span id={id} className="panel-title">{title}</span>
     {count !== undefined && <span className="tabular font-mono text-xs text-muted">{count}</span>}
   </>;
@@ -82,7 +82,7 @@ function ToastCard({ t }: { t: Toast }) {
       {t.action && <button type="button" onClick={() => { t.action?.run(); dismissToast(t.id); }}
         className="h-7 shrink-0 cursor-pointer rounded-control px-2 text-sm font-semibold underline-offset-2 hover:underline">{t.action.label}</button>}
       <button type="button" aria-label="Close" onClick={() => dismissToast(t.id)}
-        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-control opacity-70 hover:opacity-100"><X size={14} aria-hidden /></button>
+        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-control opacity-70 hover:opacity-100"><X size={16} aria-hidden /></button>
     </div>
   );
 }

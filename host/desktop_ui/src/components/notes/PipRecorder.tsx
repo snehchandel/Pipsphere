@@ -83,7 +83,7 @@ export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void
           aria-label={`Stop recording (${clock(secs)})`} onClick={() => void act(notesApi.recordStop, false)}>
           <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
           <span role="status" className="tabular">{clock(secs)}</span>
-          <Square size={13} aria-hidden className="ml-1" />Stop</Button>
+          <Square size={15} aria-hidden className="ml-1" />Stop</Button>
       ) : working ? (
         <p role="status" className="px-1 text-ink-2">
           {rec.state === "transcribing" ? (uploaded ? "Writing down the recording" : "Writing down what you said")
@@ -100,13 +100,13 @@ export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void
               <span className="h-3 w-3 rounded-full bg-danger" aria-hidden />{busy ? "Working…" : "Record"}</Button>
             <Button className="h-11 w-10 rounded-l-none rounded-r-row border-l-0 px-0" disabled={busy} aria-haspopup="menu"
               aria-expanded={menu} aria-label="More ways to make a voice note" title="Upload audio instead"
-              onClick={() => setMenu((v) => !v)}><ChevronDown size={16} aria-hidden className={menu ? "rotate-180 transition-transform" : "transition-transform"} /></Button>
+              onClick={() => setMenu((v) => !v)}><ChevronDown size={18} aria-hidden className={menu ? "rotate-180 transition-transform" : "transition-transform"} /></Button>
             {menu && (
               <div role="menu" aria-label="More ways to make a voice note"
                 className="absolute inset-x-0 top-12 z-40 rounded-row bg-surface p-1 shadow-raised ring-1 ring-line">
                 <button type="button" role="menuitem" onClick={() => { setMenu(false); fileInput.current?.click(); }}
                   className="flex w-full items-start gap-2.5 rounded-row px-2.5 py-2 text-left hover:bg-paper-2">
-                  <Upload size={16} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
+                  <Upload size={18} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
                   <span><span className="block text-sm font-semibold text-ink">Upload audio</span>
                     <span className="block text-xs text-muted">Transcribed on this PC, with a summary</span></span></button>
               </div>)}

@@ -63,11 +63,11 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
           <span className="text-sm">Recommended for this PC: <b>{rec.name}</b>
             <span className="text-xs text-muted"> · {rec.size_gb} GB · {FIT[rec.fit].label}</span></span>
           {busyWith === rec.name
-            ? <span className="ml-auto flex items-center gap-1.5 text-xs text-muted"><Loader2 size={13} className="animate-spin" aria-hidden />
+            ? <span className="ml-auto flex items-center gap-1.5 text-xs text-muted"><Loader2 size={15} className="animate-spin" aria-hidden />
                 {d.pull.percent ?? 0}%</span>
             : <Button size="sm" variant="secondary" className="ml-auto" disabled={!running || pulling}
                 title={!running ? "Install Ollama first" : undefined} onClick={() => void download(rec.name)}>
-                <Download size={13} aria-hidden /> Download &amp; use</Button>}
+                <Download size={15} aria-hidden /> Download &amp; use</Button>}
         </div>
       )}
       <ul className="mt-1.5 max-h-96 space-y-1.5 overflow-y-auto pr-1" aria-label="Local AI models">
@@ -83,7 +83,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
                 <span className="text-xs text-accent" title={`Summary quality ${c.quality} of 5`} aria-label={`quality ${c.quality} of 5`}>
                   {stars(c.quality)}</span>
                 {c.recommended && <Badge tone="ok">Recommended</Badge>}
-                {c.in_use && <Badge tone="ok"><Check size={11} aria-hidden /> In use</Badge>}
+                {c.in_use && <Badge tone="ok"><Check size={13} aria-hidden /> In use</Badge>}
               </div>
               <p className="mt-0.5 text-xs text-muted">{c.note}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -93,13 +93,13 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
                   {c.installed && !c.in_use && <>
                     <Button size="sm" onClick={() => void use(c.name)}>Use</Button>
                     <Button size="sm" variant="ghost" aria-label={`Remove ${c.name}`} onClick={() => setRemove(c.name)}>
-                      <Trash2 size={13} aria-hidden /></Button></>}
+                      <Trash2 size={15} aria-hidden /></Button></>}
                   {!c.installed && (downloading
                     ? <span className="flex items-center gap-1.5 text-xs text-muted" role="status">
-                        <Loader2 size={13} className="animate-spin" aria-hidden />{d.pull.percent ?? 0}%</span>
+                        <Loader2 size={15} className="animate-spin" aria-hidden />{d.pull.percent ?? 0}%</span>
                     : <Button size="sm" disabled={!running || pulling || c.fit === "too_big"}
                         title={!running ? "Install Ollama first" : c.fit === "too_big" ? "Not enough memory on this PC" : undefined}
-                        onClick={() => void download(c.name)}><Download size={13} aria-hidden /> Download &amp; use</Button>)}
+                        onClick={() => void download(c.name)}><Download size={15} aria-hidden /> Download &amp; use</Button>)}
                 </span>
               </div>
               {downloading && <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper-2" role="progressbar"
@@ -113,11 +113,11 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
             o.in_use ? "border-ink" : "border-line")}>
             <span className="font-semibold">{o.name}</span>
             <span className="text-xs text-muted">{o.size_gb} GB · downloaded (not in PIP's list)</span>
-            {o.in_use && <Badge tone="ok"><Check size={11} aria-hidden /> In use</Badge>}
+            {o.in_use && <Badge tone="ok"><Check size={13} aria-hidden /> In use</Badge>}
             <span className="ml-auto flex gap-1.5">
               {!o.in_use && <Button size="sm" onClick={() => void use(o.name)}>Use</Button>}
               {!o.in_use && <Button size="sm" variant="ghost" aria-label={`Remove ${o.name}`} onClick={() => setRemove(o.name)}>
-                <Trash2 size={13} aria-hidden /></Button>}
+                <Trash2 size={15} aria-hidden /></Button>}
             </span>
           </li>
         ))}
@@ -129,7 +129,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
         <Input aria-label="Any other Ollama model name" placeholder="Any other model from ollama.com/library, e.g. llama3.2:1b"
           value={other} onChange={(e) => setOther(e.target.value)} className="h-8" />
         <Button size="sm" disabled={!running || pulling || !/^[\w][\w.:/-]{1,79}$/.test(other.trim())}
-          onClick={() => { void download(other.trim()); setOther(""); }}><Download size={13} aria-hidden /> Download &amp; use</Button>
+          onClick={() => { void download(other.trim()); setOther(""); }}><Download size={15} aria-hidden /> Download &amp; use</Button>
       </div>
       <p className="mt-2 text-xs text-muted">● = how good its meeting summaries are. Bigger is better but slower; "Fits your GPU" ones
         summarise an hour of meeting in about a minute. Downloads keep using the current model until they finish.</p>
@@ -142,7 +142,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
             setRemove(null);
             const r = await run(() => api.removeLocalModel(name));
             if (r) { setD(r); onChanged(); }
-          }}><Trash2 size={14} aria-hidden /> Remove</Button>
+          }}><Trash2 size={16} aria-hidden /> Remove</Button>
         </div>
       </Dialog>
     </div>

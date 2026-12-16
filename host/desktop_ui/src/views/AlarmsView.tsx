@@ -79,7 +79,7 @@ export default function AlarmsView() {
       <TopBar title="Alarms" meta={state?.timezone ?? undefined}
         tip={pip.known ? "Gentle alarms that also ring on PIP when it's offline." : "Gentle alarms on this PC."}
         primary={<Button variant="primary" onClick={() => { setF(EMPTY); window.setTimeout(() => document.getElementById("al-title")?.focus(), 20); }}>
-          <Plus size={14} aria-hidden /> New alarm</Button>} />
+          <Plus size={16} aria-hidden /> New alarm</Button>} />
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Panel list aria-label="Alarm list">
           <div>
@@ -88,7 +88,7 @@ export default function AlarmsView() {
               <ul>
                 {alarms.map((a) => (
                   <ListRow key={a.id} data-testid="alarm-row" selected={f.id === a.id} lit={next?.alarm.id === a.id && !!a.enabled}
-                    done={!a.enabled} check={<AlarmClock size={15} aria-hidden className={a.enabled ? "shrink-0 text-tint-alarm-sub" : "shrink-0 text-done"} />}
+                    done={!a.enabled} check={<AlarmClock size={18} aria-hidden className={a.enabled ? "shrink-0 text-tint-alarm-sub" : "shrink-0 text-done"} />}
                     title={<span aria-label={`Edit ${a.title}`}>{a.title}<span className="ml-2 text-xs font-normal text-muted">{a.schedule_kind === "ONCE"
                       ? (a.fire_utc ? new Date(a.fire_utc).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "once")
                       : (a.rrule_days ?? "").split(",").map((d) => d[0] + d.slice(1).toLowerCase()).join(" ")} · {soundLabel(a)}</span></span>}
@@ -100,11 +100,11 @@ export default function AlarmsView() {
                       <IconButton label={`Test ${a.title}`} title="Ring it now" onClick={async () => {
                         const r = await run(() => api.testAlarm(a.id));
                         if (r) toast(r.sent_to_device ? "Ringing on PIP now." : "Ringing here. PIP is not connected.");
-                      }}><BellRing size={14} aria-hidden /></IconButton>
+                      }}><BellRing size={16} aria-hidden /></IconButton>
                       <IconButton label={`Delete ${a.title}`} onClick={() => {
                         if (f.id === a.id) setF(EMPTY);
                         deleteWithUndo(`alarm:${a.id}`, `Deleted “${a.title}”`, () => run(() => api.deleteAlarm(a.id)));
-                      }}><Trash2 size={14} aria-hidden /></IconButton>
+                      }}><Trash2 size={16} aria-hidden /></IconButton>
                     </>} />))}
               </ul>
             )}
@@ -146,13 +146,13 @@ export default function AlarmsView() {
                 <p className="text-xs text-muted">{words} words, about {Math.round(words / 2.6)} s spoken. Then PIP chimes for 1 minute until you dismiss.</p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={writing} onClick={() => void writeScript()}>
-                    <Sparkles size={14} aria-hidden /> {writing ? "Kimi is writing…" : "Write with Kimi"}</Button>
+                    <Sparkles size={16} aria-hidden /> {writing ? "Kimi is writing…" : "Write with Kimi"}</Button>
                   <Button size="sm" disabled={!f.tts_script.trim() || !settings?.tts_enabled} onClick={() => {
                     if (audio.current) {
                       audio.current.src = api.sayWavUrl(f.tts_script, f.voice || settings?.alarm_voice_female);
                       void audio.current.play();
                     } }}>
-                    <Volume2 size={14} aria-hidden /> Preview on this PC</Button>
+                    <Volume2 size={16} aria-hidden /> Preview on this PC</Button>
                 </div>
                 <audio ref={audio} className="hidden" />
               </div>)}
@@ -169,7 +169,7 @@ export default function AlarmsView() {
             <div className="flex gap-2">
               <Button type="submit" variant="secondary" disabled={!f.title.trim() || (f.schedule_kind === "RECURRING" && f.days.length === 0)
                 || (f.audio_mode === "TTS" && !f.tts_script.trim())}>
-                <Plus size={16} aria-hidden /> {f.id ? "Save changes" : "Add alarm"}</Button>
+                <Plus size={18} aria-hidden /> {f.id ? "Save changes" : "Add alarm"}</Button>
               {f.id && <Button onClick={() => setF(EMPTY)}>Cancel</Button>}
             </div>
           </form>

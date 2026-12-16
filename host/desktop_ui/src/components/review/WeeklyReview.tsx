@@ -70,13 +70,13 @@ export function WeeklyReview() {
                     <Button size="sm" variant="ghost" aria-label={`Do ${p.title} today`}
                       title={p.has_steps ? "Back to today with its steps" : "Kimi breaks it into steps for today"}
                       onClick={() => void run(() => api.promoteParked(p.id)).then(() => load())}>
-                      <ArrowRight size={14} aria-hidden /> Today</Button>
+                      <ArrowRight size={16} aria-hidden /> Today</Button>
                     <Button size="sm" variant="ghost" aria-label={`Keep ${p.title} parked`}
                       onClick={() => setKept((k) => new Set(k).add(p.id))}>
-                      <Package size={14} aria-hidden /> Keep</Button>
+                      <Package size={16} aria-hidden /> Keep</Button>
                     <Button size="sm" variant="ghost" aria-label={`Let go of ${p.title}`}
                       onClick={() => void run(() => api.dismissParked(p.id)).then(() => load())}>
-                      <Trash2 size={14} aria-hidden /> Let go</Button>
+                      <Trash2 size={16} aria-hidden /> Let go</Button>
                   </span>
                 </li>))}
             </ul>)}
@@ -141,7 +141,7 @@ export function WeeklyReview() {
           <Textarea id="week-note" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)}
             placeholder="Go easy on Wednesday: two meetings" className="min-h-16" />
           <Button variant="secondary" className="mt-4 w-full" onClick={() => void save()}>
-            <Sparkles size={16} aria-hidden /> Finish the review</Button>
+            <Sparkles size={18} aria-hidden /> Finish the review</Button>
           {(saved || f.record) && <p role="status" className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">
             Weekly review done. Your intentions are saved for this week.</p>}
         </Card>

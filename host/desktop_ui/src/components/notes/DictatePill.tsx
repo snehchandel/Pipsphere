@@ -82,7 +82,7 @@ export function DictatePill({ noteId, onWords, onError }: {
       <button type="button" disabled={busy || !can} onClick={() => void act(() => notesApi.recordStart(noteId))}
         title={can ? `Records on ${where}` : other ? "A voice note is recording. Stop it first." : rec.why}
         className="inline-flex h-11 cursor-pointer items-center gap-2 self-start rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-50">
-        <Mic size={15} aria-hidden />Dictate into this page</button>
+        <Mic size={18} aria-hidden />Dictate into this page</button>
       {can ? <span className="px-1 text-xs text-muted">On {where}</span>
         : !other && rec.why ? <span className="px-1 text-xs text-muted">{rec.why}</span> : null}
     </span>

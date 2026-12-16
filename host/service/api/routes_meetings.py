@@ -122,6 +122,13 @@ def meeting_actions(req: Request, archived: bool = False) -> dict[str, Any]:
     return {"items": svc(req).meetings.action_items(include_archived=archived), "my_name": svc(req).my_name()}
 
 
+@router.get("/meetings/sources")
+def meeting_sources(req: Request) -> dict[str, Any]:
+    """Which items came from which meeting (ADR-071): item id -> {meeting_id, title, kind}. Every list in the app
+    shows a clickable pill naming the meeting an item came from."""
+    return {"items": svc(req).meetings.item_sources()}
+
+
 @router.get("/meetings/graph")
 def meetings_graph(req: Request, archived: bool = False) -> dict[str, Any]:
     """Meetings, summaries, people and topics as a graph (the links the Obsidian notes make)."""

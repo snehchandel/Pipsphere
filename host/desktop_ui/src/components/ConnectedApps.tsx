@@ -39,13 +39,13 @@ export function ConnectionsPanel() {
     <div className="space-y-5">
       <Card aria-label="Add a connection">
         <CardTitle aside={<a className="text-xs text-muted underline" href="/api/docs" target="_blank" rel="noreferrer">API reference</a>}>
-          <span className="inline-flex items-center gap-2"><Link2 size={16} aria-hidden /> Connect something to PIP</span></CardTitle>
+          <span className="inline-flex items-center gap-2"><Link2 size={18} aria-hidden /> Connect something to PIP</span></CardTitle>
         <p className="mb-3 text-sm text-muted">Each one gets its own key and only what you allow. Everything stays on your home network unless you set up Tailscale yourself.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {tiles.map(([k, Icon, title, hint]) => (
             <button key={k} type="button" onClick={() => setW(k)}
               className="flex items-start gap-3 rounded-xl bg-paper-2 px-4 py-3 text-left hover:bg-accent-soft">
-              <Icon size={20} className="mt-0.5 shrink-0" aria-hidden />
+              <Icon size={22} className="mt-0.5 shrink-0" aria-hidden />
               <span><span className="block font-semibold">{title}</span><span className="text-sm text-muted">{hint}</span></span>
             </button>))}
         </div>
@@ -56,12 +56,12 @@ export function ConnectionsPanel() {
         {!info ? null : info.apps.length === 0 ? <p className="text-sm text-muted">Nothing connected yet.</p> : (
           <ul className="space-y-2">{info.apps.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-2 px-3 py-2">
-              {a.kind === "phone" ? <Smartphone size={15} aria-hidden /> : <Bot size={15} aria-hidden />}
+              {a.kind === "phone" ? <Smartphone size={18} aria-hidden /> : <Bot size={18} aria-hidden />}
               <span className="font-semibold">{a.name}</span>
               <span className="text-xs text-muted">{ago(a.last_used_at)}</span>
               <span className="flex flex-wrap gap-1">{a.scopes.map((s) => <Badge key={s}>{s}</Badge>)}</span>
               <Button size="sm" variant="danger" className="ml-auto" onClick={async () => { await run(() => api.removeApp(a.id)); load(); }}>
-                <Trash2 size={13} aria-hidden /> Remove</Button>
+                <Trash2 size={15} aria-hidden /> Remove</Button>
             </li>))}</ul>)}
         {(info?.webhooks.length ?? 0) > 0 && <div className="mt-4 space-y-1 border-t border-line pt-3">
           <p className="text-xs font-semibold text-muted">Webhooks</p>
@@ -70,13 +70,13 @@ export function ConnectionsPanel() {
               <span className="min-w-0 flex-1 truncate font-mono" title={h.url}>{h.url}</span>
               <span className="text-muted">{h.last_status ? `last ${h.last_status}` : h.last_error ?? "not sent yet"}</span>
               <button aria-label="Remove webhook" className="rounded p-1 text-muted hover:text-ink" onClick={async () => { await run(() => api.removeWebhook(h.id)); load(); }}>
-                <Trash2 size={12} /></button></div>))}
+                <Trash2 size={14} /></button></div>))}
         </div>}
       </Card>
 
       {lan && <Card aria-label="Home network">
         <CardTitle aside={<Badge tone={lan.enabled ? "ok" : "neutral"}>{lan.enabled ? "On" : "Off"}</Badge>}>
-          <span className="inline-flex items-center gap-2"><Wifi size={16} aria-hidden /> Reachable on my home network</span></CardTitle>
+          <span className="inline-flex items-center gap-2"><Wifi size={18} aria-hidden /> Reachable on my home network</span></CardTitle>
         <p className="text-sm text-muted">Needed for phones and apps on other devices (connecting a phone turns it on). Every call needs a key;
           this PC's own app stays private.</p>
         {lan.enabled && lan.urls.map((u) => <p key={u} className="mt-1 text-xs"><span className="text-muted">{lanUrlLabel(u)}: </span>
@@ -85,7 +85,7 @@ export function ConnectionsPanel() {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button disabled={busy} onClick={async () => { setBusy(true); await run(() => api.setLan(!lan.enabled)); setBusy(false); load(); }}>
             {lan.enabled ? "Turn off" : "Turn on"}</Button>
-          <span className="flex items-center gap-1 text-xs text-muted"><Globe size={13} aria-hidden /> Away from home: put Tailscale on this PC and the phone.</span>
+          <span className="flex items-center gap-1 text-xs text-muted"><Globe size={15} aria-hidden /> Away from home: put Tailscale on this PC and the phone.</span>
         </div>
       </Card>}
 

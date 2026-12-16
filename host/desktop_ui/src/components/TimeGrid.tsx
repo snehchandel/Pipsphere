@@ -11,8 +11,8 @@ import { formatTime } from "../lib/format";
    cards that would touch sit side by side, so no text is hidden under another card.
    Tasks and reminders can be dragged to another time or day; tasks can be resized from their top or bottom edge.
    Everything snaps to 15 minutes. A press without movement is a click (opens the editor). */
-export const HOUR_PX = 44;  // DESIGN v3 §8 Calendar: about 44 px an hour, no zoom
-export const HOUR_MIN = 44;
+export const HOUR_PX = 56;  // default hour height (ADR-071): drag the hour labels or Ctrl + wheel to change it, remembered
+export const HOUR_MIN = 32;
 export const HOUR_MAX = 160;
 const SNAP = 15;
 const DRAG_START_PX = 4;
@@ -92,7 +92,7 @@ function AllDay({ day, selectedId, onSelect, onToggle, narrow, today = false }: 
           onKeyDown={(e) => { if (e.key === "Enter") onSelect(i, day.date); }}
           className={cn("flex cursor-pointer items-start gap-2 rounded-control px-2 py-1.5 text-left", CARD[i.kind],
             selectedId === i.id && "ring-1 ring-ink")}>
-          {!narrow && <span className="mt-px"><KindMark item={i} size={14} onToggle={onToggle && (() => onToggle(i, day.date))} /></span>}
+          {!narrow && <span className="mt-px"><KindMark item={i} size={16} onToggle={onToggle && (() => onToggle(i, day.date))} /></span>}
           <span className={cn("line-clamp-2 min-w-0 flex-1 break-words text-xs font-semibold leading-[15px]",
             i.done && "text-done line-through")}>{i.title}</span>
         </div>
@@ -279,14 +279,14 @@ export function TimeGrid({ days, selectedId, onSelect, onSlot, onChange, onToggl
         style={{ top, height, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
         {resizable && <span aria-hidden className={cn("absolute inset-x-0 top-0 cursor-ns-resize", edge)}
           onPointerDown={(e) => begin(e, item, date, "top")} />}
-        {!narrow && <span className="mt-0.5"><KindMark item={item} size={12} onToggle={onToggle && (() => onToggle(item, date))} /></span>}
+        {!narrow && <span className="mt-0.5"><KindMark item={item} size={14} onToggle={onToggle && (() => onToggle(item, date))} /></span>}
         <span className="min-w-0 flex-1">
           <span className={cn("block break-words text-xs font-medium leading-[15px]", item.done && "text-done line-through")}
             style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" }}>
             {item.title}</span>
           {showTime && <span className={cn("flex items-center gap-1 font-mono text-2xs leading-4", item.done ? "text-done" : "text-muted")}>
             <span className="tabular truncate">{range}</span>
-            {item.recurring && <Repeat size={11} aria-hidden className="shrink-0" />}
+            {item.recurring && <Repeat size={13} aria-hidden className="shrink-0" />}
           </span>}
         </span>
         {resizable && <span aria-hidden className={cn("absolute inset-x-0 bottom-0 cursor-ns-resize", edge)}

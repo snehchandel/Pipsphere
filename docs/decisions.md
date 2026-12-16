@@ -1493,3 +1493,27 @@ often the small model reports changes that were only discussed (the check pass i
   by the same amount, `prompt_budget(num_ctx, answer_tokens)`; `num_ctx` stays 8192 so Ollama does not reload). Every
   answer now says who said what (4-8 sentences by default). Kimi gets the same scope and instructions.
 - **Not changed:** retrieval inside the scoped meeting, the 8k context, citations.
+
+## ADR-071 — Desktop polish: bigger type, kind colours, lit keys, meeting source pills (amends ADR-069)
+- **Why:** after v3 the owner found the app clean but unappealing: text and icons too small, colour unused, the
+  counts and kind pills gone from Today, the date strip squeezed with a dot that said nothing about how full a day
+  is, hover actions that covered the time on Upcoming, nothing to look at on Upcoming until a row was hovered, the
+  Upcoming spans hard to tell apart, a running focus card too small to read, a plain recording notice, no time
+  picker on meeting action items, and the calendar hour height no longer adjustable. Items from a meeting did not
+  say so everywhere, and where they did the pill could not be clicked.
+- **Choice:** one step up in type (rows 15 px, view title 21 px bold), icons 16-20 px, 44 px rows, a 52 px top bar
+  and 64 px rail; Apple-like neutrals with a hairline + soft panel shadow and graded dark surfaces (own colours,
+  Figtree kept: no other company's fonts or chrome). One strong mark colour per kind (`--color-kind-*`) used for
+  dots, pill icons and the date-strip load columns. Kind pills come back on Today, Upcoming and the Calendar day list
+  (reverses D8). **The lit key** (BRAND.md §3.4): a hovered or opened item shows grey icon keys and one orange key
+  for the action that matters (Focus on a task), like the one coloured key on a hardware panel; hover keys take
+  their own room beside the time. Today gets count tiles, a date strip with a stacked per-kind column under each
+  date, a large Now focusing card with Open Focus as its lit key, and delete with Undo on every row. Upcoming gets a
+  Next up card and one panel per span with its own colour band, icon and title. Every time field opens a 15-minute
+  list. The calendar hour height is a drag on the hour labels or Ctrl + wheel again (default 56 px, remembered).
+  The recording notice is a dark capsule with a level meter and a large clock.
+- **Standing rule (owner):** every item that came from a meeting shows a pill naming the meeting, on every tab, and
+  the pill always opens the meeting. The host lists the links in `GET /api/v1/meetings/sources` (item id ->
+  meeting id, title, kind; from the action items' `ref_id` and tasks stored with source `meeting`; scope
+  `meetings:read`); `MeetingPill` reads it through one shared store (`lib/meetingSources.ts`).
+- **Not changed:** data, the gradients G1-G5, one primary per view, undo instead of confirm, the device UI.

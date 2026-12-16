@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { Folder, FolderPage, Tag } from "../api/types";
 import { NewTaskForm, SourcePill } from "../components/TaskPanel";
+import { MeetingPill } from "../components/ui/pill";
 import { Button } from "../components/ui/button";
 import { EditableText } from "../components/ui/editable";
 import { Pill } from "../components/ui/pill";
@@ -62,9 +63,9 @@ export default function FolderView() {
       <TopBar title={<EditableText value={page.folder.name} label="Folder name" maxLength={48}
           onSave={(v) => void run(() => api.renameFolder(id, v))} />}
         meta={`${open.length} open task${open.length === 1 ? "" : "s"} · ${page.notes.length} note${page.notes.length === 1 ? "" : "s"} · ${openRem} reminder${openRem === 1 ? "" : "s"}`}
-        primary={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={14} aria-hidden /> New task</Button>}>
-        <Button variant="ghost" size="sm" onClick={() => void newNote()}><NotebookPen size={14} aria-hidden /> New note</Button>
-        <IconButton label="Delete folder" onClick={() => void remove()}><Trash2 size={15} aria-hidden /></IconButton>
+        primary={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New task</Button>}>
+        <Button variant="ghost" size="sm" onClick={() => void newNote()}><NotebookPen size={16} aria-hidden /> New note</Button>
+        <IconButton label="Delete folder" onClick={() => void remove()}><Trash2 size={18} aria-hidden /></IconButton>
       </TopBar>
       <div className={cn("grid items-start gap-3", adding && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
         <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
@@ -82,14 +83,14 @@ export default function FolderView() {
                         className={cn("flex items-start gap-2 rounded-row px-2 py-1.5 hover:bg-paper-2", lit && "lit")}>
                         <span className={cn("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-inner border",
                           isDone ? "border-ink bg-ink text-paper" : t.priority > 0 ? "border-today" : "border-tint-task-sub")} aria-hidden>
-                          {isDone && <Check size={12} strokeWidth={3} />}</span>
+                          {isDone && <Check size={14} strokeWidth={3} />}</span>
                         <span className="min-w-0 flex-1">
                           <span className={cn("flex items-center gap-2 text-sm font-medium leading-snug text-ink [overflow-wrap:anywhere]",
                             isDone && "text-done line-through")}>{t.title}</span>
                           <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted", isDone && "opacity-60")}>
                             <span className="tabular">{shortDay(t.target_date)}{t.start_hhmm ? ` · ${formatTime(t.start_hhmm)}` : ""}</span>
                             {t.priority > 0 && !isDone && <Pill kind="important" />}
-                            <SourcePill task={t} />
+                            {t.source === "meeting" ? <SourcePill task={t} /> : <><SourcePill task={t} /><MeetingPill id={t.id} /></>}
                             <TagChips tags={t.tags} />
                           </span>
                         </span>
@@ -105,7 +106,7 @@ export default function FolderView() {
             <ul className="space-y-0.5">
               {page.notes.map((n) => (
                 <li key={n.id}><Link to={hrefOf({ kind: "note", id: n.id })} className="flex items-center gap-3 rounded-control px-2 py-2 hover:bg-paper-2">
-                  <NotebookPen size={16} aria-hidden className="shrink-0 text-muted" />
+                  <NotebookPen size={18} aria-hidden className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{n.title}</span>
                   <span className="tabular text-xs text-muted">{shortDay(n.updated_at.slice(0, 10))}</span></Link></li>))}
             </ul>
@@ -117,8 +118,9 @@ export default function FolderView() {
               {page.reminders.map((r) => (
                 <li key={r.id}><Link to={hrefOf({ kind: "reminder", id: r.id })} data-testid="folder-reminder"
                   className="flex items-center gap-3 rounded-control px-2 py-2 hover:bg-paper-2">
-                  <Bell size={16} aria-hidden className="shrink-0 text-tint-reminder-sub" />
+                  <Bell size={18} aria-hidden className="shrink-0 text-tint-reminder-sub" />
                   <span className={cn("min-w-0 flex-1 truncate text-sm font-medium text-ink", r.done && "text-done line-through")}>{r.title}</span>
+                  <MeetingPill id={r.id} />
                   <span className="tabular text-xs text-muted">{shortDay(localDate(r.due_utc))} · {localTime(r.due_utc)}</span></Link></li>))}
             </ul>
           </Sheet>

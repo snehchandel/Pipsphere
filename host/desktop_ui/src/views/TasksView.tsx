@@ -6,6 +6,7 @@ import { useLive } from "../api/live";
 import type { Folder, NoteBrief, Tag, Task } from "../api/types";
 import { focusItem } from "../components/SidePanels";
 import { NewTaskForm, setStage, SourcePill, TaskEditor } from "../components/TaskPanel";
+import { MeetingPill } from "../components/ui/pill";
 import { ListRow } from "../components/ui/listrow";
 import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 import { usePendingDeletes } from "../lib/toast";
@@ -83,7 +84,7 @@ function FilterMenu({ view, set, tags, folders }: {
   return (
     <div ref={box} className="relative">
       <Button size="sm" variant={n ? "secondary" : "ghost"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Filter size={14} aria-hidden /> Filter{n ? ` · ${n}` : ""}</Button>
+        <Filter size={16} aria-hidden /> Filter{n ? ` · ${n}` : ""}</Button>
       {open && (
         <div role="dialog" aria-label="Filter tasks" className="absolute right-0 z-30 mt-1 w-80 rounded-row border border-line bg-surface p-3 shadow-raised">
           <p className={row}>Status</p>
@@ -154,7 +155,7 @@ function FocusButton({ t }: { t: Task }) {
   return (
     <IconButton label={`Focus on ${t.title}`} title="Put it on the timer and open Focus"
       onClick={async (e) => { e.stopPropagation(); await focusItem(run, { kind: "task", id: t.id }); nav("/focus"); }}>
-      <Play size={14} aria-hidden /></IconButton>
+      <Play size={16} aria-hidden /></IconButton>
   );
 }
 
@@ -183,7 +184,7 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders, lit = false 
     inFocus && { icon: Crosshair, label: "In focus", tone: "today" as const },
     !!steps && { icon: ListChecks, label: steps },
     !!folder && { icon: FolderIcon, label: `Folder: ${folder}` },
-    SrcIcon && t.source !== "manual" && { icon: SrcIcon, label: `From ${sourceLabel(t.source ?? "")}` },
+    SrcIcon && t.source !== "manual" && t.source !== "meeting" && { icon: SrcIcon, label: `From ${sourceLabel(t.source ?? "")}` },
   ];
   if (card) return (
     <div role="button" tabIndex={0} onClick={onOpen} data-testid="task-row" aria-label={t.title}
@@ -196,15 +197,17 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders, lit = false 
         <span className={cn("line-clamp-2 text-sm font-medium text-ink", done && "text-done line-through")}>{t.title}</span>
         <span className="mt-1 flex items-center gap-1.5 text-xs text-muted">
           <span className={cn("tabular font-mono", due.late && "font-semibold text-danger")}>{due.text}</span>
-          {(icons.filter(Boolean) as { icon: typeof Repeat; label: string }[]).map((i) => <i.icon key={i.label} size={13} aria-label={i.label} role="img" />)}
+          {(icons.filter(Boolean) as { icon: typeof Repeat; label: string }[]).map((i) => <i.icon key={i.label} size={15} aria-label={i.label} role="img" />)}
           {(t.tags ?? []).slice(0, 2).map((x) => <span key={x.id} className="truncate">#{x.name}</span>)}
         </span>
+        {t.source === "meeting" && <span className="mt-1.5 flex" onClick={(e) => e.stopPropagation()}><SourcePill task={t} /></span>}
       </span>
     </div>
   );
   return (
     <ListRow data-testid="task-row" check={<Tick t={t} today={today} run={run} />} title={t.title} titleText={t.note ? `${t.title}\n${t.note}` : t.title}
       onOpen={onOpen} done={done} selected={picked} lit={lit || inFocus} tags={(t.tags ?? []).map((x) => x.name)} icons={icons}
+      pills={t.source === "meeting" ? <SourcePill task={t} /> : <MeetingPill id={t.id} />}
       time={due.text} timeTone={due.late && !done ? "danger" : undefined}
       actions={!done ? <FocusButton t={t} /> : undefined} />
   );
@@ -328,15 +331,15 @@ export default function TasksView() {
       <TopBar title="Tasks" meta={tasks ? `${openN} open` : undefined}
         tip="Every task as a list, a board or a table. Ctrl+Tab switches the view."
         tabs={<Tabs label="Layout" hotkeys value={view.layout} onChange={(l) => set({ layout: l })}
-          tabs={LAYOUTS.map((l) => ({ value: l.key, label: l.label, icon: <l.icon size={14} aria-hidden /> }))} />}
-        primary={<Button variant="primary" onClick={() => open("new")} aria-keyshortcuts="Control+N" title="Add task (Ctrl+N)"><Plus size={14} aria-hidden /> Add task</Button>} />
+          tabs={LAYOUTS.map((l) => ({ value: l.key, label: l.label, icon: <l.icon size={16} aria-hidden /> }))} />}
+        primary={<Button variant="primary" onClick={() => open("new")} aria-keyshortcuts="Control+N" title="Add task (Ctrl+N)"><Plus size={16} aria-hidden /> Add task</Button>} />
       <div className="mb-2 flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Task view">
         <div className="relative">
-          <Search size={14} aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
+          <Search size={16} aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tasks" aria-label="Search tasks"
             className="h-7 w-48 rounded-control border border-line bg-surface pl-7 pr-7 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none" />
           {search && <button type="button" aria-label="Clear the search" onClick={() => setSearch("")}
-            className="absolute right-1 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted hover:bg-paper-2"><X size={12} aria-hidden /></button>}
+            className="absolute right-1 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted hover:bg-paper-2"><X size={14} aria-hidden /></button>}
         </div>
         <span className="flex-1" />
         {view.layout !== "board" && (

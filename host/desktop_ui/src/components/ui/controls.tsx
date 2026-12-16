@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Search } from "lucide-react";
 import { Children, isValidElement, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ChangeEvent, KeyboardEvent as RKeyboardEvent, ReactElement, ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -54,7 +54,7 @@ export function Checkbox({ checked, onChange, label, children, disabled, id, cla
         onClick={() => onChange(!checked)}
         className={cn("grid h-4 w-4 shrink-0 cursor-pointer place-items-center rounded-inner border-[1.5px] transition-colors",
           checked ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface hover:border-muted")}>
-        {checked && <Check size={11} strokeWidth={3} aria-hidden />}
+        {checked && <Check size={13} strokeWidth={3} aria-hidden />}
       </button>
       {children && <span id={lid} className="cursor-pointer select-none" onClick={() => !disabled && onChange(!checked)}>{children}</span>}
     </span>
@@ -258,12 +258,12 @@ export function Select({ value, defaultValue, onChange, onValueChange, children,
           "hover:border-line-strong focus-visible:border-accent disabled:cursor-default disabled:opacity-50",
           size === "sm" ? "h-7 text-xs" : "h-8", className)}>
         <span className={cn("truncate", !sel && "text-muted")}>{sel?.label ?? placeholder ?? ""}</span>
-        <ChevronDown size={14} aria-hidden className="shrink-0 text-muted" />
+        <ChevronDown size={16} aria-hidden className="shrink-0 text-muted" />
       </button>
       <Popover anchor={btn} open={open} onClose={() => { setOpen(false); setQ(""); }} width="anchor" className="min-w-[180px]">
         {opts.length >= 8 && (
           <label className="mb-1 flex h-8 items-center gap-2 border-b border-line px-2 text-sm">
-            <Search size={13} aria-hidden className="text-muted" />
+            <Search size={15} aria-hidden className="text-muted" />
             <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setHi(0); }} onKeyDown={key}
               aria-label="Filter the choices" placeholder="Search" className="w-full bg-transparent outline-none placeholder:text-muted" />
           </label>)}
@@ -279,7 +279,7 @@ export function Select({ value, defaultValue, onChange, onValueChange, children,
                   className={cn("flex h-8 cursor-pointer items-center gap-2 rounded-inner px-2 text-sm",
                     i === hi && "bg-paper-2", o.disabled && "cursor-default opacity-40")}>
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                  {o.value === cur && <Check size={13} aria-hidden className="text-ink-2" />}
+                  {o.value === cur && <Check size={15} aria-hidden className="text-ink-2" />}
                 </div>
               </div>);
           })}
@@ -323,6 +323,11 @@ function emit(p: FieldProps, v: string) {
 
 /** A time field in the user's own clock. Type "9:30", "930" or "2 pm"; the value is "HH:MM" (24 h) like the native
  *  field, so it swaps in place. Enter keeps it, Esc puts the last value back. It never clips. */
+/** Times the picker offers: every 15 minutes of the day. */
+const TIME_SLOTS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+
+/** A time field (ADR-071): type a time ("9:30", "2 pm") or pick one from the list that opens under it, every 15 minutes,
+ *  scrolled to the chosen or the next time. Arrow keys move in the list, Enter picks, Esc closes. Value "HH:MM". */
 export function TimeInput(p: FieldProps) {
   const controlled = p.value !== undefined;
   const base = controlled ? p.value! : (p.defaultValue ?? "");
@@ -330,6 +335,10 @@ export function TimeInput(p: FieldProps) {
   const [last, setLast] = useState(base);
   const [bad, setBad] = useState(false);
   const [seen, setSeen] = useState(p.value);
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(-1);
+  const list = useRef<HTMLUListElement>(null);
+  const lid = useId();
   if (controlled && p.value !== seen) { setSeen(p.value); setText(formatTime(p.value!)); setLast(p.value!); }
   const commit = () => {
     const v = parseTime(text);
@@ -339,22 +348,56 @@ export function TimeInput(p: FieldProps) {
     if (v !== last) { setLast(v); emit(p, v); }
     return v;
   };
+  const pick = (v: string) => { setText(formatTime(v)); setBad(false); setOpen(false); if (v !== last) { setLast(v); emit(p, v); } };
+  const startAt = () => {
+    const cur = parseTime(text) || last;
+    if (cur) return Math.max(0, TIME_SLOTS.findIndex((t) => t >= cur));
+    const n = new Date();
+    return Math.min(95, Math.ceil((n.getHours() * 60 + n.getMinutes()) / 15));
+  };
+  useLayoutEffect(() => {
+    if (!open || hi < 0) return;
+    const el = list.current?.children[hi] as HTMLElement | undefined;
+    if (el && list.current) list.current.scrollTop = el.offsetTop - list.current.clientHeight / 2 + el.offsetHeight / 2;
+  }, [open, hi]);
   return (
-    <input id={p.id} name={p.name} type="text" inputMode="numeric" autoComplete="off" value={text} disabled={p.disabled}
-      required={p.required} autoFocus={p.autoFocus} aria-label={p["aria-label"]} aria-invalid={bad || undefined}
-      placeholder={p.placeholder ?? (is12h() ? "9:00 a.m." : "09:00")} title={p.title ?? "Type a time, for example 9:30 or 2 pm"}
-      onChange={(e) => {
-        setText(e.target.value);
-        const v = parseTime(e.target.value);
-        // typing a whole time (as a test fills "12:30") counts at once, like the native field
-        if (v !== null && v !== "" && /\d:\d\d|[ap]\.?m?\.?$/i.test(e.target.value.trim()) && v !== last) { setLast(v); emit(p, v); }
-      }}
-      onBlur={() => { const v = commit(); p.onBlur?.({ target: { value: v } }); }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        else if (e.key === "Escape") { setText(formatTime(last)); setBad(false); }
-      }}
-      className={cn(field, "tabular min-w-[7.5rem]", bad && "border-danger", p.className)} />
+    <div className={cn("relative", p.className?.match(/\bw-\S+/)?.[0] ?? "min-w-[7.5rem]")}>
+      <input id={p.id} name={p.name} type="text" inputMode="numeric" autoComplete="off" value={text} disabled={p.disabled}
+        required={p.required} autoFocus={p.autoFocus} aria-label={p["aria-label"]} aria-invalid={bad || undefined}
+        role="combobox" aria-expanded={open} aria-controls={lid} aria-autocomplete="list"
+        placeholder={p.placeholder ?? (is12h() ? "9:00 a.m." : "09:00")} title={p.title ?? "Type a time (9:30, 2 pm) or pick one"}
+        onFocus={() => { setHi(startAt()); setOpen(true); }}
+        onClick={() => { if (!open) { setHi(startAt()); setOpen(true); } }}
+        onChange={(e) => {
+          setText(e.target.value);
+          const v = parseTime(e.target.value);
+          if (v) setHi(Math.max(0, TIME_SLOTS.findIndex((t) => t >= v)));
+          // typing a whole time (as a test fills "12:30") counts at once, like the native field
+          if (v !== null && v !== "" && /\d:\d\d|[ap]\.?m?\.?$/i.test(e.target.value.trim()) && v !== last) { setLast(v); emit(p, v); }
+        }}
+        onBlur={() => { setOpen(false); const v = commit(); p.onBlur?.({ target: { value: v } }); }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!open) { setOpen(true); setHi(startAt()); return; }
+            setHi((h) => Math.max(0, Math.min(95, (h < 0 ? startAt() : h) + (e.key === "ArrowDown" ? 1 : -1))));
+          } else if (e.key === "Enter") {
+            const v = parseTime(text);
+            if (open && hi >= 0 && !v) { e.preventDefault(); pick(TIME_SLOTS[hi]); } else { commit(); setOpen(false); }
+          } else if (e.key === "Escape") { if (open) { e.stopPropagation(); setOpen(false); } else { setText(formatTime(last)); setBad(false); } }
+        }}
+        className={cn(field, "tabular pr-8", bad && "border-danger", p.className)} />
+      <Clock3 size={16} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
+      {open && !p.disabled && (
+        <ul ref={list} id={lid} role="listbox" aria-label="Times"
+          className="absolute left-0 top-full z-50 mt-1 max-h-60 w-full min-w-[8.5rem] overflow-y-auto rounded-row border border-line bg-surface p-1 shadow-raised">
+          {TIME_SLOTS.map((t, i) => (
+            <li key={t} role="option" aria-selected={i === hi}
+              onMouseDown={(e) => { e.preventDefault(); pick(t); }} onMouseEnter={() => setHi(i)}
+              className={cn("tabular flex h-8 cursor-pointer items-center rounded-control px-2.5 text-sm",
+                i === hi ? "bg-accent-soft font-semibold text-ink" : "text-ink-2", t === last && "text-today")}>{formatTime(t)}</li>))}
+        </ul>)}
+    </div>
   );
 }
 
@@ -379,14 +422,14 @@ export function DateInput(p: FieldProps & { clearable?: boolean }) {
         aria-label={p["aria-label"]} title={p.title} onClick={() => { if (!open) setMonth(monthOf(cur)); setOpen((o) => !o); }}
         className={cn(field, "flex cursor-pointer items-center justify-between text-left", p.className)}>
         <span className={cn("truncate", !cur && "text-muted")}>{cur ? formatDate(cur) : (p.placeholder ?? "No date")}</span>
-        <ChevronDown size={14} aria-hidden className="shrink-0 text-muted" />
+        <ChevronDown size={16} aria-hidden className="shrink-0 text-muted" />
       </button>
       <Popover anchor={btn} open={open} onClose={() => setOpen(false)} width={252} className="p-2">
         <div role="dialog" aria-label="Choose a date">
           <div className="mb-1 flex items-center justify-between">
-            <IconButton label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={14} aria-hidden /></IconButton>
+            <IconButton label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={16} aria-hidden /></IconButton>
             <span className="text-sm font-semibold">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-            <IconButton label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} aria-hidden /></IconButton>
+            <IconButton label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={16} aria-hidden /></IconButton>
           </div>
           <div className="grid grid-cols-7 text-center text-2xs text-muted">
             {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => <span key={d} className="py-1">{d}</span>)}

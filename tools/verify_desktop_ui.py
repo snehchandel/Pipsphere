@@ -157,7 +157,7 @@ def calendar_drag(page: Page, stack: Stack, base: str) -> list[str]:
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(x, y + 20, steps=3)
-    page.mouse.move(x, y + 44, steps=5)  # 44 px = 1 hour (TimeGrid HOUR_PX)
+    page.mouse.move(x, y + 56, steps=5)  # 56 px = 1 hour (TimeGrid HOUR_PX)
     page.mouse.up()
     stack.wait(lambda: stack.http.get(f"/api/v1/tasks?date_from={day}&date_to={day}").json()[0]["start_hhmm"] == "11:00",
                5, "task moved to 11:00")

@@ -61,7 +61,7 @@ export function AskChat({ chatId, initial = [], onSaved, big = false }: {
             {PROMPTS.map((p) => (
               <li key={p}><button type="button" onClick={() => void ask(p)}
                 className="flex w-full cursor-pointer items-center justify-between py-3 text-left text-sm text-ink hover:text-ink-2">
-                {p}<ArrowUp size={14} aria-hidden className="rotate-45 text-muted" /></button></li>))}
+                {p}<ArrowUp size={16} aria-hidden className="rotate-45 text-muted" /></button></li>))}
           </ul>
         </div>
       ) : (
@@ -76,7 +76,7 @@ export function AskChat({ chatId, initial = [], onSaved, big = false }: {
               </li>))}
           </ol>
           {pending && <p className={cn2("ml-8 text-right font-semibold text-ink", text)}>{pending}</p>}
-          {busy && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={15} className="animate-spin" aria-hidden />
+          {busy && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={18} className="animate-spin" aria-hidden />
             {engine === "kimi" ? "Kimi is answering…" : "Answering on this PC…"}</p>}
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
           <div ref={end} />
@@ -88,7 +88,7 @@ export function AskChat({ chatId, initial = [], onSaved, big = false }: {
           className="min-w-0 flex-1 bg-transparent py-2 text-sm text-ink outline-none placeholder:text-muted" />
         <button type="submit" aria-label="Ask" disabled={busy || q.trim().length < 3}
           className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-control bg-accent text-on-accent disabled:opacity-45">
-          <ArrowUp size={18} aria-hidden /></button>
+          <ArrowUp size={20} aria-hidden /></button>
       </form>
       <div className="mt-2 flex items-center gap-2 text-sm text-muted">
         <span>Answered by</span>

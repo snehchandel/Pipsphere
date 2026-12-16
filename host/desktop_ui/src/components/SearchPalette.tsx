@@ -105,7 +105,7 @@ function Body({ close }: { close: () => void }) {
   return (
     <>
           <div className="flex items-center gap-3 px-5 py-4">
-            <Search size={18} aria-hidden className="shrink-0 text-muted" />
+            <Search size={20} aria-hidden className="shrink-0 text-muted" />
             <input autoFocus value={q} placeholder="Search tasks, reminders, alarms, notes, meetings" aria-label="Search everything"
               onChange={(e) => { setQ(e.target.value); setSel(0); }}
               onKeyDown={(e) => {

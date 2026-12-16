@@ -107,7 +107,7 @@ export function AiUsageCard() {
                 <div className="h-full rounded-full bg-accent" style={{ width: `${pct * 100}%` }} /></div>
               <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${state === "REACHED" ? "text-danger"
                 : state === "WARN" ? "text-accent-ink" : "text-ok"}`}>
-                <StateIcon size={13} aria-hidden />
+                <StateIcon size={15} aria-hidden />
                 {state === "REACHED" ? "Cap reached — planning paused" : state === "WARN" ? "Over 80 % of the cap" : "Within budget"}
                 <span className="font-normal text-muted">· {Math.round(pct * 100)} % of {usd(u.cap_usd ?? 0)}</span></p>
             </div>

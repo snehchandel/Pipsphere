@@ -33,7 +33,7 @@ function Question({ q, n, total, mic }: { q: DayQuestion; n: number; total: numb
     <div className="rounded-xl bg-tint-reminder px-4 py-3 text-left" aria-label="Question">
       <p className="text-base text-ink-2">{total > 1 ? `${n} of ${total} · ` : ""}from {q.meeting}{q.owner && !q.mine ? ` · ${q.owner}'s` : ""}</p>
       <p className="mt-1 text-lg font-semibold text-ink">{q.task}</p>
-      <p className="mt-1 flex items-center gap-1.5 text-base text-muted"><Mic size={16} aria-hidden />
+      <p className="mt-1 flex items-center gap-1.5 text-base text-muted"><Mic size={18} aria-hidden />
         {mic === "pc" ? "Listening on this PC's microphone. Say a day, task, not mine, or skip."
           : mic === "pip" ? "PIP is listening. Say a day, task, not mine, or skip."
           : "Say the wake word and a day, or hold KEY, or answer here."}</p>
@@ -181,7 +181,7 @@ export function AskDay() {
             </ol>
           )}
           {pending && <p className="ml-8 text-right text-lg font-semibold text-ink">{pending}</p>}
-          {busy && <p className="flex items-center gap-2 text-base text-muted"><Loader2 size={16} className="animate-spin" aria-hidden />
+          {busy && <p className="flex items-center gap-2 text-base text-muted"><Loader2 size={18} className="animate-spin" aria-hidden />
             {answeredBy === "kimi" ? "Kimi is answering…" : "Answering on this PC…"}</p>}
           {err && <p role="alert" className="text-base text-danger">{err}</p>}
           <div ref={talkEnd} />
@@ -192,7 +192,7 @@ export function AskDay() {
                   {running ? (session?.status === "listening" ? "Listening" : "Reading your day") : "Your day"}
                 </p>
                 {running && <Button size="sm" variant="danger" onClick={() => void run(() => api.stopDaySummary())}>
-                  <Square size={14} aria-hidden /> Stop</Button>}
+                  <Square size={16} aria-hidden /> Stop</Button>}
               </div>
               {showLog && (
                 <ol ref={log} className="max-h-64 space-y-2 overflow-y-auto text-base" aria-label="What was said">
@@ -235,7 +235,7 @@ export function AskDay() {
           className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-muted" />
         <button type="submit" aria-label="Ask" disabled={busy || q.trim().length < 3}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-ink text-paper disabled:opacity-45">
-          <ArrowUp size={18} aria-hidden /></button>
+          <ArrowUp size={20} aria-hidden /></button>
       </form>
       {/* who answers sits under the field, so the field keeps its width in a narrow panel */}
       <div className="mt-2 flex items-center gap-2 text-sm text-muted">

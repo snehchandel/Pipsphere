@@ -36,7 +36,7 @@ export function MadeNotice({ made, onClose, link = true }: { made: MadeItem[]; o
   return (
     <div role="status" className="mt-2 rounded-lg bg-ok-soft px-3 py-2 text-sm">
       <div className="flex items-start gap-2">
-        <Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ok" />
+        <Check size={18} aria-hidden className="mt-0.5 shrink-0 text-ok" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ok">{madeSummary(made)}</p>
           <ul className="mt-0.5 space-y-0.5 text-xs">
@@ -48,7 +48,7 @@ export function MadeNotice({ made, onClose, link = true }: { made: MadeItem[]; o
           {link && <Link to={parkedOnly ? "/" : "/calendar"} className="mt-1 inline-block text-xs font-semibold underline">
             {parkedOnly ? "See them on Today" : "See them on the calendar"}</Link>}
         </div>
-        <button aria-label="Close" className="text-muted hover:text-ink" onClick={onClose}><X size={14} aria-hidden /></button>
+        <button aria-label="Close" className="text-muted hover:text-ink" onClick={onClose}><X size={16} aria-hidden /></button>
       </div>
     </div>
   );

@@ -53,14 +53,14 @@ export function Wizard({ open, onOpenChange, title, steps, step, onStep, onFinis
               {s.why ? <D.Description className="mt-1 text-sm text-muted">{s.why}</D.Description>
                 : <D.Description className="sr-only">{s.title}</D.Description>}
             </div>
-            <D.Close aria-label="Close" className="rounded-full p-1.5 text-muted hover:bg-paper-2"><X size={18} /></D.Close>
+            <D.Close aria-label="Close" className="rounded-full p-1.5 text-muted hover:bg-paper-2"><X size={20} /></D.Close>
           </div>
           <ol aria-label="Steps" className="mb-4 flex gap-1.5">
             {steps.map((st, k) => (
               <li key={k} title={st.title} aria-current={k === i ? "step" : undefined}
                 className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold",
                   k < i ? "bg-ok text-paper" : k === i ? "bg-accent text-on-accent" : "bg-paper-2 text-muted")}>
-                {k < i ? <Check size={12} aria-hidden /> : k + 1}</li>))}
+                {k < i ? <Check size={14} aria-hidden /> : k + 1}</li>))}
           </ol>
           <div className="min-h-40 flex-1 overflow-y-auto pr-1 text-sm">{s.body}</div>
           <div className="mt-5 flex items-center gap-2">

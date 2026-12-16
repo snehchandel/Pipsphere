@@ -1,5 +1,5 @@
 import { AlarmClock, ArrowRight, Bell, CalendarArrowDown, CalendarArrowUp, CalendarDays, ChevronDown, CircleParking, Crosshair,
-  GripVertical, ListPlus, Loader2, Play, Repeat, Sparkles, Users, X } from "lucide-react";
+  GripVertical, ListPlus, Loader2, Play, Repeat, Sparkles, Trash2, Users, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { DragEvent } from "react";
@@ -11,7 +11,9 @@ import { homeOf, hrefOf, meetingHref } from "../lib/links";
 import { shortTitle, trackPlanning } from "../lib/planning";
 import { cn, todayIso } from "../lib/utils";
 import { IconButton, KindCheck } from "./ui/controls";
-import { ListRow } from "./ui/listrow";
+import { ListRow, RowAction } from "./ui/listrow";
+import { MeetingPill, Pill, type PillKind } from "./ui/pill";
+import { deleteWithUndo, usePendingDeletes } from "../lib/toast";
 import { Card, Empty } from "./ui/primitives";
 import { PanelHeader } from "./ui/shell";
 import { formatTime } from "../lib/format";
@@ -144,6 +146,7 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
 }) {
   const { state, run } = useLive();
   const nav = useNavigate();
+  const pending = usePendingDeletes();
   const day = dayProp ?? todayIso(offset);
   const [open, setOpen] = useFold(fold ?? "", false);
   const shown = !fold || open;
@@ -162,7 +165,11 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
       else void run(() => api.agendaMove(kind, d.id, day));
     });
   if (!state) return null;
-  const rows = (items ?? own.byDay[day] ?? []).map((i) => rowOf(i, state));
+  const rows = (items ?? own.byDay[day] ?? []).filter((i) => !pending.has(`${KIND_NAME[i.kind]}:${i.id}`)).map((i) => rowOf(i, state));
+  const remove = (r: Row) => {
+    const del = r.kind === "task" ? () => api.deleteTask(r.id) : r.kind === "reminder" ? () => api.deleteReminder(r.id) : () => api.deleteAlarm(r.id);
+    deleteWithUndo(`${r.kind}:${r.id}`, `“${r.title}”`, () => run(del));
+  };
   const decide = (r: Row, as: "task" | "reminder") => run(() => api.convertActions(r.meetingId ?? "",
     [{ index: r.index ?? 0, as, date: day }]));
   const firstOpen = litFirst && !state.active_task ? rows.find((r) => !r.done && (r.kind === "task" || r.kind === "reminder")) : undefined;
@@ -179,7 +186,7 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
             const icon = ICON[r.kind];
             const Icon = icon?.icon;
             const check = Icon
-              ? <span className={cn("grid h-4 w-4 shrink-0 place-items-center", icon.cls)} title={r.kind === "meeting" ? "Meeting item to decide" : r.kind === "event" ? "Event" : "Alarm"}><Icon size={15} aria-hidden /></span>
+              ? <span className={cn("grid h-4 w-4 shrink-0 place-items-center", icon.cls)} title={r.kind === "meeting" ? "Meeting item to decide" : r.kind === "event" ? "Event" : "Alarm"}><Icon size={18} aria-hidden /></span>
               : <KindCheck kind={r.kind === "reminder" ? "reminder" : "task"} checked={r.done} important={r.important}
                   disabled={inFocus && !r.done} label={r.done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
                   onChange={() => void run(() => (r.done ? reopenRow(r, day) : finishRow(r, day)))} />;
@@ -193,25 +200,31 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
                 icons={[
                   r.recurring && { icon: Repeat, label: "Repeats" },
                   inFocus && { icon: Crosshair, label: "In focus", tone: "today" as const },
-                  !!r.meeting && { icon: Users, label: `From the meeting ${r.meeting}` },
                 ]}
+                pills={<>
+                  <Pill kind={(r.kind === "meeting" ? "meeting" : r.kind) as PillKind}>{r.kind === "meeting" ? "To decide" : undefined}</Pill>
+                  <MeetingPill id={r.id} meeting={r.kind === "meeting" && r.meetingId ? { id: r.meetingId, title: r.meeting ?? "Meeting" } : null} />
+                  {r.important && <Pill kind="important" />}
+                </>}
                 time={r.when || (r.kind === "task" || r.kind === "reminder" ? "" : undefined)}
                 actions={!r.done ? <>
-                  {r.kind === "task" && isRealToday && !inFocus && (
-                    <IconButton label={`Focus on ${r.title}`} title="Start this in Now focusing" onClick={() => void focusItem(run, r)}><Play size={14} aria-hidden /></IconButton>)}
-                  {r.kind === "task" && !r.recurring && (
-                    <IconButton label={`Break ${r.title} into steps`} title="Break into small steps with AI" onClick={() => void breakDown(run, r.id, r.title)}><Sparkles size={14} aria-hidden /></IconButton>)}
-                  {r.kind === "reminder" && isRealToday && (
-                    <IconButton label={`Make ${r.title} a focus task`} title="Make it a task and focus on it (the reminder is removed)" onClick={() => void focusItem(run, r)}><Play size={14} aria-hidden /></IconButton>)}
-                  {r.kind === "meeting" && r.meetingId && <>
-                    <IconButton label={`Remind me: ${r.title}`} title="Make it a reminder on this day" onClick={() => void decide(r, "reminder")}><Bell size={14} aria-hidden /></IconButton>
-                    <IconButton label={`Make ${r.title} a task`} title="Make it a task on this day" onClick={() => void decide(r, "task")}><ListPlus size={14} aria-hidden /></IconButton>
-                  </>}
                   {movable(r) && <>
-                    <IconButton label={`Move ${r.title} to ${otherName}`} title={`Move to ${otherName}`} onClick={() => run(() => api.agendaMove(r.kind, r.id, other))}>
-                      {other > day ? <CalendarArrowDown size={14} aria-hidden /> : <CalendarArrowUp size={14} aria-hidden />}</IconButton>
-                    <IconButton label={`Park ${r.title}`} title="Park for later" onClick={() => run(() => api.agendaPark(r.kind, r.id))}><CircleParking size={14} aria-hidden /></IconButton>
+                    <RowAction icon={other > day ? CalendarArrowDown : CalendarArrowUp} label={`Move ${r.title} to ${otherName}`} title={`Move to ${otherName}`}
+                      onClick={() => void run(() => api.agendaMove(r.kind, r.id, other))} />
+                    <RowAction icon={CircleParking} label={`Park ${r.title}`} title="Park for later" onClick={() => void run(() => api.agendaPark(r.kind, r.id))} />
                   </>}
+                  {r.kind === "task" && !r.recurring && (
+                    <RowAction icon={Sparkles} label={`Break ${r.title} into steps`} title="Break into small steps with AI" onClick={() => void breakDown(run, r.id, r.title)} />)}
+                  {(r.kind === "task" || r.kind === "reminder" || (r.kind === "alarm" && !r.recurring)) && (
+                    <RowAction icon={Trash2} tone="danger" label={`Delete ${r.title}`} title="Delete (Undo for a few seconds)" onClick={() => remove(r)} />)}
+                  {r.kind === "meeting" && r.meetingId && <>
+                    <RowAction icon={Bell} label={`Remind me: ${r.title}`} title="Make it a reminder on this day" onClick={() => void decide(r, "reminder")} />
+                    <RowAction primary icon={ListPlus} text="Task" label={`Make ${r.title} a task`} title="Make it a task on this day" onClick={() => void decide(r, "task")} />
+                  </>}
+                  {(r.kind === "task" || r.kind === "reminder") && isRealToday && !inFocus && (
+                    <RowAction primary icon={Play} label={`Focus on ${r.title}`}
+                      title={r.kind === "task" ? "Start this now (it goes on the timer)" : "Make it a task and focus on it (the reminder is removed)"}
+                      onClick={() => void focusItem(run, r)} />)}
                 </> : undefined} />
             );
           })}
@@ -236,7 +249,7 @@ function ParkedSource({ id, text, open, onToggle }: { id: string; text: string |
         <Link to={meetingHref(null, m[1])} title={`Open the meeting ${m[1]}`}
           className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-2
             ring-line-strong hover:underline hover:ring-1">
-          <Users size={11} aria-hidden /> from meeting · {m[1]}</Link>
+          <Users size={13} aria-hidden /> from meeting · {m[1]}</Link>
         {m[2] && <span>{m[2].trim().replaceAll(") (", " · ").replace(/^\(|\)$/g, "")}</span>}</p>}
       {(!m || open) && <p id={`src-${id}`} className={cn("mt-1 text-xs leading-snug text-muted [overflow-wrap:anywhere]",
         !open && "line-clamp-2")}>“{body}”</p>}
@@ -245,7 +258,7 @@ function ParkedSource({ id, text, open, onToggle }: { id: string; text: string |
           className="mt-2 inline-flex h-7 items-center gap-1 rounded-row border border-line-strong bg-surface px-2.5 text-xs font-semibold
             text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:border-ink hover:bg-paper-2">
           {open ? "Show less" : m ? "Show the full item" : "Show all"}
-          <ChevronDown size={13} aria-hidden className={cn("transition-transform", open && "rotate-180")} /></button>
+          <ChevronDown size={15} aria-hidden className={cn("transition-transform", open && "rotate-180")} /></button>
       )}
     </>
   );
@@ -281,7 +294,7 @@ export function ParkedPanel({ flush = false, fold }: { flush?: boolean; fold?: s
             <li key={p.id} draggable onDragStart={(e) => startDrag(e, { kind: "parked", id: p.id, from: "parked" })}
               title="Drag onto Today to start it" data-testid="parked-row"
               className="group/row relative flex min-h-8 cursor-grab items-center gap-2 rounded-row px-2 py-1 hover:bg-paper-2 active:cursor-grabbing">
-              <GripVertical size={13} aria-hidden className="shrink-0 text-muted opacity-0 group-hover/row:opacity-100" />
+              <GripVertical size={15} aria-hidden className="shrink-0 text-muted opacity-0 group-hover/row:opacity-100" />
               <div className="min-w-0 flex-1">
                 {p.task_id
                   ? <button type="button" onClick={() => nav(hrefOf({ kind: "task", id: p.task_id ?? "" }))} title={`${p.title} · open in Tasks`}
@@ -289,14 +302,14 @@ export function ParkedPanel({ flush = false, fold }: { flush?: boolean; fold?: s
                   : <p className="truncate text-sm font-medium text-ink" title={p.title}>{p.title}</p>}
                 {open === p.id && <ParkedSource id={p.id} text={p.source_text} open onToggle={() => setOpen(null)} />}
               </div>
-              {p.source_text && FROM_MEETING.test(p.source_text) && <Users size={14} aria-label="From a meeting" role="img" className="shrink-0 text-muted" />}
+              {p.source_text && FROM_MEETING.test(p.source_text) && <Users size={16} aria-label="From a meeting" role="img" className="shrink-0 text-muted" />}
               <span className={cn("row-actions absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-control bg-paper-2 pl-1", busy === p.id && "!opacity-100")}>
                 {p.source_text && <IconButton label={open === p.id ? "Hide where it came from" : "Show where it came from"}
-                  onClick={() => setOpen(open === p.id ? null : p.id)}><ChevronDown size={14} aria-hidden className={cn(open === p.id && "rotate-180")} /></IconButton>}
+                  onClick={() => setOpen(open === p.id ? null : p.id)}><ChevronDown size={16} aria-hidden className={cn(open === p.id && "rotate-180")} /></IconButton>}
                 <IconButton label={p.task_id ? `Resume ${p.title} today` : `Move ${p.title} to today`} disabled={busy !== null}
                   title={p.task_id ? "Carries on where you left off" : "Kimi breaks it into concrete steps"} onClick={() => void promote(p.id)}>
-                  {busy === p.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ArrowRight size={14} aria-hidden />}</IconButton>
-                <IconButton label={`Let go of ${p.title}`} onClick={() => run(() => api.dismissParked(p.id))}><X size={14} aria-hidden /></IconButton>
+                  {busy === p.id ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <ArrowRight size={16} aria-hidden />}</IconButton>
+                <IconButton label={`Let go of ${p.title}`} onClick={() => run(() => api.dismissParked(p.id))}><X size={16} aria-hidden /></IconButton>
               </span>
             </li>
           ))}

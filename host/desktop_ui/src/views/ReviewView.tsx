@@ -34,7 +34,7 @@ export default function ReviewView() {
     <>
       <TopBar title="Review" tip="Close the day, look over the week, and see how far you've come. Kind, short, and yours."
         tabs={<Tabs label="Review" value={tab} hotkeys onChange={(id) => setParams(id === "day" ? {} : { tab: id })}
-          tabs={TABS.map(({ id, label, icon: Icon }) => ({ value: id, label, icon: <Icon size={14} aria-hidden /> }))} />} />
+          tabs={TABS.map(({ id, label, icon: Icon }) => ({ value: id, label, icon: <Icon size={16} aria-hidden /> }))} />} />
       <div id="review-panel" role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
         {tab === "day" && <ShutdownPanel />}
         {tab === "week" && <WeeklyReview />}

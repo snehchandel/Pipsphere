@@ -40,11 +40,11 @@ function OpenRow({ item, today, tomorrow, onDone }: { item: ReviewItem; today: s
       <Pill kind={PILL_OF_KIND[item.kind] ?? "neutral"} className="shrink-0">{KIND[item.kind] ?? "Item"}</Pill>
       <span className="flex shrink-0 gap-1">
         {!item.recurring && <Button size="sm" variant="ghost" aria-label={`Move ${item.title} to tomorrow`}
-          onClick={() => void act("tomorrow")}><ArrowRight size={14} aria-hidden /> Tomorrow</Button>}
+          onClick={() => void act("tomorrow")}><ArrowRight size={16} aria-hidden /> Tomorrow</Button>}
         <Button size="sm" variant="ghost" aria-label={`Park ${item.title}`} onClick={() => void act("park")}>
-          <Package size={14} aria-hidden /> Park</Button>
+          <Package size={16} aria-hidden /> Park</Button>
         <Button size="sm" variant="ghost" aria-label={`Mark ${item.title} done`} onClick={() => void act("done")}>
-          <Check size={14} aria-hidden /> Done</Button>
+          <Check size={16} aria-hidden /> Done</Button>
       </span>
     </li>
   );
@@ -99,11 +99,11 @@ export function ShutdownPanel() {
               <ul className="space-y-0.5">
                 {f.done.map((i) => (
                   <li key={i.id} className="flex items-center gap-2 px-2 py-1 text-sm text-ink">
-                    <CircleCheck size={16} aria-hidden className="shrink-0 text-ok" />
+                    <CircleCheck size={18} aria-hidden className="shrink-0 text-ok" />
                     <span className="min-w-0 flex-1 truncate" title={i.title}>{i.title}</span></li>))}
                 {f.steps_done.filter((s) => !f.done.some((d) => d.title === s.task)).slice(0, 8).map((s, n) => (
                   <li key={`${s.title}-${n}`} className="flex items-center gap-2 px-2 py-1 text-sm text-ink-2">
-                    <Check size={14} aria-hidden className="shrink-0 text-ok" />
+                    <Check size={16} aria-hidden className="shrink-0 text-ok" />
                     <span className="min-w-0 flex-1 truncate" title={`${s.task}: ${s.title}`}>{s.title}
                       <span className="text-muted"> · {s.task}</span></span></li>))}
               </ul>)}
@@ -148,7 +148,7 @@ export function ShutdownPanel() {
               ? `PIP will cue you: "When it's ${hhmm || "morning"}${where.trim() ? ` at ${where.trim()}` : ""}, I'll start: ${(pick ? tasks.find((t) => t.id === pick)?.title : title)?.trim()}"`
               : "A when-and-where plan makes starting tomorrow much easier."}</p>
           <Button variant="secondary" className="mt-4 w-full" onClick={() => void close()}>
-            <Moon size={16} aria-hidden /> Shut down for today</Button>
+            <Moon size={18} aria-hidden /> Shut down for today</Button>
           {f.timer_running && <p className="mt-2 text-xs text-muted">The timer is running; it pauses when you shut down.</p>}
           {(saved || f.record) && <p role="status" className="mt-3 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok">
             {saved || `Shutdown complete at ${doneAt(f.record?.done_at)}. You can redo it any time.`}</p>}

@@ -6,22 +6,22 @@
    token names work in either theme, so a component never checks which one is on. Figtree stays.
    No indigo accent, no cream canvas, no SaaS card shadow. */
 @theme {
-  --color-paper: #f3f4f6;
-  --color-paper-2: #e9ebef;
+  --color-paper: #f5f5f7;
+  --color-paper-2: #ebebef;
   --color-surface: #ffffff;
-  --color-ink: #17191d;
-  --color-ink-2: #3a3e46;
-  --color-ink-3: #262a30;
-  --color-muted: #585e69;
-  --color-done: #626874;
-  --color-line: #dfe2e7;
-  --color-line-strong: #c6cbd3;
-  --color-accent: #17191d;
-  --color-accent-hover: #30343b;
+  --color-ink: #1d1d1f;
+  --color-ink-2: #3a3a3f;
+  --color-ink-3: #2c2c30;
+  --color-muted: #68686f;
+  --color-done: #6e6e75;
+  --color-line: #e2e2e7;
+  --color-line-strong: #c7c7cc;
+  --color-accent: #1d1d1f;
+  --color-accent-hover: #3a3a3f;
   --color-on-accent: #f7f8fa;
-  --color-accent-soft: #eceef2;
-  --color-accent-line: #d1d5dc;
-  --color-accent-ink: #17191d;
+  --color-accent-soft: #ececf0;
+  --color-accent-line: #d2d2d7;
+  --color-accent-ink: #1d1d1f;
   --color-today: #c42318;
   --color-today-soft: #f6e2df;
   --color-on-today: #fff8f6;
@@ -38,13 +38,13 @@
   --color-highlight: #fff1a8;
   --color-selection: #9fcaf2;
   /* Day sidebar is light (owner's choice, ADR-052). Night (below) turns it black. */
-  --color-side: #fbfbfc;
-  --color-side-hover: #eef0f3;
-  --color-side-active: #eceef2;
-  --color-side-ink: #17191d;
-  --color-side-ink-2: #3a3e46;
-  --color-side-muted: #585e69;
-  --color-side-line: #e3e6ea;
+  --color-side: #f9f9fb;
+  --color-side-hover: #ececf0;
+  --color-side-active: #e8e8ed;
+  --color-side-ink: #1d1d1f;
+  --color-side-ink-2: #3a3a3f;
+  --color-side-muted: #68686f;
+  --color-side-line: #e2e2e7;
   --color-side-ok: #167a3e;
   --color-side-danger: #c22a2a;
   /* pastel cards by kind: fill / title text / secondary text (all text >= 4.5:1 on its fill) */
@@ -63,44 +63,54 @@
   /* The running timer's pie, and nothing else: one signal orange so the time left is the first thing you see
      (BRAND.md §3). 3.6:1 on white, 3.1:1 on paper-2 (non-text contrast). */
   --color-timer: #f24a00;
+  /* Kind marks (dots, pill text, checkbox edges, the date-strip bars): one strong hue per kind, used only to say what a
+     thing is. Text use is on the kind's own soft tint, >= 4.5:1. */
+  --color-kind-task: #1a8a4c;
+  --color-kind-reminder: #b8327f;
+  --color-kind-alarm: #a86a00;
+  --color-kind-event: #2266c4;
+  --color-kind-meeting: #6a4bc4;
+  --color-kind-meeting-soft: #ece6fb;
+  --color-kind-meeting-ink: #34206e;
   --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
   /* The one type scale (BRAND.md §4), the Today page's sizes: every view reads text-xs / text-sm / text-base the same. */
   /* Compact scale (DESIGN v3 §4.3, ADR-069): 12 px metadata, 14 px rows, 15 px body and editor text, 15 px view
      title in the top bar, 28 px hero numerals for live values only. */
-  --text-2xs: 11px;
+  --text-2xs: 12px;
   --text-2xs--line-height: 1.4;
-  --text-xs: 12px;
+  --text-xs: 13px;
   --text-xs--line-height: 1.45;
-  --text-sm: 14px;
+  --text-sm: 15px;
   --text-sm--line-height: 1.45;
-  --text-base: 15px;
+  --text-base: 16px;
   --text-base--line-height: 1.55;
-  --text-lg: 16px;
+  --text-lg: 17px;
   --text-lg--line-height: 1.4;
-  --text-xl: 18px;
+  --text-xl: 20px;
   --text-xl--line-height: 1.35;
-  --text-hero: 28px;
+  --text-hero: 34px;
   --text-hero--line-height: 1;
   /* Corners, concentric (DESIGN v3 §4.4): panel 12, a row or card inside it 8, a control 6, a part inside a control 4,
      pills and dots fully round. Use rounded-panel / -row / -control / -inner; the old names map onto the same scale. */
-  --radius-panel: 12px;
-  --radius-row: 8px;
-  --radius-control: 6px;
+  --radius-panel: 14px;
+  --radius-row: 10px;
+  --radius-control: 8px;
   --radius-inner: 4px;
-  --radius-card: 12px;
+  --radius-card: 14px;
   --radius-lg: 6px;
   --radius-xl: 8px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 14px;
   --radius-tag: 9999px;
   /* Spacing (DESIGN v3 §4.2): 4 px grid; rows 32 px, panel padding 12, gutters 8-12. */
-  --spacing-row: 32px;
-  --spacing-bar: 40px;
+  --spacing-row: 40px;
+  --spacing-bar: 52px;
   --spacing-rail: 48px;
   /* The panel is the depth: white on the day page, a lifted dark panel at night. Dialogs still lift. */
-  --shadow-card: none;
-  --shadow-raised: 0 8px 28px rgb(0 0 0 / 0.18);
+  /* a hairline and a soft lift: panels read as sheets on the page */
+  --shadow-card: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.035);
+  --shadow-raised: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 10px 32px rgb(0 0 0 / 0.16);
 }
 
 /* Gradients are a signal (DESIGN v3 §4.7): three tokens, warm family only, measured.
@@ -133,22 +143,22 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #0c0c0c;
-  --color-paper-2: #1c1c1a;
-  --color-surface: #171715;
-  --color-ink: #f3f3ef;
-  --color-ink-2: #c8c8c2;
-  --color-ink-3: #e4e4de;
-  --color-muted: #9a9a92;
-  --color-done: #8e8e86;
-  --color-line: #2a2a26;
-  --color-line-strong: #3a3a34;
-  --color-accent: #f3f3ef;
+  --color-paper: #0b0b0c;
+  --color-paper-2: #2a2a2d;
+  --color-surface: #1c1c1e;
+  --color-ink: #f5f5f7;
+  --color-ink-2: #d1d1d6;
+  --color-ink-3: #e5e5ea;
+  --color-muted: #9d9da4;
+  --color-done: #8e8e93;
+  --color-line: #323235;
+  --color-line-strong: #48484a;
+  --color-accent: #f5f5f7;
   --color-accent-hover: #ffffff;
   --color-on-accent: #171715;
-  --color-accent-soft: #262624;
-  --color-accent-line: #3d3d38;
-  --color-accent-ink: #f3f3ef;
+  --color-accent-soft: #2c2c2f;
+  --color-accent-line: #48484a;
+  --color-accent-ink: #f5f5f7;
   --color-today: #ff6a5c;
   --color-today-soft: #3a221e;
   --color-on-today: #1a0c0a;
@@ -164,13 +174,13 @@
   --color-event-line: #1b4a6e;
   --color-highlight: #6b4f0c;
   --color-selection: #2b5f93;
-  --color-side: #080808;
-  --color-side-hover: #161616;
-  --color-side-active: #222220;
+  --color-side: #121214;
+  --color-side-hover: #1f1f22;
+  --color-side-active: #2a2a2d;
   --color-side-ink: #f7f7f5;
   --color-side-ink-2: #c8c8c2;
   --color-side-muted: #8d8d86;
-  --color-side-line: #2a2a2a;
+  --color-side-line: #28282b;
   --color-tint-task: #143b29;
   --color-tint-task-ink: #cdf3dd;
   --color-tint-task-sub: #93d6b0;
@@ -184,8 +194,15 @@
   --color-tint-alarm-ink: #fbe8bf;
   --color-tint-alarm-sub: #e5c27a;
   --color-timer: #ff6a1f;
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06);
-  --shadow-raised: 0 8px 28px rgb(0 0 0 / 0.5);
+  --color-kind-task: #4cd98a;
+  --color-kind-reminder: #f27cc2;
+  --color-kind-alarm: #f5b83d;
+  --color-kind-event: #64a8ff;
+  --color-kind-meeting: #a98bff;
+  --color-kind-meeting-soft: #2a2140;
+  --color-kind-meeting-ink: #e6dcff;
+  --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-raised: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 12px 36px rgb(0 0 0 / 0.55);
 }
 
 :root {
@@ -265,15 +282,16 @@ body {
 
 /* View title: one per view, in the top bar (DESIGN v3 §4.3). */
 .page-title {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
   color: var(--color-ink);
 }
 
 /* Panel title: 12 px uppercase, tracked, muted (DESIGN v3 §4.3, decision D3: panel titles only). */
 .panel-title {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -282,7 +300,8 @@ body {
 
 /* The title of the one thing open in a panel (a note page, a meeting): one size everywhere, under the page title. */
 .doc-title {
-  font-size: 22px;
+  font-size: 26px;
+  letter-spacing: -0.015em;
   font-weight: 650;
   line-height: 1.25;
   color: var(--color-ink);
@@ -315,7 +334,7 @@ body {
 
 /* Micro-labels and metadata (DESIGN v3 §4.3): 12 px, muted, always beside a higher-contrast value. */
 .meta {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--color-muted);
 }
@@ -405,9 +424,27 @@ html.window-blur .lit::before { animation-play-state: paused; }
 @keyframes lit-turn { to { --lit-angle: 360deg; } }
 
 /* Hover-revealed row actions: shown on hover or keyboard focus inside the row (DESIGN v3 §6 ListRow). */
-.row-actions { opacity: 0; pointer-events: none; transition: opacity 120ms ease-out; }
-.group\/row:hover .row-actions, .group\/row:focus-within .row-actions { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .row-actions { opacity: 1; pointer-events: auto; } }
+/* Hover actions take no room until shown (ListRow puts them beside the time, never over it). */
+.row-actions { display: none; }
+.group\/row:hover .row-actions, .group\/row:focus-within .row-actions { display: flex; animation: keys-in 140ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (hover: none) { .row-actions { display: flex; } }
+@keyframes keys-in { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+
+/* The lit key (BRAND.md §3a, ADR-071): the one action that matters on a hovered or opened item is a raised orange key,
+   like the one coloured button on a hardware panel. Everything around it stays grey. */
+.key-primary {
+  background: #d93f00; /* white text 4.5:1 */
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 1px 2px rgb(0 0 0 / 0.18), 0 2px 8px rgb(242 74 0 / 0.28);
+}
+.key-primary:hover { background: #c43a00; }
+:root[data-theme="dark"] .key-primary { background: #ff6a1f; color: #1a0c0a; }
+:root[data-theme="dark"] .key-primary:hover { background: #ff8340; }
 
 /* The gliding tab indicator (DESIGN v3 §4.8). */
 .tab-ind { transition: transform 160ms ease-out, width 160ms ease-out; }
+
+/* The recording notice (ADR-071): a dark capsule in both themes, a live dot, a small level meter and a large clock. */
+.rec-card { background: linear-gradient(180deg, #232326, #161618); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 14px 40px rgb(0 0 0 / 0.35); }
+.rec-bars i { display: block; width: 3px; height: 30%; border-radius: 2px; background: var(--grad-live); animation: rec-bar 1.1s ease-in-out infinite; }
+@keyframes rec-bar { 0%, 100% { height: 25%; } 35% { height: 100%; } 65% { height: 50%; } }
