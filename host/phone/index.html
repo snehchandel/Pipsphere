@@ -31,6 +31,12 @@
   p { margin: 6px 0; }
   .muted { color: var(--muted); font-size: 15px; font-weight: 500; }
   .card { background: var(--surface); border-radius: 12px; padding: 18px; margin-top: 12px; box-shadow: var(--shadow); }
+  .item { border-top: 1px solid var(--line, rgba(127,127,127,.25)); padding: 10px 0; }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .item > summary { cursor: pointer; list-style-position: outside; }
+  .reader { margin-top: 8px; max-height: 55vh; overflow-y: auto; font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+  .reader p { margin: 0 0 8px; }
+  .reader .t { color: var(--muted); font-variant-numeric: tabular-nums; }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius: 999px; font: inherit; font-weight: 700;
            padding: 14px 20px; background: var(--paper2); color: var(--ink); text-decoration:none; cursor:pointer; }
   button:disabled { opacity: .45; }
@@ -89,6 +95,8 @@
       <div class="timer" id="timer">0:00</div>
       <div class="meter" aria-hidden="true"><div id="level"></div></div>
       <p class="status" id="recStatus">Keep this page open with the screen on while you record.</p>
+      <p class="muted">Locking the phone stops the microphone of a web page (and of a Shortcut's Record Audio). To record
+        with the phone locked or in your pocket, use <b>Voice Memos</b> and share the recording to PIP when you're done.</p>
       <div style="margin-top:10px"><button class="rec" id="recBtn">● Start recording</button></div>
       <div class="row hidden" id="noteRetry" style="margin-top:10px">
         <button class="primary" id="retryNote">Send again</button>
@@ -110,6 +118,9 @@
 
     <h2>Recent meetings</h2>
     <div class="card" id="recent"><p class="muted">Loading…</p></div>
+
+    <h2>Recent notes</h2>
+    <div class="card" id="recentNotes"><p class="muted">Loading…</p></div>
 
     <h2>Send from other apps</h2>
     <div class="card">
@@ -138,6 +149,9 @@
               Method <b>POST</b>, the header above, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
           <li>In Voice Memos: <b>⋯ › Share › PIP meeting</b>.</li>
         </ol>
+        <p class="muted"><b>A Voice Memo as a note</b> (records with the phone locked): in Shortcuts, long-press <b>PIP meeting</b> ›
+          <b>Duplicate</b>, name it <b>PIP voice note</b> and paste the note URL from <b>PIP note</b> into it. Then in Voice Memos:
+          <b>⋯ › Share › PIP voice note</b>.</p>
       </details>
       <details style="margin-top:10px"><summary>Android: add PIP to the share menu</summary>
         <p class="muted">In Chrome: <b>⋮ › Add to Home screen</b> (or <b>Install app</b>). PIP then shows up when you share an audio file from Recorder or Files.</p>

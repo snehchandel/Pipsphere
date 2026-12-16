@@ -84,6 +84,11 @@ const PHONE_PROBLEMS: [string, ReactNode][] = [
     <>Nothing half-made is saved on this PC, so just send it again. The phone page keeps an unsent note with <b>Send again</b> and
       <b>Save to phone</b>. In a Shortcut, add <b>Save File</b> before sending so a copy stays on the phone. Live meetings
       reconnect by themselves and send what was recorded while offline (up to 10 minutes).</>],
+  ["Recording stopped when the phone locked",
+    <>A web page and a Shortcut's <b>Record Audio</b> only record while the screen is on: locking the phone stops the
+      microphone. The phone page notices, keeps what it had and records again when you unlock, but the locked part is lost.
+      To record with the phone locked or in a pocket, use <b>Voice Memos</b> (it keeps recording; the Action Button can start
+      it), then <b>Share › PIP voice note</b> or <b>PIP meeting</b> (the phone page shows how to make both).</>],
   ["Works at home, not away",
     <>Use the Tailscale address (100.x), not the home one (192.168.x). Only one VPN runs on an iPhone at a time: another VPN or
       ad-blocker app can switch Tailscale off. Turn on <b>VPN On Demand</b> in the Tailscale app.</>],
@@ -191,7 +196,9 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
           <><b>PIP note</b>: Record Audio, then Get Contents of URL to the <code>…/notes/import</code> address. Saved in Notes.</>,
           <><b>PIP meeting</b>: share a Voice Memos recording to the <code>…/meetings/import</code> address. Saved in Meetings.</>,
           <>Paste the URL, the header name <code>Authorization</code> and its value with the page's <b>Copy</b> buttons, never by typing.</>]} />
-        <Tip>Recording a meeting? Record it in Voice Memos and share it: the recording stays on the phone even if sending fails.</Tip>
+        <Watch title="Locking the phone stops the recording.">The phone page and a Shortcut's Record Audio only record with the
+          screen on. To lock the phone or put it away, record in <b>Voice Memos</b> and share it to PIP afterwards.</Watch>
+        <Tip>Recording a meeting? Record it in Voice Memos and share it: it records with the screen locked, and the recording stays on the phone even if sending fails.</Tip>
       </div>,
       nextLabel: "Next" },
     { title: "If something goes wrong", why: "What the phone says, and what fixes it.", hideBack: false,

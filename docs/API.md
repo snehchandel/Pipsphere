@@ -48,6 +48,7 @@ app's permissions or remove it at any time, and a removed key gets `401` from th
 | `meetings:write` | upload recordings, rename, speakers, re-transcribe, summaries, action items, delete |
 | `record` | start / pause / stop recording on the PC, stream audio from your app |
 | `tasks` | tasks, focus timer, calendar, reminders, alarms, notes, tags, questions about the day (`/agenda/ask`; saved chats stay closed to keys) |
+| `notes:read` | read notes only: `GET /notes` (every page, newest change first) and `GET /notes/{id}` (its Markdown); phones get it; a `tasks` key includes it |
 | `events` | the live event WebSocket |
 
 Settings, the PIP board, firmware and the list of apps are never open to keys. A call without the permission it

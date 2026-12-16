@@ -160,8 +160,8 @@ async function start() {
   try { rec.ctx = new AudioContext({ sampleRate: 16000 }); } catch { rec.ctx = new AudioContext(); }
   rec.rate = rec.ctx.sampleRate;
   await rec.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
-  const node = new AudioWorkletNode(rec.ctx, "pip-tap");
-  rec.ctx.createMediaStreamSource(rec.stream).connect(node);
+  const node = rec.node = new AudioWorkletNode(rec.ctx, "pip-tap");
+  plugMic(rec.stream);
   node.port.onmessage = (ev) => {
     $("level").style.width = Math.min(100, ev.data.rms * 400) + "%";
     if (rec.paused || rec.stopping) return;
@@ -179,12 +179,48 @@ async function start() {
   if (!rec.note) {
     try { await connect(false); } catch (e) { cleanup(); say("recStatus", "Couldn't reach PIP: " + e.message, "err"); $("recBtn").disabled = false; return; }
   }
-  try { rec.wake = await navigator.wakeLock?.request("screen"); } catch { /* not offered: the user keeps the screen on */ }
+  rec.lostAt = null;
+  await keepAwake();
   rec.timer = setInterval(() => { $("timer").textContent = fmt(rec.seconds); }, 250);
   show("recBtn", false); show("recCtl", true);
-  say("recStatus", rec.note ? "Recording a voice note. Keep this page open." : "Recording. Keep this page open with the screen on.", "ok");
+  say("recStatus", rec.note ? "Recording a voice note. Keep this page open; locking the phone pauses it." : "Recording. Keep this page open with the screen on; locking the phone pauses it.", "ok");
   lockMode(true);
 }
+// iPhone (and most phones) stop a web page's microphone when the screen locks or the page is left, and drop the
+// "keep the screen on" request. Note when that happened, and when the page is back pick the microphone up again.
+async function keepAwake() {
+  try { rec.wake = await navigator.wakeLock?.request("screen"); } catch { /* not offered: the user keeps the screen on */ }
+}
+function plugMic(stream) {
+  rec.ctx.createMediaStreamSource(stream).connect(rec.node);
+  stream.getAudioTracks().forEach((t) => { t.onended = () => micLost(); });
+}
+function micLost() {
+  if (!rec.ctx || rec.stopping || rec.lostAt !== null) return;
+  rec.lostAt = rec.seconds;
+}
+async function micBack() {
+  if (!rec.ctx || rec.stopping) return;
+  await keepAwake();
+  const live = rec.stream?.getAudioTracks().some((t) => t.readyState === "live" && !t.muted);
+  if (rec.lostAt === null && live && rec.ctx.state === "running") return;
+  const at = fmt(rec.lostAt ?? rec.seconds);
+  try {
+    if (!live) {
+      rec.stream?.getTracks().forEach((t) => t.stop());
+      rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      plugMic(rec.stream);
+    }
+    if (rec.ctx.state !== "running") await rec.ctx.resume();
+    rec.lostAt = null;
+    say("recStatus", `The phone locked at ${at}: nothing was recorded while it was locked. Recording again — keep the screen on.`, "err");
+  } catch {
+    say("recStatus", `The phone locked at ${at} and the microphone didn't come back. Press Stop to keep what was recorded.`, "err");
+  }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) micLost(); else micBack(); });
+window.addEventListener("pageshow", () => micBack());
+
 function togglePause() {
   rec.paused = !rec.paused;
   if (!rec.note) rec.ws?.send(JSON.stringify({ type: rec.paused ? "pause" : "resume" }));
@@ -196,7 +232,7 @@ function cleanup() {
   rec.stream?.getTracks().forEach((t) => t.stop());
   rec.ctx?.close();
   rec.wake?.release?.();
-  rec.ctx = rec.stream = rec.wake = null;
+  rec.ctx = rec.stream = rec.wake = rec.node = rec.lostAt = null;
   $("level").style.width = "0";
 }
 async function stop() {
@@ -286,7 +322,7 @@ async function watchNote(statusId) {  // the PC transcribes, tidies and saves it
   while (Date.now() - t0 < 15 * 60 * 1000) {
     let st;
     try { st = await api("/notes/record"); } catch { say(statusId, "Sent ✓ PIP is making the note on your PC.", "ok"); return; }
-    if (st.state === "saved") { say(statusId, "Saved ✓ in Notes" + (st.title ? ": " + st.title : "") + ".", "ok"); return; }
+    if (st.state === "saved") { say(statusId, "Saved ✓ in Notes" + (st.title ? ": " + st.title : "") + ".", "ok"); loadNotes(); return; }
     if (st.state === "empty") { say(statusId, "PIP heard no words in that recording.", "err"); return; }
     if (st.state === "failed") { say(statusId, "PIP couldn't make the note: " + (st.error || "unknown error"), "err"); return; }
     const pct = st.progress ? " " + Math.round(st.progress * 100) + "%" : "";
@@ -333,20 +369,60 @@ async function sharedFile() {  // Android share sheet -> sw.js parked the file i
   upload(new File([await res.blob()], name, { type: res.headers.get("content-type") || "" }));
 }
 
-// ---- recent meetings ----------------------------------------------------------------------------------------
+// ---- recent meetings and notes: the last five of each, tap one to read it -------------------------------------
 const STATUS = { RECORDING: "recording", QUEUED: "waiting", TRANSCRIBING: "transcribing", READY: "ready", FAILED: "failed" };
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+// one row that opens in place; its text is fetched the first time it is opened (fill(reader) draws it)
+function row(title, meta, fill) {
+  const d = el("details", "item"), s = el("summary"), r = el("div", "reader");
+  s.append(el("b", "", title), el("span", "muted", " · " + meta));
+  d.append(s, r);
+  d.addEventListener("toggle", async () => {
+    if (!d.open || d.dataset.loaded) return;
+    r.replaceChildren(el("p", "muted", "Loading…"));
+    try { await fill(r); d.dataset.loaded = "1"; } catch (e) { r.replaceChildren(el("p", "status err", e.message)); }
+  });
+  return d;
+}
+async function showMeeting(id, r) {
+  const m = await api("/meetings/" + encodeURIComponent(id));
+  const names = Object.fromEntries((m.speakers || []).map((s) => [s.key, s.name]));
+  const out = [];
+  const gist = typeof m.summary?.summary === "string" ? m.summary.summary : "";
+  if (gist) { const p = el("p"); p.append(el("b", "", "Summary: "), gist); out.push(p); }
+  for (const g of m.segments || []) {
+    const p = el("p"), who = names[g.speaker_key];
+    p.append(el("span", "t", fmt(g.start_s || 0) + " "), who ? el("b", "", who + ": ") : "", g.text);
+    out.push(p);
+  }
+  r.replaceChildren(...(out.length ? out : [el("p", "muted", m.status === "READY" ? "No words were heard in this recording." : "Not transcribed yet: " + (STATUS[m.status] || m.status) + ".")]));
+}
 async function loadRecent() {
+  loadNotes();
   try {
     const data = await api("/meetings");
-    const items = data.meetings.filter((m) => !m.archived).slice(0, 6);
-    $("recent").replaceChildren(...(items.length ? items.map((m) => {
-      const p = document.createElement("p");
-      const b = document.createElement("b"); b.textContent = m.title;
-      const s = document.createElement("span"); s.className = "muted";
-      s.textContent = " · " + fmt(m.duration_s || 0) + " · " + (m.summary_status === "READY" ? "summarised" : STATUS[m.status] || m.status);
-      p.append(b, s); return p;
-    }) : [Object.assign(document.createElement("p"), { className: "muted", textContent: "No meetings yet." })]));
+    const items = data.meetings.filter((m) => !m.archived).slice(0, 5);
+    $("recent").replaceChildren(...(items.length ? items.map((m) => row(m.title,
+      [when(m.started_at), fmt(m.duration_s || 0), m.summary_status === "READY" ? "summarised" : STATUS[m.status] || m.status].filter(Boolean).join(" · "),
+      (r) => showMeeting(m.id, r))) : [el("p", "muted", "No meetings yet.")]));
   } catch (e) { $("recent").textContent = e.message; }
+}
+async function loadNotes() {
+  try {
+    const data = await api("/notes");
+    const items = data.notes.slice(0, 5);  // newest change first
+    $("recentNotes").replaceChildren(...(items.length ? items.map((n) => row(n.title || "Untitled",
+      [when(n.updated_at), n.source === "voice" ? "voice note" : n.folder].filter(Boolean).join(" · "),
+      async (r) => {
+        const note = await api("/notes/" + encodeURIComponent(n.id));
+        r.replaceChildren(el("p", "", (note.body_md || "").trim() || "This page is empty."));
+      })) : [el("p", "muted", "No notes yet.")]));
+  } catch (e) {
+    $("recentNotes").replaceChildren(el("p", "muted", /403|allowed|permission/i.test(e.message)
+      ? "This phone may not read notes yet. In PIP on your PC: Settings › Apps & phones, remove this phone and connect it again."
+      : e.message));
+  }
 }
 
 // ---- start ----------------------------------------------------------------------------------------------------

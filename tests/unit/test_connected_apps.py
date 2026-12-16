@@ -46,11 +46,23 @@ def test_scope_table_keeps_settings_and_device_on_this_pc() -> None:
     assert required_scope("POST", "/api/v1/recording/start") == "record"
     assert required_scope("POST", "/api/v1/notes/import") == "record"  # a phone sends a voice note
     assert required_scope("GET", "/api/v1/notes/record") == "record"
-    assert required_scope("GET", "/api/v1/notes") == "tasks"  # reading notes still needs "tasks"
+    assert required_scope("GET", "/api/v1/notes") == "notes:read"  # a phone lists its recent notes
+    assert required_scope("GET", "/api/v1/notes/n_1") == "notes:read"  # and reads one
+    for other in ("/api/v1/notes/settings", "/api/v1/notes/items", "/api/v1/notes/mentions", "/api/v1/notes/n_1/children"):
+        assert required_scope("GET", other) == "tasks"  # prefs and tasks stay behind "tasks"
+    assert required_scope("PATCH", "/api/v1/notes/n_1") == "tasks"  # changing a note too
     assert required_scope("GET", "/api/v1/calendar") == "tasks"
     for closed in ("/api/v1/settings/meetings", "/api/v1/device/wifi", "/api/v1/firmware/update", "/api/v1/apps",
                    "/api/v1/settings/api-key"):
         assert required_scope("GET", closed) is None and required_scope("POST", closed) is None
+
+
+def test_phones_read_notes_and_tasks_keys_count_as_readers() -> None:
+    from service.access.apps import PHONE_SCOPES, AppKey
+    assert "notes:read" in PHONE_SCOPES
+    assert AppKey("a", "old phone", "phone", ["meetings:read", "tasks"]).allows("notes:read")
+    assert not AppKey("b", "old phone", "phone", ["meetings:read", "record"]).allows("notes:read")
+    assert not AppKey("c", "phone", "phone", PHONE_SCOPES).allows("tasks")  # reading notes never lets it change them
 
 
 def test_keys_are_stored_hashed_and_can_be_revoked() -> None:

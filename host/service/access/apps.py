@@ -22,9 +22,11 @@ SCOPES: dict[str, str] = {
     "meetings:write": "Add and change meetings: upload recordings, rename, speakers, re-transcribe, summaries",
     "record": "Start, pause and stop recordings (stream audio from the app)",
     "tasks": "Read and change tasks, the calendar, reminders, alarms, notes and tags",
+    "notes:read": "Read notes: the list of pages and each page's text (no changes)",
     "events": "Live updates (the event WebSocket)",
 }
-PHONE_SCOPES = ["meetings:read", "meetings:write", "record"]
+PHONE_SCOPES = ["meetings:read", "meetings:write", "record", "notes:read"]
+IMPLIED = {"notes:read": "tasks"}  # a key that may change notes may also read them
 KEY_PREFIX = "pip_"
 PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
 PAIR_TTL_S = 600
@@ -43,6 +45,7 @@ RULES: list[tuple[str, str, str]] = [
     ("GET|POST", r"/api/v1/recording(/.*)?", "record"),
     ("POST", r"/api/v1/notes/import", "record"),  # a phone sends a voice note; reading/editing notes stays "tasks"
     ("GET", r"/api/v1/notes/record", "record"),   # and sees whether it is still being made
+    ("GET", r"/api/v1/notes(/(?!settings$|mentions$|items$)[A-Za-z0-9_-]+)?", "notes:read"),  # the list and one page (the phone's Recent notes)
     ("GET", r"/api/v1/(state|calendar|reminders|alarms|parked)(/.*)?", "tasks"),
     ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(tasks|steps|timer|calendar|events|reminders|alarms|parked)(/.*)?", "tasks"),
     ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(notes|tags|agenda)(/.*)?", "tasks"),
@@ -73,7 +76,7 @@ class AppKey:
     scopes: list[str]
 
     def allows(self, scope: str) -> bool:
-        return not scope or scope in self.scopes
+        return not scope or scope in self.scopes or IMPLIED.get(scope) in self.scopes
 
 
 class AppKeys:
