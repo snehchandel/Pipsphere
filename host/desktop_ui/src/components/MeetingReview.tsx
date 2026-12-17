@@ -191,7 +191,8 @@ function TimeFields({ label, value, onChange, at, onListen }: {
 /** The recording started before the meeting or ran on after it: keep only the part between two times the user picks.
     The strip shows where people spoke (gaps stand out), the kept part in colour; a click on it moves the nearer edge. */
 /** Join parts of one meeting (the recording stopped and was started again). Lists the other recordings nearest in
- * time; a part that starts within half an hour of this one is ticked. The earliest part is kept. */
+ * time; a part that starts within 10 minutes of this one ending (or ends within 10 minutes of it starting) is ticked,
+ * since a restart is quick and a meeting before or after is usually another meeting. The earliest part is kept. */
 function MergeDialog({ m, onOpenChange, onDone }: {
   m: MeetingDetail; onOpenChange: (o: boolean) => void; onDone: (kept: string) => void;
 }) {
@@ -210,7 +211,7 @@ function MergeDialog({ m, onOpenChange, onDone }: {
       const near = r.meetings.filter((x) => x.id !== m.id && x.status === "READY")
         .sort((a, b) => Math.abs(gapTo(a)) - Math.abs(gapTo(b))).slice(0, 8);
       setAll(near);
-      setPicked(new Set(near.filter((x) => Math.abs(gapTo(x)) <= 30 * 60).map((x) => x.id)));
+      setPicked(new Set(near.filter((x) => gapTo(x) >= 0 && gapTo(x) <= 10 * 60).map((x) => x.id)));
     });
     return () => { live = false; };
   }, [m.id]); // eslint-disable-line react-hooks/exhaustive-deps
