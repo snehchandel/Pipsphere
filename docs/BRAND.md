@@ -192,8 +192,9 @@ rail lists them.
   and Tomorrow, folded panels.
 - **Upcoming:** kind tabs with counts; a **Next up** card (time as the hero, a countdown, pills, its lit key); then
   one panel per span, each with its own colour band, icon and title: Overdue (red), Today (signal red-orange),
-  Tomorrow (blue), This week (violet), Later (grey; folds per month this year and one fold per later year, the
-  first open, a closed fold shows its count per kind). Rows carry kind icons and meeting pills.
+  Tomorrow (blue), This week (violet), Later (grey; folds per month this year, one fold per later year that opens
+  to its months, a month opens to its days; the first open, a closed fold shows its count per kind; no coloured side
+  band on these panels, the icon chip and title colour tell them apart). Rows carry kind icons and meeting pills.
 - **Calendar:** range title, Previous / Today / Next, a view menu and filters; primary **New <kind>** with a menu of
   kinds. 56 px an hour by default: drag the hour labels or Ctrl + wheel over the grid to change it (32-160 px,
   remembered). Overlapping blocks share lanes per cluster, the time shows on blocks of 34 px or more, today = red

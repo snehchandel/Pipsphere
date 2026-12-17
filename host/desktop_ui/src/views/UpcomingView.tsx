@@ -296,13 +296,12 @@ export default function UpcomingView() {
     );
   };
 
-  // each time span is its own panel with its own colour band, icon and title (ADR-071), so it is plain which span an
+  // each time span is its own panel with its own icon chip and title colour (no side band, owner) (ADR-071), so it is plain which span an
   // item sits under; Overdue is red, Today the signal red-orange, Tomorrow blue, This week violet, Later grey
   const panel = (b: Bucket, title: string, body: ReactNode, aside?: ReactNode, count = inBucket(b).length) => {
     const t = SPAN[b];
     return (
-      <Panel list aria-label={title} data-testid={`upcoming-${b}`} className={cn("relative overflow-hidden pl-3", t.panel)}>
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", t.band)} />
+      <Panel list aria-label={title} data-testid={`upcoming-${b}`} className={t.panel}>
         <div className="flex h-11 items-center gap-2.5 px-2">
           <span className={cn("grid h-7 w-7 place-items-center rounded-control", t.chip)}><t.icon size={16} aria-hidden strokeWidth={2.3} /></span>
           <h2 className={cn("text-base font-bold tracking-tight", t.title)}>{title}</h2>
@@ -320,37 +319,45 @@ export default function UpcomingView() {
   const subTitle = (day: string) => (
     <h3 className="text-sm font-semibold text-ink">{dayLong(day)}
       <span className="tabular ml-2 font-mono font-normal text-muted">{monthDay(day)}</span></h3>);
-  // the Later days grouped: a month of this year ("2026-12"), or a whole later year ("2027")
-  const foldOf = (day: string) => (day.slice(0, 4) > today.slice(0, 4) ? day.slice(0, 4) : day.slice(0, 7));
-  const laterFolds = laterDays.reduce<{ key: string; days: string[] }[]>((acc, d) => {
-    const k = foldOf(d);
+  // the Later days grouped (owner): this year's months as folds; each later year one fold that opens to its months,
+  // and a month opens to its days. The first fold is open, the rest closed; a filter, the focused row or a quick add opens
+  // the folds around it.
+  type Fold = { key: string; days: string[] };
+  const groupBy = (days: string[], keyOf: (d: string) => string) => days.reduce<Fold[]>((acc, d) => {
+    const k = keyOf(d);
     if (acc.at(-1)?.key === k) acc.at(-1)!.days.push(d); else acc.push({ key: k, days: [d] });
     return acc;
   }, []);
+  const thisYear = today.slice(0, 4);
+  const laterFolds = groupBy(laterDays, (d) => (d.slice(0, 4) > thisYear ? d.slice(0, 4) : d.slice(0, 7)));
   const focusDay = rows.find((x) => x.key === focusKey)?.day;
-  const foldOpen = (k: string, i: number) => folds[k] ?? (i === 0 || filtering || (focusDay != null && foldOf(focusDay) === k)
-    || (adding != null && foldOf(adding) === k));
-  const foldName = (k: string) => (k.length === 4 ? k
-    : new Date(`${k}-01T12:00:00`).toLocaleDateString([], { month: "long" }));
+  const holds = (k: string, d: string | null | undefined) => d != null && d.startsWith(k);
+  const foldOpen = (k: string, first: boolean) => folds[k] ?? (first || filtering || holds(k, focusDay) || holds(k, adding));
+  const monthName = (k: string) => new Date(`${k}-01T12:00:00`).toLocaleDateString([], { month: "long" });
+  const fold = (f: Fold, first: boolean, label: string, body: () => ReactNode, sub = false) => {
+    const open = foldOpen(f.key, first);
+    const items = filtered.filter((x) => x.bucket === "later" && f.days.includes(x.day));
+    const kinds = [0, 1, 2, 3, 4].map((k) => ({ k, n: items.filter((x) => x.item.kind === k).length })).filter((x) => x.n > 0);
+    return (
+      <div key={f.key} data-testid="upcoming-fold" data-fold={f.key}>
+        <button type="button" aria-expanded={open} onClick={() => setFolds((o) => ({ ...o, [f.key]: !open }))}
+          className={cn("flex w-full cursor-pointer items-center gap-2 rounded-row px-2 text-left hover:bg-paper-2", sub ? "h-9" : "h-10")}>
+          <ChevronRight size={16} aria-hidden className={cn("shrink-0 text-muted transition-transform", open && "rotate-90")} />
+          <span className={cn("text-ink", sub ? "text-sm font-semibold" : "text-sm font-bold")}>{label}</span>
+          <span className="tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{items.length}</span>
+          {!open && <span className="ml-auto flex items-center gap-2.5">{kinds.map(({ k, n }) => (
+            <span key={k} className="tabular flex items-center gap-1 text-xs font-semibold text-ink-2">
+              <KindIcon kind={PILL_OF_KIND[k] ?? "task"} size={15} />{n}</span>))}</span>}
+        </button>
+        {open && <div className="pl-3">{body()}</div>}
+      </div>);
+  };
+  const monthBody = (f: Fold) => () => f.days.map((d) => daySection(d, { title: subTitle(d), compact: true }));
   const laterBody = (
-    <div className="space-y-1">{laterFolds.map((f, i) => {
-      const open = foldOpen(f.key, i);
-      const items = filtered.filter((x) => x.bucket === "later" && f.days.includes(x.day));
-      const kinds = [0, 1, 2, 3, 4].map((k) => ({ k, n: items.filter((x) => x.item.kind === k).length })).filter((x) => x.n > 0);
-      return (
-        <div key={f.key} data-testid="upcoming-fold" data-fold={f.key}>
-          <button type="button" aria-expanded={open} onClick={() => setFolds((o) => ({ ...o, [f.key]: !open }))}
-            className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-row px-2 text-left hover:bg-paper-2">
-            <ChevronRight size={16} aria-hidden className={cn("shrink-0 text-muted transition-transform", open && "rotate-90")} />
-            <span className="text-sm font-bold text-ink">{foldName(f.key)}</span>
-            <span className="tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{items.length}</span>
-            {!open && <span className="ml-auto flex items-center gap-2.5">{kinds.map(({ k, n }) => (
-              <span key={k} className="tabular flex items-center gap-1 text-xs font-semibold text-ink-2">
-                <KindIcon kind={PILL_OF_KIND[k] ?? "task"} size={15} />{n}</span>))}</span>}
-          </button>
-          {open && <div className="pl-3">{f.days.map((d) => daySection(d, { title: subTitle(d), compact: true }))}</div>}
-        </div>);
-    })}</div>
+    <div className="space-y-1">{laterFolds.map((f, i) => f.key.length === 4
+      ? fold(f, i === 0, f.key, () => <div className="space-y-0.5">{groupBy(f.days, (d) => d.slice(0, 7))
+          .map((m, j) => fold(m, i === 0 && j === 0, monthName(m.key), monthBody(m), true))}</div>)
+      : fold(f, i === 0, monthName(f.key), monthBody(f)))}</div>
   );
   const kindTabs = [{ value: "all", label: "All", count: rows.length },
     ...kindCounts.map((n, k) => ({ value: String(k), label: KIND_LABEL[k], count: n })).filter((t) => t.count > 0)];
@@ -465,12 +472,12 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
   );
 }
 
-const SPAN: Record<Bucket, { icon: LucideIcon; band: string; chip: string; title: string; panel?: string; note?: string }> = {
-  overdue: { icon: TriangleAlert, band: "bg-danger", chip: "bg-danger-soft text-danger", title: "text-danger", note: "no guilt: move it on or let it go" },
-  today: { icon: Sun, band: "bg-grad-live", chip: "bg-today-soft text-today", title: "text-today" },
-  tomorrow: { icon: Sunrise, band: "bg-kind-event", chip: "bg-tint-event text-tint-event-ink", title: "text-ink" },
-  week: { icon: CalendarRange, band: "bg-kind-meeting", chip: "bg-kind-meeting-soft text-kind-meeting-ink", title: "text-ink", note: "to Sunday" },
-  later: { icon: Hourglass, band: "bg-line-strong", chip: "bg-paper-2 text-ink-2", title: "text-ink" },
+const SPAN: Record<Bucket, { icon: LucideIcon; chip: string; title: string; panel?: string; note?: string }> = {
+  overdue: { icon: TriangleAlert, chip: "bg-danger-soft text-danger", title: "text-danger", note: "no guilt: move it on or let it go" },
+  today: { icon: Sun, chip: "bg-today-soft text-today", title: "text-today" },
+  tomorrow: { icon: Sunrise, chip: "bg-tint-event text-tint-event-ink", title: "text-ink" },
+  week: { icon: CalendarRange, chip: "bg-kind-meeting-soft text-kind-meeting-ink", title: "text-ink", note: "to Sunday" },
+  later: { icon: Hourglass, chip: "bg-paper-2 text-ink-2", title: "text-ink" },
 };
 
 /* The next thing due (ADR-071): the page's focal point even when nothing is hovered. Its time is the hero readout, a
