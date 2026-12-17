@@ -401,3 +401,22 @@ export interface KokoroStatus {
   voices: string[]; default: string; size_mb: number; loaded: boolean;
 }
 export interface VoicesInfo { piper: string[]; kokoro: KokoroStatus }
+
+/** One row of the Plan tab's backlog (host review/plan.py, ADR-072). key: task:<id> | reminder:<id> | parked:<id> |
+ *  action:<meeting>:<index>. state: overdue, parked, to_decide (a meeting item), not_for_me, planned, done. */
+export interface PlanItem {
+  key: string; type: "task" | "reminder" | "parked" | "action"; id: string; title: string;
+  created: string | null; age_days: number; date: string | null; hhmm: string;
+  state: "overdue" | "parked" | "to_decide" | "not_for_me" | "planned" | "done";
+  accepted: boolean; important: boolean; owner: string | null; mine: boolean;
+  source: { kind: string; label: string; meeting_id?: string };
+  meeting_id?: string; index?: number; note?: string;
+}
+export interface PlanBacklog {
+  today: string; week_start: string; next_week: string; scope: "week" | "14d" | "all";
+  items: PlanItem[]; counts: Record<string, number>;
+}
+export interface PlanBurn {
+  days: { date: string; added: number; finished: number }[];
+  week: { added: number; finished: number }; open: number; oldest_days: number;
+}

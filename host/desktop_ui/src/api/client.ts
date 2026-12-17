@@ -197,6 +197,11 @@ export const api = {
   meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
   /** item id -> the meeting it came from (ADR-071): every list shows a clickable pill naming it. */
+  /** The Plan tab (ADR-072): everything without a day, added vs finished, and putting a row on a day. */
+  planBacklog: (scope: "week" | "14d" | "all" = "week") => req<import("./types").PlanBacklog>("GET", `/plan/backlog?scope=${scope}`),
+  planBurn: (days = 14) => req<import("./types").PlanBurn>("GET", `/plan/burn?days=${days}`),
+  planSchedule: (key: string, date: string, time?: string) =>
+    req<{ type: string; id: string }>("POST", "/plan/schedule", { key, date, ...(time ? { time } : {}) }),
   meetingSources: () => req<{ items: Record<string, { meeting_id: string; title: string; kind: string }> }>("GET", "/meetings/sources"),
   syncVault: () => req<{ written: number }>("POST", "/meetings/vault/sync"),
   cleanTranscripts: () => req<{ lines_changed: number; lines_removed: number }>("POST", "/meetings/clean-transcripts"),

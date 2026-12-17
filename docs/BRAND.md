@@ -110,7 +110,7 @@ Motion stops when reduced motion is asked for and while the window is in the bac
   **coloured kind icon** alone, at the very start of the row (`KindIcon`: task check-square green, reminder bell
   pink, alarm clock amber, event calendar blue, meeting item people violet); no kind pill, no kind word (the word is
   the icon's tooltip and screen-reader name). The tick box closes the row in its own column after the time
-  (`ListRow tick`), coloured by kind; rows that cannot be ticked keep the column empty, so everything lines up. Important = a red flag icon (ADR-071 amended, replaces D8). Same on Review and in a meeting's action items (made into a task
+  (`ListRow tick`), coloured by kind; rows that cannot be ticked keep the column empty, so everything lines up. Important = a red flag icon (ADR-071 amended, replaces D8). Same on Plan and in a meeting's action items (made into a task
   or reminder = its icon). Pane toolbars stay on one row: in a narrow pane the menu words drop to icons (container
   queries), still read out.
 - **Meeting source pill (a standing rule, ADR-071):** every item whose source is a meeting (a task, reminder or
@@ -166,7 +166,7 @@ dark mode uses `#ff6a1f` with near-black text. Delete is always a grey key that 
 
 ## 6. The shell (`components/AppShell.tsx`)
 
-- **Rail:** 64 px of icons (Today, Upcoming, Calendar, Notes, Tasks, Reminders, Brain Dump, Focus, Review, Meetings,
+- **Rail:** 64 px of icons (Today, Upcoming, Calendar, Notes, Tasks, Reminders, Brain Dump, Focus, Plan, Meetings,
   Alarms), the current one with the selected style; at its foot the side-panel pin, PIP device (with its link dot:
   green linked, grey standalone, red service offline), Settings, light/dark and the shortcut card. Ctrl+B or the pin
   widens it to 232 px with labels and a folded **Pinned and recent** list (D1).
@@ -210,7 +210,7 @@ rail lists them.
   `Segmented`; the Parsed plan panel appears only while planning or with a plan.
 - **Notices:** the meeting recording notice is a dark capsule in both themes: a live dot, "Recording a meeting / On
   PIP · hold KEY to stop", a small level meter, the time at 22 px and **Open**.
-- **Focus, Review, PIP device, Settings, folders:** top bar title; one primary at most (Settings has none).
+- **Focus, Plan, PIP device, Settings, folders:** top bar title; one primary at most (Settings has none).
 
 ## 9. Light and dark
 

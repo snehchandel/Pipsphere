@@ -20,7 +20,7 @@ from e2e_updates import updates_settings  # noqa: E402
 
 OUT = ROOT / "artifacts/desktop"
 VIEWS = [("today", "/"), ("upcoming", "/upcoming"), ("calendar", "/calendar"), ("notes", "/notes"),
-         ("tasks", "/tasks"), ("reminders", "/reminders"), ("voice", "/voice"), ("focus", "/focus"), ("review", "/review"),
+         ("tasks", "/tasks"), ("reminders", "/reminders"), ("voice", "/voice"), ("focus", "/focus"), ("plan", "/plan"),
          ("meetings", "/meetings"), ("meeting_chat", "/meetings/ask"), ("alarms", "/alarms"), ("device", "/device"), ("settings", "/settings")]
 VIEWPORTS = [(1440, 900), (900, 700)]
 DUMP = "Finish Q3 report, also remind me to call dentist, and set alarm for 3pm"
@@ -524,12 +524,10 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
 
 def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     """A 2-minute starter on the Focus timer and a parked thought for the inbox, both through the API (Just start only
-    shows before a task begins), then Review: progress
-    without streaks, the weekly review (parked inbox emptied, an intention saved) and the end-of-day shutdown (where
-    I left off + tomorrow's first thing with its time, nothing carried over)."""
+    shows before a task begins), then Plan: the pace without streaks, a parked note let go and another put on
+    tomorrow with the Tomorrow key (it becomes a task in tomorrow's lane)."""
     task = stack.state()["active_task"]
     assert task, "a task is in focus"
-    tid = task["id"]
     page.goto(base + "/focus")
     stack.http.post("/api/v1/review/unstick/starter", json={})
     def on_timer() -> str:  # the step on the timer ("" while the click is still on its way)
@@ -544,42 +542,25 @@ def review_rituals(page: Page, stack: Stack, base: str) -> list[str]:
     page.screenshot(path=str(OUT / "1440x900/focus_starter.png"), full_page=True)
     stack.http.post(f"/api/v1/steps/{cur['id']}/complete")  # the starter is done: a finished step for Progress
 
-    page.goto(base + "/review?tab=progress")
-    words = page.locator("#progress-words")
-    words.wait_for()
-    assert not any(w in words.inner_text().lower() for w in ("streak", "missed", "broke"))
-    assert stack.http.get("/api/v1/review/stats").json()["week"]["steps"] >= 1
-    page.screenshot(path=str(OUT / "1440x900/review_progress.png"), full_page=True)
-
-    page.goto(base + "/review?tab=week")
-    page.get_by_role("button", name="Let go of Look up train times").click()
-    stack.wait(lambda: all(p["title"] != "Look up train times" for p in stack.state()["parked"]), 5, "inbox decision")
-    page.get_by_label("Intention 1").fill("Ship the report draft")
-    page.get_by_role("button", name="Finish the review").click()
-    page.get_by_text("Weekly review done", exact=False).first.wait_for()
-    rec = stack.http.get("/api/v1/review/weekly").json()["record"]
-    assert rec and rec["intentions"] == ["Ship the report draft"]
-    page.screenshot(path=str(OUT / "1440x900/review_week.png"), full_page=True)
-
-    page.goto(base + "/review")
-    page.fill("#left-off", "Totals half checked")
-    box = page.get_by_label("Move whatever is still open to tomorrow when I shut down")
-    if box.count() and box.is_checked():
-        box.uncheck()  # keep today's items where they are for the views checked afterwards
-    page.get_by_label("First thing tomorrow", exact=True).fill("Open the report draft")
-    page.get_by_label("Start time tomorrow").fill("09:30")
-    page.get_by_role("button", name="Shut down for today").click()
-    page.get_by_text("Shutdown complete", exact=False).first.wait_for()
-    f = stack.http.get("/api/v1/review/shutdown").json()
-    assert f["record"]["left_off"] == "Totals half checked"
-    first = next(i for i in f["tomorrow_items"] if i["title"] == "Open the report draft")
-    assert first["hhmm"] == "09:30" and stack.state()["timer"]["state"] != "RUNNING"
-    assert stack.state()["active_task"]["id"] == tid  # nothing carried over
-    page.screenshot(path=str(OUT / "1440x900/review_shutdown.png"), full_page=True)
-    stack.http.delete(f"/api/v1/tasks/{first['id']}")
+    page.goto(base + "/plan")  # Plan (ADR-072): the pace, everything without a day, the week's lanes
+    page.get_by_test_id("plan-pace").wait_for()
+    assert not any(w in page.get_by_test_id("plan-pace").inner_text().lower() for w in ("streak", "missed", "broke"))
+    gone = page.locator('[data-testid="plan-row"]', has_text="Look up train times")
+    gone.hover()  # a row's keys show on hover
+    gone.get_by_role("button", name="Let go of Look up train times").click()
+    stack.wait(lambda: all(p["title"] != "Look up train times" for p in stack.state()["parked"]), 5, "parked note let go")
+    stack.http.post("/api/v1/review/unstick/capture", json={"text": "Phone the plumber"})
+    row = page.locator('[data-testid="plan-row"]', has_text="Phone the plumber")
+    row.hover()
+    row.get_by_role("button", name="Plan Phone the plumber for tomorrow").click()
+    tomorrow = page.locator('[data-testid="plan-lane"]').nth(1)
+    tomorrow.get_by_text("Phone the plumber").wait_for()
+    made = next(t for t in stack.http.get("/api/v1/tasks").json() if t["title"] == "Phone the plumber")
+    assert made["target_date"] == tomorrow.get_attribute("data-day")  # a parked note became a task on that day
+    page.screenshot(path=str(OUT / "1440x900/plan.png"), full_page=True)
+    stack.http.delete(f"/api/v1/tasks/{made['id']}")
     return ["focus: Just start: 2 min offered before the task begins, hidden after; 2-minute starter on the timer",
-            ("review: progress without streaks, weekly review (parked inbox emptied, intention saved), "
-             "shutdown (left-off note, tomorrow 09:30 first thing, timer paused, nothing carried over)")]
+            "plan: pace without streaks, a parked note let go, another planned for tomorrow from the backlog"]
 
 
 def upcoming_empty(page: Page, base: str) -> None:

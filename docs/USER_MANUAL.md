@@ -208,6 +208,13 @@ PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows 
   day's items (a long day scrolls inside the list) and *Add on this day*. On a narrow window the panel sits under the
   grid and the editor floats at the bottom of the screen instead. Alarms are edited on the Alarms page.
 - **Brain Dump:** review and edit a plan before saving it.
+- **Plan:** give waiting items a day. At the top, **Pace** compares what came in with what got done each day for
+  two weeks. **Needs a day** lists overdue tasks and reminders, parked notes and action items from this week's
+  meetings (yours and other people's; pick *2 weeks* or *All* for older meetings). Each row shows where it came from
+  and how long it has waited; sort by **Oldest first** or **Priority**, and tick **Accepted**, **Other people's** or
+  **Declined and done** to show or hide those. Hover a row and press **Tomorrow**, or pick a day this week or
+  **Next week** from the calendar key, or **drag** it onto a day in **This week** on the right. Change a time right in
+  the lane; drag an item between lanes to move it.
 - **Notes:** pages you write like a document. Type **/** at the start of a line for a menu of blocks (headings,
   to-do, bullet and numbered lists, quote, callout, divider, code, toggle), or type the Markdown yourself: `# ` a
   heading, `- ` a bullet, `[] ` a to-do, `> ` a quote, `---` a divider. **Ctrl+B / I / E / K** make the selection

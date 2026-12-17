@@ -116,6 +116,8 @@ class TaskRepo:
             sets["block_min"] = None  # 0 = back to the length of the open steps
         if not sets:
             return self.db.one("SELECT 1 FROM tasks WHERE id=?", (tid,)) is not None
+        if "status" in sets:  # when it was finished (Plan's added-vs-finished chart); reopening clears it
+            sets["completed_at"] = utcnow() if sets["status"] == "COMPLETED" else None
         cols = ", ".join(f"{k}=?" for k in sets)
         with self.db.tx() as c:
             cur = c.execute(f"UPDATE tasks SET {cols}, revision=revision+1, updated_at=? WHERE id=?",
@@ -274,6 +276,8 @@ class TaskRepo:
                 sets[k] = None  # "" clears it
         if not sets:
             return False
+        if "done" in sets:
+            sets["done_at"] = utcnow() if sets["done"] else None
         with self.db.tx() as c:
             return c.execute(f"UPDATE reminders SET {', '.join(f'{k}=?' for k in sets)} WHERE id=?",
                              (*sets.values(), rid)).rowcount == 1

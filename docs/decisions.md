@@ -1523,3 +1523,30 @@ often the small model reports changes that were only discussed (the check pass i
   when it differs from the step (a reminder put in focus became a one-step task with the same name, so it read
   twice). Upcoming's Later panel folds by month this year and by year after. A menu's destructive choice (Delete
   page) is the filled red key.
+
+## ADR-072 — Plan replaces Review: give every waiting item a day
+- **Why:** items pile up under Overdue and Parked and in meetings' action items, and nothing helped put them on a
+  day. Review's parts did not serve planning: *What you got done* repeated Today, the shutdown form (*Close the
+  loop*) and *Up to three intentions* were filled in and never used, and *days with progress* said nothing useful.
+  The owner kept only the look-back chart, as a measure of how fast items are cleared.
+- **Choice:** the tab is **Plan** (`/plan`; `/review` redirects). Three parts:
+  - **Pace:** what came in against what got done per day for 14 days (paired bars), with *came in this week*,
+    *finished this week*, *waiting for a day* and *oldest waiting*. Finished dates are recorded from now on
+    (migration 025: `tasks.completed_at`, `reminders.done_at`; finished tasks are back-filled from `updated_at`).
+  - **Needs a day:** overdue tasks and reminders, parked notes, and action items from meetings in the chosen range
+    (this week, 2 weeks, all), whether they are the owner's or someone else's, undecided or already accepted. Each
+    row shows its kind icon, where it came from (the meeting pill, or Brain dump / Voice / Typed), when it was
+    made and how long it has waited, and its state (to decide, planned, not for me). Filters: Overdue / Parked /
+    From meetings. Toggles: accepted items (off by default), other people's items, declined and done. Sort by
+    oldest first or by priority (important, then overdue, then meeting items to decide). Keys: **Tomorrow** (the
+    lit key), a day menu with the rest of this week plus **Next week** (its Monday, to replan when that week
+    comes), and *Not for me* / *Let go*.
+  - **This week:** one lane for each day left this week plus Next week. Drag a row from the list, or move one lane
+    item to another lane. Times of tasks and reminders can be changed in the lane.
+- **Host:** `review/plan.py` + `GET /api/v1/plan/backlog?scope=`, `GET /api/v1/plan/burn?days=`,
+  `POST /api/v1/plan/schedule {key, date, time?}`. Keys are `task:<id>`, `reminder:<id>`, `parked:<id>` and
+  `action:<meeting>:<index>`. A parked note becomes a task on that day; a meeting item becomes a task the way
+  Convert does. These routes are not open to connected apps' keys.
+- **Removed:** the Review tabs (shut down today, weekly review, progress). The `/api/v1/review/*` routes stay
+  (Focus uses the 2-minute starter).
+

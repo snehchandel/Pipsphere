@@ -1,6 +1,6 @@
 import ChatView from "./views/ChatView";
 import { useEffect, useState } from "react";
-import { Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api/client";
 import { useLive, usePip } from "./api/live";
 import { AppShell, navFor } from "./components/AppShell";
@@ -15,7 +15,7 @@ import NotesView from "./views/NotesView";
 import SettingsView from "./views/SettingsView";
 import TasksView from "./views/TasksView";
 import RemindersView from "./views/RemindersView";
-import ReviewView from "./views/ReviewView";
+import PlanView from "./views/PlanView";
 import FolderView from "./views/FolderView";
 import TodayView from "./views/TodayView";
 import UpcomingView from "./views/UpcomingView";
@@ -84,7 +84,8 @@ export default function App() {
         <Route path="/folders/:id" element={<FolderView />} />
         <Route path="/voice" element={<VoiceView />} />
         <Route path="/focus" element={<FocusView />} />
-        <Route path="/review" element={<ReviewView />} />
+        <Route path="/plan" element={<PlanView />} />
+        <Route path="/review" element={<Navigate to="/plan" replace />} />
         <Route path="/meetings" element={<MeetingsView />} />
         <Route path="/meetings/ask" element={<MeetingChatView />} />
         <Route path="/meetings/ask/:id" element={<MeetingChatView />} />

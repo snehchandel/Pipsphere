@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, CalendarDays, Check, ChevronDown, ChevronRight, Cpu, Crosshair, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, Star, Sun, Sunrise, Users, X } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, CalendarRange, Check, ChevronDown, ChevronRight, Cpu, Crosshair, House, Keyboard, ListTodo, MessagesSquare, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Search, Settings, Star, Sun, Sunrise, Users, X } from "lucide-react";
 import { createContext, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -28,7 +28,7 @@ export const NAV = [
   { to: "/reminders", label: "Reminders", icon: Bell },
   { to: "/voice", label: "Brain Dump", icon: Mic },
   { to: "/focus", label: "Focus", icon: Crosshair },
-  { to: "/review", label: "Review", icon: NotebookTabs },
+  { to: "/plan", label: "Plan", icon: CalendarRange },
   { to: "/meetings", label: "Meetings", icon: Users },
   { to: "/alarms", label: "Alarms", icon: AlarmClock },
   { to: "/device", label: "PIP device", icon: Cpu, pip: true, tool: true },
