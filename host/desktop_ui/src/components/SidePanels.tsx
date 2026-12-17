@@ -185,8 +185,8 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
             const drag = movable(r) && !r.done;
             const icon = ICON[r.kind];
             const Icon = icon?.icon;
-            const check = Icon
-              ? <span className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center", icon.cls)} title={r.kind === "meeting" ? "Meeting item to decide" : r.kind === "event" ? "Event" : "Alarm"}><Icon size={18} aria-hidden /></span>
+            const check = <KindIcon kind={r.kind} label={r.kind === "meeting" ? "Meeting item to decide" : undefined} />;
+            const tick = Icon ? null
               : <KindCheck size={18} kind={r.kind === "reminder" ? "reminder" : "task"} checked={r.done} important={r.important}
                   disabled={inFocus && !r.done} label={r.done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
                   onChange={() => void run(() => (r.done ? reopenRow(r, day) : finishRow(r, day)))} />;
@@ -195,15 +195,14 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
                 onDragStart={drag ? (e) => startDrag(e, { kind: r.kind as Dragged["kind"], id: r.id, from: day }) : undefined}
                 data-testid="agenda-row" lit={firstOpen === r || inFocus}
                 className={cn(drag && "cursor-grab active:cursor-grabbing")}
-                check={check} done={r.done} onOpen={() => edit(r)} titleText={`${r.title} · open in ${homeOf(r.kind)}`}
+                check={check} tick={tick} done={r.done} onOpen={() => edit(r)} titleText={`${r.title} · open in ${homeOf(r.kind)}`}
                 title={<>{r.title}{r.owner && <span className="ml-1.5 text-xs font-normal text-muted">{r.owner}'s</span>}</>}
                 icons={[
                   r.important && { icon: Flag, label: "Important", tone: "today" as const },
                   r.recurring && { icon: Repeat, label: "Repeats" },
                   inFocus && { icon: Crosshair, label: "In focus", tone: "today" as const },
                 ]}
-                pills={<><MeetingPill id={r.id} meeting={r.kind === "meeting" && r.meetingId ? { id: r.meetingId, title: r.meeting ?? "Meeting" } : null} />
-                  <KindIcon kind={r.kind} label={r.kind === "meeting" ? "Meeting item to decide" : undefined} /></>}
+                pills={<MeetingPill id={r.id} meeting={r.kind === "meeting" && r.meetingId ? { id: r.meetingId, title: r.meeting ?? "Meeting" } : null} />}
                 time={r.when || (r.kind === "task" || r.kind === "reminder" ? "" : undefined)}
                 actions={!r.done ? <>
                   {movable(r) && <>

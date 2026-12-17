@@ -1,4 +1,4 @@
-import { AlarmClock, ArrowRight, CalendarArrowDown, CalendarClock, CalendarDays, CalendarPlus, CalendarRange, ChevronRight, Clock, Flag, Hourglass, Play, Plus, Repeat, Search, Sun, Sunrise, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import { ArrowRight, CalendarArrowDown, CalendarClock, CalendarDays, CalendarPlus, CalendarRange, ChevronRight, Clock, Flag, Hourglass, Play, Plus, Repeat, Search, Sun, Sunrise, Trash2, TriangleAlert, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
@@ -430,11 +430,11 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
   const note = snippet(item.note);
   const important = item.kind === 0 && (item.priority ?? 0) > 0;
   const when = [r.bucket === "overdue" && r.day ? monthDay(r.day) : "", clock(item.hhmm)].filter(Boolean).join(" ");
-  const Icon = item.kind === 2 ? AlarmClock : item.kind === 3 ? Users : CalendarDays;
-  const check = tickable(item)
+  const check = <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} label={item.kind === 3 ? "Meeting item to decide" : undefined} />;
+  const tick = tickable(item)
     ? <KindCheck kind={item.kind === 1 ? "reminder" : "task"} checked={!!item.done} important={important}
         label={item.done ? `Mark ${item.title} not done` : `Mark ${item.title} done`} onChange={() => void finish(r)} />
-    : <Icon size={18} aria-hidden className={cn("shrink-0", item.kind === 2 ? "text-kind-alarm" : item.kind === 4 ? "text-kind-event" : "text-kind-meeting")} />;
+    : null;
   return (
     <ListRow data-row={r.key} data-testid="upcoming-row" tabIndex={focusKey === r.key ? 0 : -1}
       aria-label={`${item.title}${when ? `, ${when}` : ""}`} lit={lit}
@@ -444,10 +444,9 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
         e.dataTransfer.effectAllowed = "move";
       } : undefined}
       className={cn("outline-none focus-visible:bg-paper-2 focus-visible:ring-1 focus-visible:ring-accent", drag && "cursor-grab active:cursor-grabbing")}
-      check={check} onOpen={() => open(r)} titleText={`${item.title}${item.note ? `\n${item.note}` : ""} · open in ${homeOf(item.kind)}`}
+      check={check} tick={tick} onOpen={() => open(r)} titleText={`${item.title}${item.note ? `\n${item.note}` : ""} · open in ${homeOf(item.kind)}`}
       title={<>{item.title}{note && <span className="ml-2 text-xs font-normal text-muted">{note}</span>}</>}
-      pills={<><MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />
-        <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} label={item.kind === 3 ? "Meeting item to decide" : undefined} /></>}
+      pills={<MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />}
       tags={item.tags?.map((t) => t.name)}
       icons={[important && { icon: Flag, label: "Important", tone: "today" as const }, item.recurring && { icon: Repeat, label: "Repeats" },
         item.kind === 4 && !!item.source && { icon: CalendarDays, label: `From ${item.source}` }]}

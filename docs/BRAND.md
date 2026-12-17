@@ -107,10 +107,10 @@ Motion stops when reduced motion is asked for and while the window is in the bac
   alarm shows its clock, a meeting item its people icon, an event its calendar icon. Each kind also has one strong
   mark colour (`kind-task` green, `kind-reminder` pink, `kind-alarm` amber, `kind-event` blue, `kind-meeting`
   violet) for dots, pill icons and the date-strip bars. Every row in a list shows what it is by its
-  **coloured kind icon** alone, in one column at the right (`KindIcon`: task check-square green, reminder bell pink,
-  alarm clock amber, event calendar blue, meeting item people violet); no kind pill, no kind word (the word is the
-  icon's tooltip and screen-reader name). The tick box is coloured by kind too, but it is the control, not the
-  marker. Important = a red flag icon (ADR-071 amended, replaces D8). Same on Review and in a meeting's action items (made into a task
+  **coloured kind icon** alone, at the very start of the row (`KindIcon`: task check-square green, reminder bell
+  pink, alarm clock amber, event calendar blue, meeting item people violet); no kind pill, no kind word (the word is
+  the icon's tooltip and screen-reader name). The tick box closes the row in its own column after the time
+  (`ListRow tick`), coloured by kind; rows that cannot be ticked keep the column empty, so everything lines up. Important = a red flag icon (ADR-071 amended, replaces D8). Same on Review and in a meeting's action items (made into a task
   or reminder = its icon). Pane toolbars stay on one row: in a narrow pane the menu words drop to icons (container
   queries), still read out.
 - **Meeting source pill (a standing rule, ADR-071):** every item whose source is a meeting (a task, reminder or
@@ -151,7 +151,7 @@ dark mode uses `#ff6a1f` with near-black text. Delete is always a grey key that 
 |---|---|---|
 | `TopBar` | `shell.tsx` | Every view's one bar: title + muted meta (count or date), optional `tabs`, then ghost actions and the one `primary`. Portaled into the shell's 40 px header. |
 | `Panel`, `PanelHeader` | `shell.tsx` | The one surface (`list` for 8 px padding). Header: optional fold chevron, uppercase title, mono count, note, ghost actions. |
-| `ListRow`, `RowAction` | `listrow.tsx` | 44 px row: check or icon, title, inline note, `pills` (meeting source + `KindIcon`), tags, hover actions beside (never over) the time, icon columns, mono time, `lit`. `RowAction primary` = the lit key (§3.4). |
+| `ListRow`, `RowAction` | `listrow.tsx` | 44 px row: check or icon, title, inline note, `check` = `KindIcon`, `pills` (meeting source), `tick` = the tick box after the time, tags, hover actions beside (never over) the time, icon columns, mono time, `lit`. `RowAction primary` = the lit key (§3.4). |
 | `Tabs` | `controls.tsx` | Views of the same content (List / Board / Table, kind filters). Selected = accent-soft + 2 px underline. Ctrl+Tab with `hotkeys`. |
 | `Segmented` | `controls.tsx` | A choice inside a form (destination, repeat). Same selected style. |
 | `Button` | `button.tsx` | `primary` (G1, one per view), `secondary` (soft fill), `outline`, `ghost`, `danger`. Heights 28/32/36. |

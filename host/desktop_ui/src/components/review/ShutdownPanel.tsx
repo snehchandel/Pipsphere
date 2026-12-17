@@ -34,11 +34,11 @@ function OpenRow({ item, today, tomorrow, onDone }: { item: ReviewItem; today: s
   };
   return (
     <li className="group flex flex-wrap items-center gap-2 rounded-control px-2 py-1.5 hover:bg-paper-2">
+      <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} label={item.kind === 3 ? "Meeting item to decide" : KIND[item.kind]} />
       <span className="tabular w-12 shrink-0 text-sm font-semibold text-muted">{item.hhmm || "any"}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={item.title}>{item.title}</span>
       {item.overdue && item.date && <span className="shrink-0 text-xs text-muted">from {dayName(item.date)}</span>}
       <MeetingPill id={item.id} className="max-w-[12rem] shrink-0" />
-      <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} label={item.kind === 3 ? "Meeting item to decide" : KIND[item.kind]} />
       <span className="flex shrink-0 gap-1">
         {!item.recurring && <Button size="sm" variant="ghost" aria-label={`Move ${item.title} to tomorrow`}
           onClick={() => void act("tomorrow")}><ArrowRight size={16} aria-hidden /> Tomorrow</Button>}
@@ -160,10 +160,10 @@ export function ShutdownPanel() {
             <ul className="space-y-0.5">
               {f.tomorrow_items.map((i) => (
                 <li key={i.id + i.hhmm} className="flex items-center gap-3 rounded-control px-2 py-1.5 hover:bg-paper-2">
+                  <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : KIND[i.kind]} />
                   <span className="tabular w-12 shrink-0 text-sm font-semibold text-muted">{i.hhmm || "any"}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={i.title}>{i.title}</span>
                   <MeetingPill id={i.id} className="max-w-[12rem] shrink-0" />
-      <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : KIND[i.kind]} />
                 </li>))}
             </ul>)}
         </Card>

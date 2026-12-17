@@ -119,10 +119,10 @@ export function WeeklyReview() {
                   <ul className="space-y-0.5">
                     {d.items.slice(0, 5).map((i) => (
                       <li key={i.id + i.hhmm} className="flex items-center gap-3 rounded-control px-2 py-1 hover:bg-paper-2">
+                        <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : KIND[i.kind]} />
                         <span className="tabular w-12 shrink-0 text-xs font-semibold text-muted">{i.hhmm || "any"}</span>
                         <span className="min-w-0 flex-1 truncate text-sm text-ink" title={i.title}>{i.title}</span>
                         <MeetingPill id={i.id} className="max-w-[12rem] shrink-0" />
-      <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : KIND[i.kind]} />
                       </li>))}
                     {d.items.length > 5 && <li className="px-2 text-xs text-muted">+{d.items.length - 5} more</li>}
                   </ul>

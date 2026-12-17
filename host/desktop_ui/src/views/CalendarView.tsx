@@ -457,15 +457,15 @@ export default function CalendarView() {
   const side = panelOn || !!creating || !!editing;
   const row = (i: CalItem) => (
     <ListRow key={i.id} selected={picked?.item.id === i.id} done={i.done}
-      check={i.kind === 0 || i.kind === 1
+      check={<KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : undefined} />}
+      tick={i.kind === 0 || i.kind === 1
         ? <KindCheck kind={i.kind === 1 ? "reminder" : "task"} checked={i.done} important={i.kind === 0 && (i.priority ?? 0) > 0}
             label={i.done ? `Mark ${i.title} not done` : `Mark ${i.title} done`} onChange={() => void setDone(i, selected, !i.done)} />
-        : <KindMark item={i} size={18} />}
+        : null}
       title={i.title} titleText={i.note ? `${i.title}\n${i.note}` : i.title}
       onOpen={() => { setCreating(null); setPicked({ item: i, date: selected }); }}
       tags={i.tags?.map((t) => t.name)} icons={[i.recurring && { icon: Repeat, label: "Repeats" }]}
-      pills={<><MeetingPill id={i.id} meeting={i.kind === 3 && i.meeting_id ? { id: i.meeting_id, title: i.meeting ?? "Meeting" } : null} />
-        <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : undefined} /></>}
+      pills={<MeetingPill id={i.id} meeting={i.kind === 3 && i.meeting_id ? { id: i.meeting_id, title: i.meeting ?? "Meeting" } : null} />}
       time={i.hhmm ? formatTime(i.hhmm) : ""}
       actions={i.kind !== 4 ? <IconButton label={`Open ${i.title} in ${homeOf(i.kind)}`} title={`Open in ${homeOf(i.kind)}`}
         onClick={() => nav(hrefOf(i, selected))}><ArrowUpRight size={16} aria-hidden /></IconButton> : undefined} />);

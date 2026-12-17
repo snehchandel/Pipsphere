@@ -77,13 +77,14 @@ function ReminderRow({ r, picked, folder, onOpen, showDay, lit = false }: {
   const srcMeeting = !!sources[r.id];
   return (
     <ListRow data-testid="reminder-row" selected={picked} lit={lit} done={done}
-      check={<KindCheck kind="reminder" checked={done} label={done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
+      check={<KindIcon kind="reminder" />}
+      tick={<KindCheck kind="reminder" checked={done} label={done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
         onChange={() => void run(() => api.patchReminder(r.id, { done: !done }))} />}
       title={<>{r.title}{r.note && <span className="ml-2 text-xs font-normal text-muted">{r.note.split("\n")[0]}</span>}</>}
       titleText={r.note ? `${r.title}\n${r.note}` : r.title} onOpen={onOpen}
       tags={r.tags?.map((t) => t.name)}
       icons={[!!meeting && !srcMeeting && { icon: Users, label: `From the meeting ${meeting}` }, !!folder && { icon: FolderIcon, label: `Folder: ${folder}` }]}
-      pills={<><MeetingPill id={r.id} /><KindIcon kind="reminder" /></>}
+      pills={<MeetingPill id={r.id} />}
       time={`${showDay ? `${shortDay(localDate(r.due_utc))} ` : ""}${clock(r.due_utc)}`} timeTone={overdue ? "danger" : undefined}
       actions={!done ? <IconButton label={`Make ${r.title} a task`} title="Make it a task on its day (the reminder is removed)"
         onClick={() => void toTask()}><ListChecks size={16} aria-hidden /></IconButton> : undefined} />

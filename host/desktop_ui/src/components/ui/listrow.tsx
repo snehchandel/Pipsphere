@@ -7,7 +7,8 @@ import { cn } from "../../lib/utils";
 import { Select } from "./controls";
 
 /* The one list row (DESIGN v3 §6, ADR-071), 44 px, one line:
-   [kind checkbox] [title ... truncates] [kind + source pills] [<=2 tags +n] [hover actions] [icon columns] [time]
+   [kind icon] [title ... truncates] [source pill] [<=2 tags +n] [hover actions] [icon columns] [time] [tick box]
+   (owner: the kind icon leads, the tick box closes the row in its own column; `tick={null}` keeps the column empty)
    Actions appear on hover or keyboard focus BESIDE the time, never over it. The row's key action (Focus on a task,
    Snooze on a reminder) is a RowAction with `primary`: the one lit key on the row (BRAND.md §3a, the hardware-key
    rule). The one active row of a view is `lit` (G5). */
@@ -32,9 +33,10 @@ export function RowAction({ icon: Icon, label, text, onClick, primary, tone, dis
 export const ListRow = forwardRef<HTMLLIElement, Omit<HTMLAttributes<HTMLLIElement>, "title"> & {
   check?: ReactNode; title: ReactNode; titleText?: string; onOpen?: () => void; tags?: string[]; icons?: (RowIcon | null | false | undefined | "" | 0)[];
   time?: ReactNode; timeTone?: "danger" | "today" | "muted"; actions?: ReactNode; lit?: boolean; selected?: boolean;
-  done?: boolean; sub?: ReactNode; as?: "li" | "div"; leading?: ReactNode; pills?: ReactNode;
+  done?: boolean; sub?: ReactNode; as?: "li" | "div"; leading?: ReactNode; pills?: ReactNode; tick?: ReactNode;
 }>(function ListRow({ check, title, titleText, onOpen, tags, icons, time, timeTone, actions, lit, selected, done, sub,
-  className, leading, pills, ...p }, ref) {
+  className, leading, pills, tick, ...p }, ref) {
+  const hasTick = tick !== undefined;
   const shownTags = (tags ?? []).slice(0, 2);
   const more = (tags?.length ?? 0) - shownTags.length;
   const ic = (icons ?? []).filter(Boolean) as RowIcon[];
@@ -64,6 +66,7 @@ export const ListRow = forwardRef<HTMLLIElement, Omit<HTMLAttributes<HTMLLIEleme
         </span>}
         {time !== undefined && <span className={cn("tabular min-w-[5.75rem] shrink-0 whitespace-nowrap text-right font-mono text-xs",
           timeTone === "danger" ? "font-semibold text-danger" : timeTone === "today" ? "font-semibold text-today" : "text-muted")}>{time}</span>}
+        {hasTick && <span className="grid w-[18px] shrink-0 place-items-center">{tick}</span>}
       </span>
     </li>
   );

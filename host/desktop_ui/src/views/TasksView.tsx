@@ -205,9 +205,9 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders, lit = false 
     </div>
   );
   return (
-    <ListRow data-testid="task-row" check={<Tick t={t} today={today} run={run} />} title={t.title} titleText={t.note ? `${t.title}\n${t.note}` : t.title}
+    <ListRow data-testid="task-row" check={<KindIcon kind="task" />} tick={<Tick t={t} today={today} run={run} />} title={t.title} titleText={t.note ? `${t.title}\n${t.note}` : t.title}
       onOpen={onOpen} done={done} selected={picked} lit={lit || inFocus} tags={(t.tags ?? []).map((x) => x.name)} icons={icons}
-      pills={<>{t.source === "meeting" ? <SourcePill task={t} /> : <MeetingPill id={t.id} />}<KindIcon kind="task" /></>}
+      pills={t.source === "meeting" ? <SourcePill task={t} /> : <MeetingPill id={t.id} />}
       time={due.text} timeTone={due.late && !done ? "danger" : undefined}
       actions={!done ? <FocusButton t={t} /> : undefined} />
   );

@@ -1517,8 +1517,8 @@ often the small model reports changes that were only discussed (the check pass i
   meeting id, title, kind; from the action items' `ref_id` and tasks stored with source `meeting`; scope
   `meetings:read`); `MeetingPill` reads it through one shared store (`lib/meetingSources.ts`).
 - **Not changed:** data, the gradients G1-G5, one primary per view, undo instead of confirm, the device UI.
-- **Amended (owner, same day):** lists show no kind pills or kind words: each row's kind is its coloured icon in one
-  column at the right (`KindIcon`), the tick box keeps the kind colour; important is a red flag. Today's date in the
+- **Amended (owner, same day):** lists show no kind pills or kind words: each row's kind is its coloured icon at the
+  start of the row (`KindIcon`), the tick box sits in its own column at the end, in the kind colour; important is a red flag. Today's date in the
   strip is red without an underline. The focus card says "In focus" for a one-step task and shows the task name only
   when it differs from the step (a reminder put in focus became a one-step task with the same name, so it read
   twice). Upcoming's Later panel folds by month this year and by year after. A menu's destructive choice (Delete
