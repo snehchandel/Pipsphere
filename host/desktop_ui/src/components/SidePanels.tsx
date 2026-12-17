@@ -1,5 +1,5 @@
 import { AlarmClock, ArrowRight, Bell, CalendarArrowDown, CalendarArrowUp, CalendarDays, ChevronDown, CircleParking, Crosshair,
-  GripVertical, ListPlus, Loader2, Play, Repeat, Sparkles, Trash2, Users, X } from "lucide-react";
+  Flag, GripVertical, ListPlus, Loader2, Play, Repeat, Sparkles, Trash2, Users, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { DragEvent } from "react";
@@ -12,7 +12,7 @@ import { shortTitle, trackPlanning } from "../lib/planning";
 import { cn, todayIso } from "../lib/utils";
 import { IconButton, KindCheck } from "./ui/controls";
 import { ListRow, RowAction } from "./ui/listrow";
-import { MeetingPill, Pill, type PillKind } from "./ui/pill";
+import { KindIcon, MeetingPill } from "./ui/pill";
 import { deleteWithUndo, usePendingDeletes } from "../lib/toast";
 import { Card, Empty } from "./ui/primitives";
 import { PanelHeader } from "./ui/shell";
@@ -49,9 +49,9 @@ function movable(r: Row): r is Row & { kind: "task" | "reminder" | "alarm" } {
 }
 
 const ICON: Partial<Record<KindName, { icon: typeof AlarmClock; cls: string }>> = {
-  alarm: { icon: AlarmClock, cls: "text-tint-alarm-sub" },
-  meeting: { icon: Users, cls: "text-muted" },
-  event: { icon: CalendarDays, cls: "text-tint-event-sub" },
+  alarm: { icon: AlarmClock, cls: "text-kind-alarm" },
+  meeting: { icon: Users, cls: "text-kind-meeting" },
+  event: { icon: CalendarDays, cls: "text-kind-event" },
 };
 
 function meetingName(cue: string | null | undefined): string | undefined {
@@ -186,8 +186,8 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
             const icon = ICON[r.kind];
             const Icon = icon?.icon;
             const check = Icon
-              ? <span className={cn("grid h-4 w-4 shrink-0 place-items-center", icon.cls)} title={r.kind === "meeting" ? "Meeting item to decide" : r.kind === "event" ? "Event" : "Alarm"}><Icon size={18} aria-hidden /></span>
-              : <KindCheck kind={r.kind === "reminder" ? "reminder" : "task"} checked={r.done} important={r.important}
+              ? <span className={cn("grid h-[18px] w-[18px] shrink-0 place-items-center", icon.cls)} title={r.kind === "meeting" ? "Meeting item to decide" : r.kind === "event" ? "Event" : "Alarm"}><Icon size={18} aria-hidden /></span>
+              : <KindCheck size={18} kind={r.kind === "reminder" ? "reminder" : "task"} checked={r.done} important={r.important}
                   disabled={inFocus && !r.done} label={r.done ? `Mark ${r.title} not done` : `Mark ${r.title} done`}
                   onChange={() => void run(() => (r.done ? reopenRow(r, day) : finishRow(r, day)))} />;
             return (
@@ -198,14 +198,12 @@ export function DayPanel({ title, offset = 0, day: dayProp, items, moveTo, moveL
                 check={check} done={r.done} onOpen={() => edit(r)} titleText={`${r.title} · open in ${homeOf(r.kind)}`}
                 title={<>{r.title}{r.owner && <span className="ml-1.5 text-xs font-normal text-muted">{r.owner}'s</span>}</>}
                 icons={[
+                  r.important && { icon: Flag, label: "Important", tone: "today" as const },
                   r.recurring && { icon: Repeat, label: "Repeats" },
                   inFocus && { icon: Crosshair, label: "In focus", tone: "today" as const },
                 ]}
-                pills={<>
-                  <Pill kind={(r.kind === "meeting" ? "meeting" : r.kind) as PillKind}>{r.kind === "meeting" ? "To decide" : undefined}</Pill>
-                  <MeetingPill id={r.id} meeting={r.kind === "meeting" && r.meetingId ? { id: r.meetingId, title: r.meeting ?? "Meeting" } : null} />
-                  {r.important && <Pill kind="important" />}
-                </>}
+                pills={<><MeetingPill id={r.id} meeting={r.kind === "meeting" && r.meetingId ? { id: r.meetingId, title: r.meeting ?? "Meeting" } : null} />
+                  <KindIcon kind={r.kind} label={r.kind === "meeting" ? "Meeting item to decide" : undefined} /></>}
                 time={r.when || (r.kind === "task" || r.kind === "reminder" ? "" : undefined)}
                 actions={!r.done ? <>
                   {movable(r) && <>

@@ -12,7 +12,7 @@ const PLANNING_LABEL: Record<Activity, string> = {
   FOCUS: "Planning your focus…", ALARMS: "Working out your alarms…",
 };
 import { Button } from "../components/ui/button";
-import { Pill } from "../components/ui/pill";
+import { KindIcon } from "../components/ui/pill";
 import { Badge, Empty, Input, Textarea } from "../components/ui/primitives";
 import { Segmented } from "../components/ui/controls";
 import { cn } from "../lib/utils";
@@ -58,7 +58,7 @@ function PlanEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => voi
           <ul className="space-y-1.5">
             {plan.scheduled.map((s, i) => (
               <li key={i} className="flex flex-wrap items-center gap-2 rounded-control bg-paper-2 px-3 py-2 text-sm">
-                <Pill kind={s.kind === "ALARM" ? "alarm" : s.kind === "REMINDER" ? "reminder" : "task"}>{s.kind[0] + s.kind.slice(1).toLowerCase()}</Pill>
+                <KindIcon kind={s.kind === "ALARM" ? "alarm" : s.kind === "REMINDER" ? "reminder" : "task"} />
                 <span className="flex-1 font-medium">{s.title}</span>
                 <span className="tabular text-xs text-muted">{s.due_local?.replace("T", " ") ?? s.when_text}</span>
                 {s.needs_confirmation && <Badge tone="accent">needs a time check</Badge>}

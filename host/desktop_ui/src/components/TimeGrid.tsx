@@ -74,7 +74,7 @@ export function KindMark({ item, onToggle, size = 16 }: { item: CalItem; onToggl
     ) : <span aria-hidden className={box} style={{ width: size, height: size }} />;
   }
   const Icon = item.kind === 2 ? AlarmClock : item.kind === 3 ? Users : CalendarDays;
-  const cls = item.kind === 2 ? "text-tint-alarm-sub" : item.kind === 3 ? "text-muted" : "text-tint-event-sub";
+  const cls = item.kind === 2 ? "text-kind-alarm" : item.kind === 3 ? "text-kind-meeting" : "text-kind-event";
   return <Icon size={size} aria-hidden className={cn("shrink-0", cls)} />;
 }
 

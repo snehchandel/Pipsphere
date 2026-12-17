@@ -8,7 +8,7 @@ import type { MeetingListItem, NoteBrief, Reminder, Task } from "../api/types";
 import { hrefOf, type HomeKind } from "../lib/links";
 import { shortDay } from "../lib/taskView";
 import { cn } from "../lib/utils";
-import { Pill, type PillKind } from "./ui/pill";
+import { KindIcon, type PillKind } from "./ui/pill";
 import { formatTime } from "../lib/format";
 
 /* Search everything (Ctrl+K, or the magnifier in the sidebar): tasks, reminders, alarms, notes and meetings by
@@ -123,11 +123,11 @@ function Body({ close }: { close: () => void }) {
                 <li key={`${h.kind}:${h.id}`} data-i={i} role="option" aria-selected={i === sel}>
                   <button type="button" onClick={() => go(h)} onMouseMove={() => setSel(i)} data-testid="search-hit"
                     className={cn("flex w-full items-center gap-3 rounded-control px-3 py-2 text-left", i === sel && "bg-paper-2")}>
+                    <KindIcon kind={PILL[h.kind]} label={LABEL[h.kind]} />
                     <span className="min-w-0 flex-1">
                       <span className={cn("block truncate text-sm font-medium text-ink", h.done && "text-done line-through")}>{h.title}</span>
                       <span className="tabular block truncate text-xs text-muted">{h.sub}</span>
                     </span>
-                    <Pill kind={PILL[h.kind]} className="shrink-0">{LABEL[h.kind]}</Pill>
                   </button>
                 </li>))}
             </ul>)}

@@ -88,7 +88,7 @@ export default function AlarmsView() {
               <ul>
                 {alarms.map((a) => (
                   <ListRow key={a.id} data-testid="alarm-row" selected={f.id === a.id} lit={next?.alarm.id === a.id && !!a.enabled}
-                    done={!a.enabled} check={<AlarmClock size={18} aria-hidden className={a.enabled ? "shrink-0 text-tint-alarm-sub" : "shrink-0 text-done"} />}
+                    done={!a.enabled} check={<AlarmClock size={18} aria-hidden className={a.enabled ? "shrink-0 text-kind-alarm" : "shrink-0 text-done"} />}
                     title={<span aria-label={`Edit ${a.title}`}>{a.title}<span className="ml-2 text-xs font-normal text-muted">{a.schedule_kind === "ONCE"
                       ? (a.fire_utc ? new Date(a.fire_utc).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "once")
                       : (a.rrule_days ?? "").split(",").map((d) => d[0] + d.slice(1).toLowerCase()).join(" ")} · {soundLabel(a)}</span></span>}

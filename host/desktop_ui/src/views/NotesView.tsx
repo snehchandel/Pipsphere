@@ -185,9 +185,9 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
                   className={cn("h-5 w-5 rounded-inner", c === "none" ? "bg-paper-2" : COVER_CLASS[c], note.cover === c && "outline outline-1 outline-offset-1 outline-ink")}
                   onClick={() => void patch({ cover: c })} />))}
             </div>
-            <button type="button" className="mt-1 flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs hover:bg-paper-2" onClick={copyMd}>
+            <button type="button" className="mt-1 mb-0.5 flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs hover:bg-paper-2" onClick={copyMd}>
               <Copy size={15} aria-hidden />Copy as Markdown</button>
-            <button type="button" className="flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-left text-xs text-danger hover:bg-danger-soft"
+            <button type="button" className="mt-1.5 flex h-8 w-full items-center gap-2 rounded-control bg-danger px-2.5 text-left text-sm font-semibold text-surface shadow-sm transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
               onClick={() => void remove()}><Trash2 size={15} aria-hidden />Delete page</button>
           </div>
         </details>

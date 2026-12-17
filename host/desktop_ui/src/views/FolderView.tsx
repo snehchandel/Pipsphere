@@ -8,7 +8,7 @@ import { NewTaskForm, SourcePill } from "../components/TaskPanel";
 import { MeetingPill } from "../components/ui/pill";
 import { Button } from "../components/ui/button";
 import { EditableText } from "../components/ui/editable";
-import { Pill } from "../components/ui/pill";
+import { KindIcon } from "../components/ui/pill";
 import { Empty, SectionTitle, Sheet } from "../components/ui/primitives";
 import { IconButton } from "../components/ui/controls";
 import { TopBar } from "../components/ui/shell";
@@ -89,7 +89,7 @@ export default function FolderView() {
                             isDone && "text-done line-through")}>{t.title}</span>
                           <span className={cn("mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted", isDone && "opacity-60")}>
                             <span className="tabular">{shortDay(t.target_date)}{t.start_hhmm ? ` · ${formatTime(t.start_hhmm)}` : ""}</span>
-                            {t.priority > 0 && !isDone && <Pill kind="important" />}
+                            {t.priority > 0 && !isDone && <KindIcon kind="important" size={15} />}
                             {t.source === "meeting" ? <SourcePill task={t} /> : <><SourcePill task={t} /><MeetingPill id={t.id} /></>}
                             <TagChips tags={t.tags} />
                           </span>

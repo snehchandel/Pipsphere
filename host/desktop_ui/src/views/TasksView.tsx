@@ -6,7 +6,7 @@ import { useLive } from "../api/live";
 import type { Folder, NoteBrief, Tag, Task } from "../api/types";
 import { focusItem } from "../components/SidePanels";
 import { NewTaskForm, setStage, SourcePill, TaskEditor } from "../components/TaskPanel";
-import { MeetingPill } from "../components/ui/pill";
+import { KindIcon, MeetingPill } from "../components/ui/pill";
 import { ListRow } from "../components/ui/listrow";
 import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 import { usePendingDeletes } from "../lib/toast";
@@ -207,7 +207,7 @@ function TaskRow({ t, today, picked, onOpen, card = false, folders, lit = false 
   return (
     <ListRow data-testid="task-row" check={<Tick t={t} today={today} run={run} />} title={t.title} titleText={t.note ? `${t.title}\n${t.note}` : t.title}
       onOpen={onOpen} done={done} selected={picked} lit={lit || inFocus} tags={(t.tags ?? []).map((x) => x.name)} icons={icons}
-      pills={t.source === "meeting" ? <SourcePill task={t} /> : <MeetingPill id={t.id} />}
+      pills={<>{t.source === "meeting" ? <SourcePill task={t} /> : <MeetingPill id={t.id} />}<KindIcon kind="task" /></>}
       time={due.text} timeTone={due.late && !done ? "danger" : undefined}
       actions={!done ? <FocusButton t={t} /> : undefined} />
   );

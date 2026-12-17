@@ -27,6 +27,21 @@ export const PILL_OF_KIND: PillKind[] = ["task", "reminder", "alarm", "meeting",
 
 /** `to`: the pill is a link to that item's own tab (a meeting's pill opens the meeting, a task's pill the task...).
  *  It lifts and underlines on hover so it reads as clickable, and never starts a drag or opens the row's editor. */
+const KIND_ICON_CLS: Partial<Record<PillKind, string>> = {
+  task: "text-kind-task", reminder: "text-kind-reminder", alarm: "text-kind-alarm", event: "text-kind-event",
+  meeting: "text-kind-meeting", important: "text-today",
+};
+
+/** What an item is, as its colour-coded icon alone (ADR-071, owner: lists show no kind pill and no kind word). The
+ *  word stays for screen readers and in the tooltip. */
+export function KindIcon({ kind, size = 18, className, label }: { kind: PillKind; size?: number; className?: string; label?: string }) {
+  const s = STYLE[kind];
+  const Icon = s.icon;
+  const word = label ?? s.label;
+  return <Icon size={size} role="img" aria-label={word || undefined} strokeWidth={2.2}
+    className={cn("shrink-0", KIND_ICON_CLS[kind] ?? "text-muted", className)}><title>{word}</title></Icon>;
+}
+
 /** Where an item came from, when that is a meeting: a pill naming the meeting that opens it (ADR-071, a standing
  *  rule: every item from a meeting carries one, on every tab, and it is always clickable). `id` = the item's id;
  *  `meeting` = a meeting already known (an undecided action item). Renders nothing for other items. */

@@ -12,11 +12,11 @@ import { cn } from "../../lib/utils";
 export type CheckKind = "task" | "reminder" | "alarm" | "event" | "meeting" | "plain";
 
 const KIND_BOX: Record<CheckKind, { off: string; on: string; round: boolean; word: string }> = {
-  task: { off: "border-tint-task-sub", on: "border-tint-task-sub bg-tint-task-sub text-surface", round: false, word: "Task" },
-  reminder: { off: "border-tint-reminder-sub", on: "border-tint-reminder-sub bg-tint-reminder-sub text-surface", round: true, word: "Reminder" },
-  alarm: { off: "border-tint-alarm-sub", on: "border-tint-alarm-sub bg-tint-alarm-sub text-surface", round: true, word: "Alarm" },
-  event: { off: "border-event", on: "border-event bg-event text-surface", round: false, word: "Event" },
-  meeting: { off: "border-muted", on: "border-muted bg-muted text-surface", round: false, word: "Meeting item" },
+  task: { off: "border-kind-task bg-tint-task/45", on: "border-kind-task bg-kind-task text-surface", round: false, word: "Task" },
+  reminder: { off: "border-kind-reminder bg-tint-reminder/45", on: "border-kind-reminder bg-kind-reminder text-surface", round: true, word: "Reminder" },
+  alarm: { off: "border-kind-alarm bg-tint-alarm/45", on: "border-kind-alarm bg-kind-alarm text-surface", round: true, word: "Alarm" },
+  event: { off: "border-kind-event bg-tint-event/45", on: "border-kind-event bg-kind-event text-surface", round: false, word: "Event" },
+  meeting: { off: "border-kind-meeting bg-kind-meeting-soft", on: "border-kind-meeting bg-kind-meeting text-surface", round: false, word: "Meeting item" },
   plain: { off: "border-line-strong", on: "border-ok bg-ok text-surface", round: false, word: "" },
 };
 

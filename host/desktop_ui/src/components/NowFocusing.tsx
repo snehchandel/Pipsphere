@@ -49,7 +49,7 @@ export function NowFocusing() {
   const done = state.ui_state === "STEP_DONE";
   const onBreak = state.ui_state === "BREAK";
   const n = task.steps.length;
-  const label = onBreak ? "On a break" : done ? "Step done" : step ? `Step ${idx + 1} of ${n}` : "All steps done";
+  const label = onBreak ? "On a break" : done ? "Step done" : step ? (n === 1 ? "In focus" : `Step ${idx + 1} of ${n}`) : "All steps done";
   const line = done ? (step ? `Up next: ${step.title}` : `Done: ${state.done_title}`)
     : onBreak ? "Stretch or grab some water." : step?.title ?? "All steps complete.";
   const time = onBreak ? state.break_remaining_ms : t.remaining_ms;
@@ -71,7 +71,8 @@ export function NowFocusing() {
         )}
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-2 text-sm text-muted">
-            <span className="shrink-0">{label}</span><span className="truncate" title={task.title}>· {task.title}</span>
+            <span className="shrink-0">{label}</span>
+            {task.title.trim().toLowerCase() !== line.trim().toLowerCase() && <span className="truncate" title={task.title}>· {task.title}</span>}
             {when && <span className="tabular hidden shrink-0 md:inline" title="When this task is scheduled">· {when}</span>}</p>
           <p className="mt-1 line-clamp-2 text-2xl font-bold leading-tight tracking-tight text-ink" title={line}>{line}</p>
           {step && n > 1 && <div className="mt-3 max-w-md"><StepBars total={n} current={idx} /></div>}

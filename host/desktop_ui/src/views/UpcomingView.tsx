@@ -1,4 +1,4 @@
-import { AlarmClock, ArrowRight, CalendarArrowDown, CalendarClock, CalendarDays, CalendarPlus, CalendarRange, Clock, Hourglass, Play, Plus, Repeat, Search, Sun, Sunrise, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import { AlarmClock, ArrowRight, CalendarArrowDown, CalendarClock, CalendarDays, CalendarPlus, CalendarRange, ChevronRight, Clock, Flag, Hourglass, Play, Plus, Repeat, Search, Sun, Sunrise, Trash2, TriangleAlert, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
@@ -10,7 +10,7 @@ import { CalendarWizard } from "../components/CalendarWizard";
 import { PipMark } from "../components/PipMark";
 import { Button } from "../components/ui/button";
 import { ListRow, RowAction } from "../components/ui/listrow";
-import { MeetingPill, Pill, PILL_OF_KIND } from "../components/ui/pill";
+import { KindIcon, MeetingPill, PILL_OF_KIND } from "../components/ui/pill";
 import { focusItem } from "../components/SidePanels";
 import { Empty, Select } from "../components/ui/primitives";
 import { Panel, TopBar } from "../components/ui/shell";
@@ -99,6 +99,8 @@ export default function UpcomingView() {
   const [adding, setAdding] = useState<string | null>(null);
   const [overDay, setOverDay] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  // Later folds (owner): one per month this year, one per year after; the first is open, the rest closed
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
   const search = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -318,6 +320,38 @@ export default function UpcomingView() {
   const subTitle = (day: string) => (
     <h3 className="text-sm font-semibold text-ink">{dayLong(day)}
       <span className="tabular ml-2 font-mono font-normal text-muted">{monthDay(day)}</span></h3>);
+  // the Later days grouped: a month of this year ("2026-12"), or a whole later year ("2027")
+  const foldOf = (day: string) => (day.slice(0, 4) > today.slice(0, 4) ? day.slice(0, 4) : day.slice(0, 7));
+  const laterFolds = laterDays.reduce<{ key: string; days: string[] }[]>((acc, d) => {
+    const k = foldOf(d);
+    if (acc.at(-1)?.key === k) acc.at(-1)!.days.push(d); else acc.push({ key: k, days: [d] });
+    return acc;
+  }, []);
+  const focusDay = rows.find((x) => x.key === focusKey)?.day;
+  const foldOpen = (k: string, i: number) => folds[k] ?? (i === 0 || filtering || (focusDay != null && foldOf(focusDay) === k)
+    || (adding != null && foldOf(adding) === k));
+  const foldName = (k: string) => (k.length === 4 ? k
+    : new Date(`${k}-01T12:00:00`).toLocaleDateString([], { month: "long" }));
+  const laterBody = (
+    <div className="space-y-1">{laterFolds.map((f, i) => {
+      const open = foldOpen(f.key, i);
+      const items = filtered.filter((x) => x.bucket === "later" && f.days.includes(x.day));
+      const kinds = [0, 1, 2, 3, 4].map((k) => ({ k, n: items.filter((x) => x.item.kind === k).length })).filter((x) => x.n > 0);
+      return (
+        <div key={f.key} data-testid="upcoming-fold" data-fold={f.key}>
+          <button type="button" aria-expanded={open} onClick={() => setFolds((o) => ({ ...o, [f.key]: !open }))}
+            className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-row px-2 text-left hover:bg-paper-2">
+            <ChevronRight size={16} aria-hidden className={cn("shrink-0 text-muted transition-transform", open && "rotate-90")} />
+            <span className="text-sm font-bold text-ink">{foldName(f.key)}</span>
+            <span className="tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{items.length}</span>
+            {!open && <span className="ml-auto flex items-center gap-2.5">{kinds.map(({ k, n }) => (
+              <span key={k} className="tabular flex items-center gap-1 text-xs font-semibold text-ink-2">
+                <KindIcon kind={PILL_OF_KIND[k] ?? "task"} size={15} />{n}</span>))}</span>}
+          </button>
+          {open && <div className="pl-3">{f.days.map((d) => daySection(d, { title: subTitle(d), compact: true }))}</div>}
+        </div>);
+    })}</div>
+  );
   const kindTabs = [{ value: "all", label: "All", count: rows.length },
     ...kindCounts.map((n, k) => ({ value: String(k), label: KIND_LABEL[k], count: n })).filter((t) => t.count > 0)];
 
@@ -375,9 +409,7 @@ export default function UpcomingView() {
               <IconButton label="Add something tomorrow" onClick={() => setAdding(tomorrow)}><Plus size={16} aria-hidden /></IconButton>)}
             {weekDays.length > 0 && (!filtering || inBucket("week").length > 0) && panel("week", "This week", (
               <div>{weekDays.map((d) => daySection(d, { title: subTitle(d), compact: true, showEmpty: !filtering }))}</div>))}
-            {(laterDays.length > 0 || !filtering) && panel("later", "Later", laterDays.length ? (
-              <div>{laterDays.map((d) => daySection(d, { title: subTitle(d), compact: true }))}</div>
-            ) : <Empty>Nothing further out yet. Drag something here when it can wait.</Empty>)}
+            {(laterDays.length > 0 || !filtering) && panel("later", "Later", laterDays.length ? laterBody : <Empty>Nothing further out yet. Drag something here when it can wait.</Empty>)}
           </div>
         </div>
       )}
@@ -402,7 +434,7 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
   const check = tickable(item)
     ? <KindCheck kind={item.kind === 1 ? "reminder" : "task"} checked={!!item.done} important={important}
         label={item.done ? `Mark ${item.title} not done` : `Mark ${item.title} done`} onChange={() => void finish(r)} />
-    : <Icon size={18} aria-hidden className={cn("shrink-0", item.kind === 2 ? "text-tint-alarm-sub" : item.kind === 4 ? "text-tint-event-sub" : "text-muted")} />;
+    : <Icon size={18} aria-hidden className={cn("shrink-0", item.kind === 2 ? "text-kind-alarm" : item.kind === 4 ? "text-kind-event" : "text-kind-meeting")} />;
   return (
     <ListRow data-row={r.key} data-testid="upcoming-row" tabIndex={focusKey === r.key ? 0 : -1}
       aria-label={`${item.title}${when ? `, ${when}` : ""}`} lit={lit}
@@ -414,13 +446,10 @@ function UpRow({ r, lit, focusKey, setFocusKey, onKey, finish, snooze, open, can
       className={cn("outline-none focus-visible:bg-paper-2 focus-visible:ring-1 focus-visible:ring-accent", drag && "cursor-grab active:cursor-grabbing")}
       check={check} onOpen={() => open(r)} titleText={`${item.title}${item.note ? `\n${item.note}` : ""} · open in ${homeOf(item.kind)}`}
       title={<>{item.title}{note && <span className="ml-2 text-xs font-normal text-muted">{note}</span>}</>}
-      pills={<>
-        <Pill kind={PILL_OF_KIND[item.kind] ?? "task"}>{item.kind === 3 ? "To decide" : undefined}</Pill>
-        <MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />
-        {important && <Pill kind="important" />}
-      </>}
+      pills={<><MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />
+        <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} label={item.kind === 3 ? "Meeting item to decide" : undefined} /></>}
       tags={item.tags?.map((t) => t.name)}
-      icons={[item.recurring && { icon: Repeat, label: "Repeats" },
+      icons={[important && { icon: Flag, label: "Important", tone: "today" as const }, item.recurring && { icon: Repeat, label: "Repeats" },
         item.kind === 4 && !!item.source && { icon: CalendarDays, label: `From ${item.source}` }]}
       time={when} timeTone={r.bucket === "overdue" ? "danger" : undefined}
       actions={<>
@@ -462,9 +491,9 @@ function NextUp({ r, nowMin, today, open, focus }: { r: Row; nowMin: number; tod
         {r.day !== today && <span className="mt-1 text-sm text-ink-2">{dayShort(r.day)}</span>}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-ink">{item.title}</p>
+        <p className="flex items-start gap-2 text-xl font-bold leading-snug tracking-tight text-ink">
+          <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} size={22} className="mt-0.5" /><span className="line-clamp-2">{item.title}</span></p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <Pill kind={PILL_OF_KIND[item.kind] ?? "task"}>{item.kind === 3 ? "To decide" : undefined}</Pill>
           <MeetingPill id={item.id} meeting={item.kind === 3 && item.meeting_id ? { id: item.meeting_id, title: item.meeting ?? "Meeting" } : null} />
           {item.location && <span className="text-xs text-muted">{item.location}</span>}
         </div>

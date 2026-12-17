@@ -67,7 +67,7 @@ export function DateStrip({ selected, onSelect, load }: {
   }, []);
 
   const sel = dateOf(selected);
-  // month + arrows, then the days (ADR-071): weekday over a large date, today red with an underline, the chosen day
+  // month + arrows, then the days (ADR-071): weekday over a large date, today in red (no underline), the chosen day
   // the one selected style, and under each date a small column whose height is how much is open, coloured by kind
   return (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -94,7 +94,7 @@ export function DateStrip({ selected, onSelect, load }: {
                 isSel ? "bg-accent-soft text-ink shadow-[inset_0_0_0_1px_var(--color-accent-line)]" : "hover:bg-paper-2", isToday ? "text-today" : !isSel && "text-ink-2",
                 d.getDate() === 1 && "border-l border-line-strong")}>
               <span className={cn("text-2xs font-semibold uppercase tracking-wide", isToday ? "text-today" : "text-muted")}>{wd}</span>
-              <span className={cn("tabular text-xl leading-none", isToday ? "font-extrabold underline decoration-2 underline-offset-[5px]" : isSel ? "font-bold" : "font-semibold")}>{d.getDate()}</span>
+              <span className={cn("tabular text-xl leading-none", isToday ? "font-extrabold" : isSel ? "font-bold" : "font-semibold")}>{d.getDate()}</span>
               <span aria-hidden className="mt-auto mb-1.5 flex h-[18px] w-2 flex-col-reverse gap-px overflow-hidden rounded-full bg-line/70">
                 {l && LOAD_ORDER.map((k) => l[k] > 0 && (
                   <span key={k} className={cn("w-full shrink-0", LOAD_COLOR[k])} style={{ height: `${(Math.min(l[k], LOAD_MAX) / LOAD_MAX) * 100}%` }} />))}

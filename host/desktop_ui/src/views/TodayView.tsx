@@ -72,7 +72,7 @@ function DayCounts({ open, label, alarm }: { open: ReturnType<typeof countOpen>;
       <li>
         <Link to="/alarms" title={alarm ? `Next alarm: ${alarm.title}` : "Alarms"} className={cn("flex h-full flex-col gap-1 rounded-row bg-paper px-3 py-2.5 transition-colors hover:bg-paper-2", !alarm && "opacity-60")}>
           <span className="flex items-center gap-1.5 text-xs font-semibold text-muted"><span aria-hidden className="h-2 w-2 rounded-full bg-kind-alarm" />Next alarm</span>
-          <span className="tabular truncate text-[22px] font-bold leading-[28px] tracking-tight text-ink">{alarm ? alarm.when : "None"}</span>
+          <span className={cn("tabular truncate font-bold leading-[28px] tracking-tight text-ink", (alarm?.when.length ?? 0) > 6 ? "text-lg" : "text-[22px]")} title={alarm?.when}>{alarm ? alarm.when : "None"}</span>
         </Link>
       </li>
     </ul>

@@ -13,7 +13,7 @@ import { Empty, Input, Label, Textarea } from "../components/ui/primitives";
 import { ListRow } from "../components/ui/listrow";
 import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 import { deleteWithUndo, usePendingDeletes } from "../lib/toast";
-import { MeetingPill } from "../components/ui/pill";
+import { KindIcon, MeetingPill } from "../components/ui/pill";
 import { useMeetingSources } from "../lib/meetingSources";
 import { meetingHref } from "../lib/links";
 import { shortDay } from "../lib/taskView";
@@ -83,7 +83,7 @@ function ReminderRow({ r, picked, folder, onOpen, showDay, lit = false }: {
       titleText={r.note ? `${r.title}\n${r.note}` : r.title} onOpen={onOpen}
       tags={r.tags?.map((t) => t.name)}
       icons={[!!meeting && !srcMeeting && { icon: Users, label: `From the meeting ${meeting}` }, !!folder && { icon: FolderIcon, label: `Folder: ${folder}` }]}
-      pills={<MeetingPill id={r.id} />}
+      pills={<><MeetingPill id={r.id} /><KindIcon kind="reminder" /></>}
       time={`${showDay ? `${shortDay(localDate(r.due_utc))} ` : ""}${clock(r.due_utc)}`} timeTone={overdue ? "danger" : undefined}
       actions={!done ? <IconButton label={`Make ${r.title} a task`} title="Make it a task on its day (the reminder is removed)"
         onClick={() => void toTask()}><ListChecks size={16} aria-hidden /></IconButton> : undefined} />

@@ -9,7 +9,7 @@ import { MadeNotice } from "../components/MadeNotice";
 import { CreateBar, lastKind, NewItemPanel, type NewKind } from "../components/CalendarCreate";
 import { TagEditor } from "../components/TaskPanel";
 import { HOUR_PX, KindMark, TimeGrid } from "../components/TimeGrid";
-import { MeetingPill, Pill, PILL_OF_KIND } from "../components/ui/pill";
+import { KindIcon, MeetingPill, Pill, PILL_OF_KIND } from "../components/ui/pill";
 import type { CalChange } from "../components/TimeGrid";
 import { Button } from "../components/ui/button";
 import { Badge, Input, Label, Select, Textarea } from "../components/ui/primitives";
@@ -464,8 +464,8 @@ export default function CalendarView() {
       title={i.title} titleText={i.note ? `${i.title}\n${i.note}` : i.title}
       onOpen={() => { setCreating(null); setPicked({ item: i, date: selected }); }}
       tags={i.tags?.map((t) => t.name)} icons={[i.recurring && { icon: Repeat, label: "Repeats" }]}
-      pills={<><Pill kind={PILL_OF_KIND[i.kind] ?? "task"}>{i.kind === 3 ? "To decide" : undefined}</Pill>
-        <MeetingPill id={i.id} meeting={i.kind === 3 && i.meeting_id ? { id: i.meeting_id, title: i.meeting ?? "Meeting" } : null} /></>}
+      pills={<><MeetingPill id={i.id} meeting={i.kind === 3 && i.meeting_id ? { id: i.meeting_id, title: i.meeting ?? "Meeting" } : null} />
+        <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : undefined} /></>}
       time={i.hhmm ? formatTime(i.hhmm) : ""}
       actions={i.kind !== 4 ? <IconButton label={`Open ${i.title} in ${homeOf(i.kind)}`} title={`Open in ${homeOf(i.kind)}`}
         onClick={() => nav(hrefOf(i, selected))}><ArrowUpRight size={16} aria-hidden /></IconButton> : undefined} />);

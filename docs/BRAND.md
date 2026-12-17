@@ -106,8 +106,11 @@ Motion stops when reduced motion is asked for and while the window is in the bac
 - **Kinds** keep fixed colours everywhere: the checkbox square (task) or circle (reminder) takes the kind's tint; an
   alarm shows its clock, a meeting item its people icon, an event its calendar icon. Each kind also has one strong
   mark colour (`kind-task` green, `kind-reminder` pink, `kind-alarm` amber, `kind-event` blue, `kind-meeting`
-  violet) for dots, pill icons and the date-strip bars. Rows on Today, Upcoming and the Calendar day list carry a
-  **kind pill** (ADR-071, replaces D8).
+  violet) for dots, pill icons and the date-strip bars. Every row in a list shows what it is by its
+  **coloured kind icon** alone, in one column at the right (`KindIcon`: task check-square green, reminder bell pink,
+  alarm clock amber, event calendar blue, meeting item people violet); no kind pill, no kind word (the word is the
+  icon's tooltip and screen-reader name). The tick box is coloured by kind too, but it is the control, not the
+  marker. Important = a red flag icon (ADR-071 amended, replaces D8).
 - **Meeting source pill (a standing rule, ADR-071):** every item whose source is a meeting (a task, reminder or
   parked note made from an action item, an action item still to decide) shows a violet pill naming the meeting,
   on **every** tab and list, and that pill is **always clickable** and opens the meeting. Use `MeetingPill`
@@ -146,7 +149,7 @@ dark mode uses `#ff6a1f` with near-black text. Delete is always a grey key that 
 |---|---|---|
 | `TopBar` | `shell.tsx` | Every view's one bar: title + muted meta (count or date), optional `tabs`, then ghost actions and the one `primary`. Portaled into the shell's 40 px header. |
 | `Panel`, `PanelHeader` | `shell.tsx` | The one surface (`list` for 8 px padding). Header: optional fold chevron, uppercase title, mono count, note, ghost actions. |
-| `ListRow`, `RowAction` | `listrow.tsx` | 44 px row: check or icon, title, inline note, `pills` (kind + meeting source), tags, hover actions beside (never over) the time, icon columns, mono time, `lit`. `RowAction primary` = the lit key (§3.4). |
+| `ListRow`, `RowAction` | `listrow.tsx` | 44 px row: check or icon, title, inline note, `pills` (meeting source + `KindIcon`), tags, hover actions beside (never over) the time, icon columns, mono time, `lit`. `RowAction primary` = the lit key (§3.4). |
 | `Tabs` | `controls.tsx` | Views of the same content (List / Board / Table, kind filters). Selected = accent-soft + 2 px underline. Ctrl+Tab with `hotkeys`. |
 | `Segmented` | `controls.tsx` | A choice inside a form (destination, repeat). Same selected style. |
 | `Button` | `button.tsx` | `primary` (G1, one per view), `secondary` (soft fill), `outline`, `ghost`, `danger`. Heights 28/32/36. |
@@ -154,7 +157,7 @@ dark mode uses `#ff6a1f` with near-black text. Delete is always a grey key that 
 | `Checkbox`, `KindCheck` | `controls.tsx` | The only checkboxes (`role="checkbox"`); `KindCheck` takes the kind's tint and shape. |
 | `Select`, `Popover` | `controls.tsx` | Button + listbox; menus. Never a native select. |
 | `TimeInput`, `DateInput` | `controls.tsx` | Follow the Windows regional clock (D10). A time is typed or picked from a 15-minute list that opens under the field. |
-| `Pill`, `MeetingPill`, `Badge` | `pill.tsx`, `primitives.tsx` | Kind pills, the clickable meeting source pill (§3.3), user tags and the few status words. |
+| `Pill`, `MeetingPill`, `Badge` | `pill.tsx`, `primitives.tsx` | `KindIcon` (kind as a coloured icon), the clickable meeting source pill (§3.3), user tags and the few status words. |
 | `AudioPlayer`, `LiveMeter` | `listrow.tsx` | The one player (play, scrub, time, speed); the recording level (G3). |
 | `ToastRegion`, `toast()` | `shell.tsx`, `lib/toast.ts` | Bottom-right, ink, pauses on hover, optional action (Undo). |
 | `formatTime`, `formatDate` | `lib/format.ts` | The only time and date formats. |
@@ -183,11 +186,12 @@ rail lists them.
   panel: the date strip (weekday over a 20 px date, under it a small stacked column of what is open, coloured by
   kind), the day's counts as tiles (Tasks, Reminders, To decide, Events, Next alarm; each opens its tab), Now
   focusing (idle: one dashed line; running: a large card with a 112 px dial, the step at 24 px, step bars and the
-  lit **Open Focus** key), the day's rows with kind and meeting pills and the lit Focus key on hover. Right: Parked
+  lit **Open Focus** key), the day's rows with kind icons and meeting pills and the lit Focus key on hover. Right: Parked
   and Tomorrow, folded panels.
 - **Upcoming:** kind tabs with counts; a **Next up** card (time as the hero, a countdown, pills, its lit key); then
   one panel per span, each with its own colour band, icon and title: Overdue (red), Today (signal red-orange),
-  Tomorrow (blue), This week (violet), Later (grey). Rows carry kind and meeting pills.
+  Tomorrow (blue), This week (violet), Later (grey; folds per month this year and one fold per later year, the
+  first open, a closed fold shows its count per kind). Rows carry kind icons and meeting pills.
 - **Calendar:** range title, Previous / Today / Next, a view menu and filters; primary **New <kind>** with a menu of
   kinds. 56 px an hour by default: drag the hour labels or Ctrl + wheel over the grid to change it (32-160 px,
   remembered). Overlapping blocks share lanes per cluster, the time shows on blocks of 34 px or more, today = red
