@@ -194,6 +194,20 @@ def finalize_wav(path: Path) -> float:
     return data / (SR * 2)
 
 
+def _copy_even(src: Any, out: Any) -> int:
+    """Copy the rest of src to out in whole PCM16 samples (an odd trailing byte from a cut-off write is dropped,
+    so the next recording appended after it stays aligned). Returns the bytes written."""
+    n = 0
+    carry = b""
+    while chunk := src.read(1 << 20):
+        chunk = carry + chunk
+        cut = len(chunk) - len(chunk) % 2
+        out.write(chunk[:cut])
+        carry = chunk[cut:]
+        n += cut
+    return n
+
+
 def side_files(audio: Path) -> list[Path]:
     """The files that belong to a recording besides its WAV: a PC recording's separate tracks and what was trimmed off."""
     return [audio.with_suffix(s) for s in (".tracks.raw", HEAD_SUFFIX, HEAD_TRACKS_SUFFIX, TAIL_SUFFIX, TAIL_TRACKS_SUFFIX)]
@@ -1175,6 +1189,111 @@ class MeetingService:
         self.repo.update(mid, duration_s=round(dur, 2), started_at=utc_iso(start),
                          ended_at=utc_iso(start + timedelta(seconds=dur)))
         return self.retranscribe(mid, shift_s=head_s)
+
+    def merge(self, ids: list[str]) -> dict[str, Any]:
+        """Join recordings of one meeting that was recorded in parts (the recording stopped and was started again):
+        the audio is put end to end in time order, the lines move to their place in the joined recording, speakers
+        are detected again over the whole meeting (names the user gave carry over) and the meeting's notes say it
+        was merged, when the recording stopped and how long was not recorded. The earliest part is kept; the others
+        are deleted. A summary is cleared (make it again); parts whose action items were already turned into tasks,
+        reminders or parked notes are refused, since those items point at a part's summary."""
+        ids = list(dict.fromkeys(ids))
+        if len(ids) < 2:
+            raise ValueError("pick at least two recordings to merge")
+        parts = []
+        for mid in ids:
+            m = self.repo.get(mid)
+            if m is None:
+                raise KeyError(mid)
+            parts.append(m)
+        busy = {r.mid for r in self._rec.values()} | ({self._busy} if self._busy else set())
+        for m in parts:
+            if m["id"] in busy or m["status"] != "READY" or self.trimming(m["id"]):
+                raise RuntimeError(f"\"{m['title']}\" is {m['status'].lower()} - wait for it to finish")
+            if m.get("summary_status") in ("QUEUED", "SUMMARIZING"):
+                raise RuntimeError(f"\"{m['title']}\" is being summarised - wait for it to finish")
+            if any(trimmed(Path(m["audio_path"]))):
+                raise ValueError(f"\"{m['title']}\" was trimmed: undo the trim first")
+            if not Path(m["audio_path"]).exists():
+                raise ValueError(f"the recording of \"{m['title']}\" is missing")
+        used = {v["meeting_id"] for v in self.item_sources().values()}
+        for m in parts:
+            if m["id"] in used:
+                raise ValueError(f"action items of \"{m['title']}\" are already tasks, reminders or parked notes")
+
+        parts.sort(key=lambda m: m["started_at"])
+        keep = parts[0]
+        path = Path(keep["audio_path"])
+        tracks = [Path(m["audio_path"]).with_suffix(".tracks.raw") for m in parts]
+        tmp = path.with_name(path.name + ".merge")
+        offsets: list[float] = []
+        total = 0
+        with tmp.open("wb") as out:
+            out.write(wav_header(0))
+            for m in parts:
+                offsets.append(total / (SR * 2))
+                with Path(m["audio_path"]).open("rb") as f:
+                    f.seek(44)
+                    total += _copy_even(f, out)
+            out.seek(0)
+            out.write(wav_header(total))
+        segs: list[dict[str, Any]] = []
+        old_segs: list[dict[str, Any]] = []
+        old_speakers: list[dict[str, Any]] = []
+        for n, (m, off) in enumerate(zip(parts, offsets, strict=True)):
+            for s in self.repo.segments(m["id"], with_embeddings=True):
+                moved = {**s, "start_s": round(s["start_s"] + off, 2), "end_s": round(s["end_s"] + off, 2)}
+                segs.append(moved)
+                old_segs.append({**moved, "speaker_key": f"{n}:{s['speaker_key']}"})
+            old_speakers += [{**sp, "key": f"{n}:{sp['key']}"} for sp in self.repo.speakers(m["id"])]
+
+        def clock(iso: str) -> str:
+            return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(self.m.tz).strftime("%H:%M")
+
+        lines, missing = [], 0.0
+        for prev, nxt, off in zip(parts, parts[1:], offsets[1:], strict=False):
+            gap = 0.0
+            if prev.get("ended_at"):
+                gap = max(0.0, (datetime.fromisoformat(nxt["started_at"].replace("Z", "+00:00"))
+                                - datetime.fromisoformat(prev["ended_at"].replace("Z", "+00:00"))).total_seconds())
+            missing += gap
+            lines.append(f"the recording stopped at {clock(prev['ended_at'] or prev['started_at'])} and started again "
+                         f"at {clock(nxt['started_at'])} ({_clock(off)} into this recording); about {_clock(gap)} "
+                         f"in between was not recorded")
+        note = (f"Merged from {len(parts)} recordings, since the recording was stopped partway through: "
+                + "; ".join(lines) + ".")
+        notes = "\n\n".join([note] + [str(m["notes"]).strip() for m in parts if (m.get("notes") or "").strip()])
+        default = re.compile(r"^Meeting\W+\w{3} \w{3} \d+, \d+:\d+$")
+        title = next((m["title"] for m in parts if m.get("title") and not default.match(m["title"])), keep["title"])
+
+        os.replace(tmp, path)
+        if all(t.exists() for t in tracks):  # a PC recording's room/call tracks, end to end like the audio
+            with path.with_suffix(".tracks.merge").open("wb") as out:
+                for t in tracks:
+                    with t.open("rb") as f:
+                        shutil.copyfileobj(f, out)
+            os.replace(path.with_suffix(".tracks.merge"), tracks[0])
+        else:
+            tracks[0].unlink(missing_ok=True)  # tracks that no longer line up with the audio would mislead speakers
+        dur = total / (SR * 2)
+        last = parts[-1]
+        self.repo.update(keep["id"], title=title, duration_s=round(dur, 2), ended_at=last.get("ended_at"),
+                         gaps_s=round(sum(float(m.get("gaps_s") or 0) for m in parts) + missing, 2), notes=notes,
+                         summary_json=None, summary_status="NONE", summary_engine=None, summary_error=None)
+        self._partial.pop(keep["id"], None)
+        self._assign_speakers(keep["id"], segs, None)
+        self._carry_names(keep["id"], old_segs, old_speakers)
+        for m in parts[1:]:
+            with self.m.tasks.db.tx() as c:  # tasks made from a part now come from the merged meeting
+                c.execute("UPDATE tasks SET source_ref=? WHERE source='meeting' AND source_ref=?", (keep["id"], m["id"]))
+            self.delete(m["id"])
+        log.info("meetings %s merged into %s: %.0f s, %.0f s not recorded", [m["id"] for m in parts[1:]],
+                 keep["id"], dur, missing)
+        self.notify("meeting_updated", {"id": keep["id"], "status": "READY"})
+        self.touched(keep["id"])
+        self.m.changed()
+        return {"id": keep["id"], "merged": [m["id"] for m in parts[1:]], "duration_s": round(dur, 2),
+                "not_recorded_s": round(missing, 2), "notes": notes}
 
     def _carry_names(self, mid: str, old_segs: list[dict[str, Any]], old_speakers: list[dict[str, Any]]) -> None:
         """After a re-transcription: each new speaker without a recognised voice takes the name the user gave

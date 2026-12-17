@@ -394,6 +394,24 @@ def untrim(mid: str, req: Request) -> dict[str, Any]:
         raise HTTPException(409, str(e)) from e
 
 
+class MergeIn(BaseModel):
+    ids: list[str] = Field(min_length=2, max_length=20)
+
+
+@router.post("/meetings/merge")
+async def merge(body: MergeIn, req: Request) -> dict[str, Any]:
+    """One meeting recorded in parts (the recording stopped and was started again): join the parts in time order
+    into the earliest one, note when the recording stopped and how long was not recorded, delete the other parts."""
+    for mid in body.ids:
+        _meeting(req, mid)
+    try:
+        return await asyncio.to_thread(svc(req).meetings.merge, body.ids)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+
+
 class SummarizeIn(BaseModel):
     engine: str | None = Field(default=None, pattern="^(local|kimi)$")
     template: str | None = Field(default=None, max_length=40)

@@ -240,6 +240,7 @@ export default function MeetingsView() {
         ) : (
           <div role="tabpanel" id="meetings-panel-list" aria-label="List">
             {sel ? <MeetingReview key={sel} id={sel} jumpTo={jump} onDeleted={() => { pick(null); load(); }}
+              onOpenMeeting={(x) => { pick(x); load(); }}
               onShowInGraph={() => { setNode(`meeting:${sel}`); setTab("graph"); }} />
               : <div className="flex h-[60vh] flex-col items-center justify-center gap-2 rounded-panel bg-surface text-center shadow-card">
                 <p className="text-lg font-semibold">Record your first meeting</p>

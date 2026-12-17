@@ -1,10 +1,10 @@
-import { Archive, ArchiveRestore, Bot, Check, ClipboardCopy, Cpu, Download, FolderOpen, LayoutTemplate, Loader2, MoreHorizontal,
+import { Archive, ArchiveRestore, Bot, Check, ClipboardCopy, Cpu, Download, FolderOpen, LayoutTemplate, Loader2, Merge, MoreHorizontal,
   Pencil, Play, RefreshCw, Scissors, Search, Sparkles, Trash2, UserPlus, Users, Waypoints } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { MadeItem, MeetingDetail, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
+import type { MadeItem, MeetingDetail, MeetingListItem, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
 import { actionsText, copyText, summaryText, transcriptText } from "../lib/copy";
 import { cleanPoint, clock, speakerColor, when } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
@@ -190,6 +190,73 @@ function TimeFields({ label, value, onChange, at, onListen }: {
 
 /** The recording started before the meeting or ran on after it: keep only the part between two times the user picks.
     The strip shows where people spoke (gaps stand out), the kept part in colour; a click on it moves the nearer edge. */
+/** Join parts of one meeting (the recording stopped and was started again). Lists the other recordings nearest in
+ * time; a part that starts within half an hour of this one is ticked. The earliest part is kept. */
+function MergeDialog({ m, onOpenChange, onDone }: {
+  m: MeetingDetail; onOpenChange: (o: boolean) => void; onDone: (kept: string) => void;
+}) {
+  const { run } = useLive();
+  const [all, setAll] = useState<MeetingListItem[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const t = (iso: string | null) => (iso ? new Date(iso).getTime() : 0);
+  // seconds between this recording and x: positive = a gap, negative = they overlap
+  const gapTo = (x: { started_at: string; ended_at: string | null }) =>
+    x.started_at > m.started_at ? (t(x.started_at) - t(m.ended_at ?? m.started_at)) / 1000 : (t(m.started_at) - t(x.ended_at ?? x.started_at)) / 1000;
+  useEffect(() => {
+    let live = true;
+    void run(() => api.meetings()).then((r) => {
+      if (!live || !r) return;
+      const near = r.meetings.filter((x) => x.id !== m.id && x.status === "READY")
+        .sort((a, b) => Math.abs(gapTo(a)) - Math.abs(gapTo(b))).slice(0, 8);
+      setAll(near);
+      setPicked(new Set(near.filter((x) => Math.abs(gapTo(x)) <= 30 * 60).map((x) => x.id)));
+    });
+    return () => { live = false; };
+  }, [m.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = (all ?? []).filter((x) => picked.has(x.id));
+  const parts = [m, ...chosen].sort((a, b) => a.started_at.localeCompare(b.started_at));
+  const total = parts.reduce((n, x) => n + x.duration_s, 0);
+  const gapText = (x: MeetingListItem) => {
+    const g = gapTo(x);
+    const later = x.started_at > m.started_at;
+    if (g < 0) return "overlaps this one";
+    if (g < 1) return later ? "starts as this one ends" : "ends as this one starts";
+    return later ? `starts ${clock(g)} after this one ends` : `ended ${clock(g)} before this one started`;
+  };
+  return (
+    <Dialog open onOpenChange={onOpenChange} title="Merge with another recording"
+      description="Recording stopped partway through and was started again? Join the parts into one meeting. The recordings are put end to end in time order, speakers are found again across the whole meeting, and the meeting's notes say when the recording stopped and how long was not recorded. The other parts are removed; a note made from a part is cleared, so make it again.">
+      <div className="space-y-3">
+        {all === null ? <p className="text-sm text-muted"><Loader2 size={15} className="mr-1 inline animate-spin" aria-hidden />Loading recordings…</p>
+          : all.length === 0 ? <Empty>No other recordings to merge with.</Empty> : (
+            <ul className="max-h-72 space-y-1 overflow-y-auto">
+              {all.map((x) => (
+                <li key={x.id} className="rounded-lg bg-paper-2 px-3 py-2">
+                  <Checkbox checked={picked.has(x.id)} onChange={(on) => setPicked((s) => { const n = new Set(s); if (on) n.add(x.id); else n.delete(x.id); return n; })}>
+                    <span className="min-w-0"><span className="block truncate font-medium text-ink">{x.title}</span>
+                      <span className="block text-xs text-muted tabular">{when(x)} · {clock(x.duration_s)} · {gapText(x)}</span></span>
+                  </Checkbox>
+                </li>))}
+            </ul>)}
+        {chosen.length > 0 && <p className="text-sm" role="status">
+          {parts.length} parts, <b className="tabular">{clock(total)}</b> recorded. Kept as <b>{parts[0].title}</b>.</p>}
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="primary" disabled={busy || chosen.length === 0} onClick={async () => {
+            setBusy(true);
+            const r = await run(() => api.mergeMeetings([m.id, ...chosen.map((x) => x.id)]));
+            setBusy(false);
+            if (!r) return;
+            onOpenChange(false);
+            onDone(r.id);
+          }}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Merge size={16} aria-hidden />} Merge</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function TrimDialog({ m, at, seek, onOpenChange, onDone }: {
   m: MeetingDetail; at: number; seek: (t: number) => void; onOpenChange: (o: boolean) => void; onDone: () => void;
 }) {
@@ -350,8 +417,9 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
   );
 }
 
-export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
-  id: string; onDeleted: () => void; onShowInGraph: () => void; jumpTo?: { t: number; n: number } | null;
+export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jumpTo }: {
+  id: string; onDeleted: () => void; onShowInGraph: () => void; onOpenMeeting?: (id: string) => void;
+  jumpTo?: { t: number; n: number } | null;
 }) {
   const { run, meetingEvt } = useLive();
   const [data, setM] = useState<MeetingDetail | null>(null);
@@ -364,7 +432,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [engine, setEngine] = useState<Engine>("local");
   const [pane, setPane] = useState<"transcript" | "summary">("transcript");
-  const [dlg, setDlg] = useState<"" | "delete" | "handoff" | "redo" | "speakers" | "trim">("");
+  const [dlg, setDlg] = useState<"" | "delete" | "handoff" | "merge" | "redo" | "speakers" | "trim">("");
   const [templates, setTemplates] = useState<SummaryTemplate[]>([]);
   const [copied, setCopied] = useState("");
   const [ratio, setRatio] = useState(() => Number(localStorage.getItem(RATIO_KEY)) || 0.42);
@@ -465,7 +533,9 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
           { label: <span className="flex items-center gap-1.5"><Scissors size={15} /> Trim the recording…</span>, hint: "Set where the meeting started and ended",
             disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => setDlg("trim") },
           ...(aside > 0 ? [{ label: `Undo the trim (${clock(aside)} set aside)`, hint: "Puts it back and transcribes the whole recording again",
-            disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => void act("untrim", () => api.untrimMeeting(m.id)) }] : [])]} />
+            disabled: !["READY", "FAILED"].includes(m.status) || m.trimming, onSelect: () => void act("untrim", () => api.untrimMeeting(m.id)) }] : []),
+          { label: <span className="flex items-center gap-1.5"><Merge size={15} /> Merge with another recording…</span>,
+            hint: "The recording stopped and was started again: join the parts into one meeting", disabled: !ready, onSelect: () => setDlg("merge") }]} />
         <ToolButton onClick={() => setDlg("speakers")} disabled={!ready}><Users size={15} aria-hidden /><span className="sr-only whitespace-nowrap @min-[34rem]:not-sr-only @min-[34rem]:whitespace-nowrap">Speakers</span><span className="tabular">{m.speakers.length}</span></ToolButton>
         <div className="relative ml-auto w-44 min-w-24 shrink">
           <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -582,6 +652,8 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, jumpTo }: {
 
       <SummaryHandoff meetingId={m.id} open={dlg === "handoff"} onOpenChange={(o) => setDlg(o ? "handoff" : "")} onSaved={reload} />
       <RetranscribeDialog m={m} open={dlg === "redo"} onOpenChange={(o) => setDlg(o ? "redo" : "")} onDone={reload} />
+      {dlg === "merge" && <MergeDialog m={m} onOpenChange={(o) => setDlg(o ? "merge" : "")}
+        onDone={(kept) => { if (kept === m.id) reload(); else if (onOpenMeeting) onOpenMeeting(kept); else onDeleted(); }} />}
       {dlg === "trim" && <TrimDialog m={m} at={now} seek={seek} onOpenChange={(o) => setDlg(o ? "trim" : "")} onDone={reload} />}
       <SpeakersDialog m={m} open={dlg === "speakers"} onOpenChange={(o) => setDlg(o ? "speakers" : "")} reload={reload} />
       <Dialog open={dlg === "delete"} onOpenChange={(o) => setDlg(o ? "delete" : "")} title="Delete this meeting?"

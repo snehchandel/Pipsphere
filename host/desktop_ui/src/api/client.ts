@@ -265,6 +265,8 @@ export const api = {
   trimMeeting: (id: string, start_s: number, end_s: number | null) =>
     req<{ queued: boolean; start_s: number; end_s: number; cut_off_s: number }>("POST", `/meetings/${id}/trim`, { start_s, end_s }),
   untrimMeeting: (id: string) => req<{ queued: boolean }>("POST", `/meetings/${id}/untrim`),
+  mergeMeetings: (ids: string[]) =>
+    req<{ id: string; merged: string[]; duration_s: number; not_recorded_s: number; notes: string }>("POST", "/meetings/merge", { ids }),
 
   // recording on this PC
   recordingSources: () => req<RecordingSources>("GET", "/recording/sources"),
