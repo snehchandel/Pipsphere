@@ -5,7 +5,7 @@ import { useLive } from "../../api/live";
 import type { ReviewItem, ShutdownFacts } from "../../api/review";
 import { dayName, review } from "../../api/review";
 import { Button } from "../ui/button";
-import { Pill, PILL_OF_KIND } from "../ui/pill";
+import { KindIcon, MeetingPill, PILL_OF_KIND } from "../ui/pill";
 import { Card, CardTitle, Empty, Input, Label, Textarea } from "../ui/primitives";
 import { formatTime } from "../../lib/format";
 import { Checkbox, Select, TimeInput } from "../ui/controls";
@@ -37,7 +37,8 @@ function OpenRow({ item, today, tomorrow, onDone }: { item: ReviewItem; today: s
       <span className="tabular w-12 shrink-0 text-sm font-semibold text-muted">{item.hhmm || "any"}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={item.title}>{item.title}</span>
       {item.overdue && item.date && <span className="shrink-0 text-xs text-muted">from {dayName(item.date)}</span>}
-      <Pill kind={PILL_OF_KIND[item.kind] ?? "neutral"} className="shrink-0">{KIND[item.kind] ?? "Item"}</Pill>
+      <MeetingPill id={item.id} className="max-w-[12rem] shrink-0" />
+      <KindIcon kind={PILL_OF_KIND[item.kind] ?? "task"} label={item.kind === 3 ? "Meeting item to decide" : KIND[item.kind]} />
       <span className="flex shrink-0 gap-1">
         {!item.recurring && <Button size="sm" variant="ghost" aria-label={`Move ${item.title} to tomorrow`}
           onClick={() => void act("tomorrow")}><ArrowRight size={16} aria-hidden /> Tomorrow</Button>}
@@ -161,7 +162,8 @@ export function ShutdownPanel() {
                 <li key={i.id + i.hhmm} className="flex items-center gap-3 rounded-control px-2 py-1.5 hover:bg-paper-2">
                   <span className="tabular w-12 shrink-0 text-sm font-semibold text-muted">{i.hhmm || "any"}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={i.title}>{i.title}</span>
-                  <Pill kind={PILL_OF_KIND[i.kind] ?? "neutral"} className="shrink-0">{KIND[i.kind] ?? "Item"}</Pill>
+                  <MeetingPill id={i.id} className="max-w-[12rem] shrink-0" />
+      <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : KIND[i.kind]} />
                 </li>))}
             </ul>)}
         </Card>

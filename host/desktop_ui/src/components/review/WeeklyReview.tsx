@@ -6,7 +6,7 @@ import { useLive } from "../../api/live";
 import type { WeeklyFacts } from "../../api/review";
 import { dayName, nextMonday, review } from "../../api/review";
 import { Button } from "../ui/button";
-import { Pill, PILL_OF_KIND } from "../ui/pill";
+import { KindIcon, MeetingPill, PILL_OF_KIND } from "../ui/pill";
 import { Card, CardTitle, Empty, Input, Label, Textarea } from "../ui/primitives";
 import { ProgressBars, WeekNumbers } from "./ProgressCard";
 
@@ -121,7 +121,8 @@ export function WeeklyReview() {
                       <li key={i.id + i.hhmm} className="flex items-center gap-3 rounded-control px-2 py-1 hover:bg-paper-2">
                         <span className="tabular w-12 shrink-0 text-xs font-semibold text-muted">{i.hhmm || "any"}</span>
                         <span className="min-w-0 flex-1 truncate text-sm text-ink" title={i.title}>{i.title}</span>
-                        <Pill kind={PILL_OF_KIND[i.kind] ?? "neutral"} className="shrink-0">{KIND[i.kind] ?? "Item"}</Pill>
+                        <MeetingPill id={i.id} className="max-w-[12rem] shrink-0" />
+      <KindIcon kind={PILL_OF_KIND[i.kind] ?? "task"} label={i.kind === 3 ? "Meeting item to decide" : KIND[i.kind]} />
                       </li>))}
                     {d.items.length > 5 && <li className="px-2 text-xs text-muted">+{d.items.length - 5} more</li>}
                   </ul>

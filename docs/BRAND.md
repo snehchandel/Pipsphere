@@ -110,7 +110,9 @@ Motion stops when reduced motion is asked for and while the window is in the bac
   **coloured kind icon** alone, in one column at the right (`KindIcon`: task check-square green, reminder bell pink,
   alarm clock amber, event calendar blue, meeting item people violet); no kind pill, no kind word (the word is the
   icon's tooltip and screen-reader name). The tick box is coloured by kind too, but it is the control, not the
-  marker. Important = a red flag icon (ADR-071 amended, replaces D8).
+  marker. Important = a red flag icon (ADR-071 amended, replaces D8). Same on Review and in a meeting's action items (made into a task
+  or reminder = its icon). Pane toolbars stay on one row: in a narrow pane the menu words drop to icons (container
+  queries), still read out.
 - **Meeting source pill (a standing rule, ADR-071):** every item whose source is a meeting (a task, reminder or
   parked note made from an action item, an action item still to decide) shows a violet pill naming the meeting,
   on **every** tab and list, and that pill is **always clickable** and opens the meeting. Use `MeetingPill`
