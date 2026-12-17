@@ -1038,7 +1038,8 @@ class MeetingService:
             if not idx:
                 continue
             feats = [np.array(segments[i]["embedding"]) if segments[i].get("embedding") else None for i in idx]
-            d = diarize.diarize(feats, [segments[i]["end_s"] - segments[i]["start_s"] for i in idx], num_speakers)
+            d = diarize.diarize(feats, [segments[i]["end_s"] - segments[i]["start_s"] for i in idx], num_speakers,
+                                known=[p["embedding"] for p in profiles])
             for c, prof in diarize.match_profiles(d, profiles).items():
                 known[c + offset] = prof
             for i, lab in zip(idx, d.labels, strict=True):

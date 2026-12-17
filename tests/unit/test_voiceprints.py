@@ -96,6 +96,40 @@ def test_forcing_the_count_and_profiles_of_the_other_kind_are_ignored() -> None:
     assert diarize.match_profiles(d, [old, ana]) == {1: ana}
 
 
+def _town_hall(seed: int = 3):  # type: ignore[no-untyped-def]
+    """One person talks for 150 lines; five others ask a question or two (6, 2, 4, 8 and 10 lines)."""
+    rng = np.random.default_rng(seed)
+    centers = rng.normal(size=(6, 192))
+    centers /= np.linalg.norm(centers, axis=1, keepdims=True)
+    quiet = [1] * 6 + [2] * 2 + [3] * 4 + [4] * 8 + [5] * 10
+    rng.shuffle(quiet)
+    truth = [0] * 150 + quiet
+    feats = [centers[t] + rng.normal(0, 0.045, 192) for t in truth]
+    return feats, truth, centers, rng
+
+
+def test_quiet_people_with_remembered_voices_are_split_out() -> None:
+    feats, truth, centers, rng = _town_hall()
+    dur = [5.0] * len(feats)
+    merged = diarize.diarize(feats, dur)
+    assert max(merged.labels) + 1 < 6  # the eigengap alone lumps the quiet people together
+    known = [list(centers[i] + rng.normal(0, 0.02, 192)) for i in (1, 2, 3, 4, 5)]  # the talker is not known
+    d = diarize.diarize(feats, dur, known=known)
+    assert max(d.labels) + 1 == 6
+    assert len(set(zip(d.labels, truth, strict=True))) == 6  # one label per person
+
+
+def test_remembered_voices_do_not_split_a_person_or_a_forced_count() -> None:
+    feats, _ = _voices(2, 40, spread=0.05)
+    others = np.random.default_rng(9).normal(size=(5, 192))
+    d = diarize.diarize(feats, [3.0] * 40, known=[list(v) for v in others])  # nobody here is remembered
+    assert max(d.labels) + 1 == 2
+    feats, _, centers, _ = _town_hall()
+    known = [list(c) for c in centers]
+    d = diarize.diarize(feats, [5.0] * len(feats), num_speakers=2, known=known)
+    assert max(d.labels) + 1 == 2  # "Detect again" with a count is the user's call
+
+
 # ---- the service ------------------------------------------------------------------------------------------
 def _wav(path: Path, pcm: bytes) -> Path:
     path.write_bytes(wav_header(len(pcm)) + pcm)

@@ -1550,3 +1550,21 @@ often the small model reports changes that were only discussed (the check pass i
 - **Removed:** the Review tabs (shut down today, weekly review, progress). The `/api/v1/review/*` routes stay
   (Focus uses the 2-minute starter).
 
+
+## ADR-073 — Remembered voices split speakers the eigengap merged (amends ADR-038)
+
+- **Problem:** in a town-hall style meeting (one person ~80 % of the talk, four others asking a question or two,
+  12–47 s each) NME-SC found 3 speakers for 6 people. The quiet people's lines are too few to form their own
+  block in the pruned neighbour graph, so four of them became one "speaker", which then took the name of the
+  remembered voice nearest its average. Their voiceprints were fine: every line was 0.10–0.45 (cosine) from its
+  own person's remembered voice and 0.54+ from anyone else's.
+- **Decision:** after clustering (neural voiceprints, no forced count), each line is matched to the remembered
+  voices: it is a voice's when it is within 0.45 of it and at least 0.15 closer than to any other remembered voice
+  (`NEURAL_LINE_VOICE`, `NEURAL_LINE_MARGIN`). A voice with at least 2 such lines and 4 s across the whole meeting
+  (`KNOWN_MIN_*`; counted across groups, since two lines of one person can land in two clusters) becomes a speaker
+  of its own. What each group has left stays a speaker only if it has the usual minimum talk and is not one of
+  those voices; otherwise its lines go to the nearest speaker (`_split_known_voices` in `diarize.py`).
+- **Checked:** the meeting above now has all 6 people right. On the other 32 meetings in the database the speaker
+  counts match what the user named; slivers of at most ~12 s move, and two meetings gain a person someone refers to by name
+ . A forced count (Detect again with a number) ignores remembered voices.
+- **Limits:** only helps people who have a remembered voice; a quiet newcomer still merges until named once.

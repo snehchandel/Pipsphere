@@ -31,6 +31,10 @@ NEURAL_MIN_S = 1.0         # neural: lines this long are clustered, shorter ones
 NEURAL_MIN_SHARE, NEURAL_MIN_TALK_S = 0.03, 20.0  # neural: a "speaker" needs 3 % of the talk or 20 s
 NMESC_P_RATIOS = np.linspace(0.02, 0.25, 12)  # NME-SC: share of nearest neighbours kept per line (searched)
 NEURAL_SAME_VOICE = 0.40   # neural: speakers whose voices are closer than this (cosine) are one person
+# A line is a remembered voice's when it is this close to it and clearly closer than to any other remembered voice.
+# On a real 18-minute meeting every such line was the right person (best 0.12-0.45, the next voice 0.54+).
+NEURAL_LINE_VOICE, NEURAL_LINE_MARGIN = 0.45, 0.15
+KNOWN_MIN_LINES, KNOWN_MIN_S = 2, 4.0  # a remembered voice needs this many lines and seconds to split a speaker
 
 # Typical within-speaker spread of each feature (MFCC means 1-19, MFCC stds, delta stds, log-F0 median, log-F0
 # IQR), measured on multi-voice recordings. Dividing by it weights every feature by how much it varies *between*
@@ -310,6 +314,46 @@ def _merge_same_voice(z: np.ndarray, dur: np.ndarray, groups: list[np.ndarray]) 
     return groups
 
 
+def _split_known_voices(z: np.ndarray, dur: np.ndarray, groups: list[np.ndarray],
+                        known: np.ndarray) -> list[np.ndarray]:
+    """Split a speaker whose lines are several remembered voices. When one person talks most of the meeting and
+    the others only ask a question or two, the eigengap finds too few speakers and the quiet people end up as
+    one "speaker" (or two lines of one person in two speakers), although each of their lines is right next to
+    that person's remembered voice. Every remembered voice with enough clear lines across the meeting becomes a
+    speaker of its own; what is left of each group stays a speaker only if it has enough talk and is nobody's
+    voice already, otherwise its lines go to the nearest voice. known: unit voiceprints of remembered voices."""
+    if len(known) < 2 or not groups:
+        return groups
+    d = 1.0 - z @ known.T
+    order = np.argsort(d, axis=1)
+    rows = np.arange(len(z))
+    best, second = d[rows, order[:, 0]], d[rows, order[:, 1]]
+    claim = np.where((best <= NEURAL_LINE_VOICE) & (second - best >= NEURAL_LINE_MARGIN), order[:, 0], -1)
+    need = min(NEURAL_MIN_TALK_S, NEURAL_MIN_SHARE * float(dur.sum()))
+
+    def unit_mean(g: np.ndarray) -> np.ndarray:
+        c = (z[g] * dur[g, None]).sum(0)
+        return c / max(float(np.linalg.norm(c)), 1e-9)
+
+    members = np.sort(np.concatenate(groups))
+    voices = []
+    for v in sorted(set(claim[members].tolist()) - {-1}):
+        lines = members[claim[members] == v]
+        if len(lines) >= KNOWN_MIN_LINES and float(dur[lines].sum()) >= KNOWN_MIN_S:
+            voices.append(lines)
+    if not voices:
+        return groups
+    taken = np.concatenate(voices)
+    out = list(voices)
+    for g in groups:  # what the remembered voices leave over may be someone else (a voice nobody has named yet)
+        rest = g[~np.isin(g, taken)]
+        if len(rest) and float(dur[rest].sum()) >= need:
+            r = unit_mean(rest)
+            if min(1.0 - float(unit_mean(p) @ r) for p in voices) > NEURAL_SAME_VOICE:
+                out.append(rest)
+    return out
+
+
 @dataclass
 class Diarization:
     labels: list[int]                  # speaker index per segment (0-based, in order of first appearance)
@@ -318,7 +362,9 @@ class Diarization:
 
 
 def diarize(feats: list[np.ndarray | None], durations: list[float], num_speakers: int | None = None,
-            max_speakers: int = 8) -> Diarization:
+            max_speakers: int = 8, known: list[list[float]] | None = None) -> Diarization:
+    """known: remembered voices' voiceprints; with neural features and no forced count they split a speaker
+    that holds several of them (_split_known_voices)."""
     n = len(feats)
     dims = [len(f) for f in feats if f is not None and len(f)]
     if not dims:
@@ -335,6 +381,9 @@ def diarize(feats: list[np.ndarray | None], durations: list[float], num_speakers
 
     if space.neural:
         groups = _spectral_groups(z, dur, num_speakers, max_speakers)
+        voices = [v for v in (known or []) if len(v) == dim]
+        if num_speakers is None and voices:
+            groups = _split_known_voices(z, dur, groups, space.z(np.array(voices)))
     else:
         # long meetings: cluster the longest segments, assign the rest to the nearest voice
         core = np.sort(np.argsort(-dur)[:MAX_CLUSTER_ITEMS])
