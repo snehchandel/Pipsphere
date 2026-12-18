@@ -18,7 +18,7 @@ notes **on your machine**. No meeting bot joins your calls, and nothing is uploa
 
 <sub>All names and meetings in these images are made up.</sub>
 
-[Download for Windows](https://github.com/snehchandel/Pipsphere/releases/latest) ·
+[Download for Windows or Mac](https://github.com/snehchandel/Pipsphere/releases/latest) ·
 [User manual](docs/USER_MANUAL.md) · [API & MCP](docs/API.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
@@ -113,10 +113,16 @@ Everything inside *Your Windows PC* runs offline once the models are downloaded.
 **Requirements:** Windows 10 or 11 (64-bit), 8 GB RAM (16 GB recommended), about 3 GB of disk plus ~115 MB per
 hour of recordings.
 
-**On a Mac** (macOS 12+, Apple silicon or Intel): there is no download yet - build `PIP.app` yourself (see
-[Build from source](#build-from-source)). Speech runs on the processor, and recording on the Mac uses its
-microphones; to also capture the other side of a call, route the Mac's sound through a virtual device such as
-BlackHole and pick it as the microphone.
+**On a Mac** (preview; macOS 14 or later, Apple silicon):
+
+1. **Download** `PIP-<version>.dmg` from the [latest release](https://github.com/snehchandel/Pipsphere/releases/latest),
+   open it and drag **PIP** to **Applications**.
+2. The app isn't signed with an Apple Developer ID yet, so macOS blocks it the first time. Try to open PIP once, then
+   go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+Speech runs on the processor, and recording uses the Mac's microphones; to also capture the other side of a call,
+route the Mac's sound through a virtual device such as BlackHole. The Mac app doesn't update itself yet and doesn't
+include the PIP board's firmware. On an Intel Mac, [build it from source](#build-from-source).
 
 ## Features
 
@@ -189,7 +195,7 @@ git clone https://github.com/snehchandel/Pipsphere.git && cd Pipsphere
 python3 -m venv .venv && .venv/bin/pip install -r host/requirements-runtime.txt
 (cd host/desktop_ui && npm install && npm run build)
 .venv/bin/python tools/pip_tray.pyw        # run it, or build the app:
-tools/build_mac.sh                         # -> build/app/dist/PIP.app and build/app/PIP-<version>-macos-<arch>.dmg
+tools/build_mac.sh                         # -> build/app/dist/PIP.app and build/app/PIP-<version>.dmg
 ```
 
 The app opens at http://127.0.0.1:18421. Python 3.11+ and Node.js 22 are needed. Tests, the simulator, the
