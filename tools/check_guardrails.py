@@ -91,7 +91,7 @@ def gate_wiring(fails: list[str]) -> None:
         fails.extend(f"wiring: {ln.removeprefix('FAIL ')}" for ln in lines)
 
 
-def gate_traceability(fails: list[str]) -> None:
+def gate_traceability(fails: list[str], warns: list[str], skip_e2e: bool) -> None:
     for e in EXPRESSIONS:
         if not (ROOT / f"artifacts/pip/png/{e}.png").exists():
             fails.append(f"expression {e}: no rendered sprite")
@@ -107,6 +107,8 @@ def gate_traceability(fails: list[str]) -> None:
                 fails.append(f"desktop view {v}: no passing Playwright check")
         if r["failures"]:
             fails.append(f"desktop E2E has {len(r['failures'])} failures")
+    elif skip_e2e:
+        warns.append("desktop E2E results not checked (--skip-desktop-e2e)")
     else:
         fails.append("artifacts/desktop/results.json missing (run tools/verify_desktop_ui.py)")
     tests = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ROOT / "tests").rglob("*")
@@ -124,6 +126,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", type=int, default=9)
     ap.add_argument("--skip-builds", action="store_true")
+    ap.add_argument("--skip-desktop-e2e", action="store_true",
+                    help="for CI: do not ask for the local Playwright results (tools/verify_desktop_ui.py); never for a release check")
     a = ap.parse_args()
     fails: list[str] = []
     warns: list[str] = []
@@ -133,7 +137,7 @@ def main() -> int:
     if a.phase >= 2 and not a.skip_builds:
         gate_builds(fails)
     if a.phase >= 7:
-        gate_traceability(fails)
+        gate_traceability(fails, warns, a.skip_desktop_e2e)
     for w in warns:
         print("WARN", w)
     for f in fails:

@@ -62,7 +62,7 @@ jobs:
           npx eslint src
           npm run build
       - name: Guardrails
-        run: python tools/check_guardrails.py --skip-builds
+        run: python tools/check_guardrails.py --skip-builds --skip-desktop-e2e
 
   package-windows:
     name: PIP.exe + installer
