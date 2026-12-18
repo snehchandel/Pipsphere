@@ -1260,7 +1260,7 @@ class MeetingService:
             lines.append(f"the recording stopped at {clock(prev['ended_at'] or prev['started_at'])} and started again "
                          f"at {clock(nxt['started_at'])} ({_clock(off)} into this recording); about {_clock(gap)} "
                          f"in between was not recorded")
-        note = (f"Merged from {len(parts)} recordings, since the recording was stopped partway through: "  # private-ok (the app's own wording)
+        note = (f"Merged from {len(parts)} recordings, since the recording was stopped partway through: "  # private-ok
                 + "; ".join(lines) + ".")
         notes = "\n\n".join([note] + [str(m["notes"]).strip() for m in parts if (m.get("notes") or "").strip()])
         default = re.compile(r"^Meeting\W+\w{3} \w{3} \d+, \d+:\d+$")

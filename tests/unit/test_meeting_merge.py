@@ -59,7 +59,7 @@ def test_two_parts_become_one_meeting_with_a_note(tmp_path: Path) -> None:
         assert [x["text"] for x in m["segments"]] == [t for *_, t in FIRST + SECOND]
         assert [x["start_s"] for x in m["segments"]] == [0.5, 2.5, 6.5, 9.5]  # the second part starts at 6 s
         assert [x["idx"] for x in m["segments"]] == [0, 1, 2, 3]
-        assert "Merged from 2 recordings, since the recording was stopped partway through" in m["notes"]  # private-ok (the app's own wording)
+        assert "Merged from 2 recordings, since the recording was stopped partway through" in m["notes"]  # private-ok
         assert "0:06 into this recording" in m["notes"] and "about 11:54 in between was not recorded" in m["notes"]
         ana = m["segments"][0]["speaker_key"]
         assert {sp["key"]: sp["name"] for sp in m["speakers"]}[ana] == "Ana"
