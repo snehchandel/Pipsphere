@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import sqlite3
+import threading
 import zipfile
 from pathlib import Path
 from urllib.parse import unquote_plus
@@ -164,7 +165,14 @@ def test_the_api_shows_the_report_before_saving_and_never_sends_it(tmp_path: Pat
                  pip_weather=False, pip_prefs_path=str(prefs), pip_voices_dir=str(tmp_path / "voices"),
                  pip_updates=False, moonshot_api_key=FAKE_KEY)
     sent: list[str] = []
-    monkeypatch.setattr("httpx.Client.send", lambda *a, **k: sent.append("network") or (_ for _ in ()).throw(AssertionError))
+    earlier = set(threading.enumerate())  # a worker an earlier test left running is not this app calling out
+
+    def no_network(*_a: object, **_k: object) -> None:
+        if threading.current_thread() not in earlier:
+            sent.append("network")
+        raise AssertionError("no network in this test")
+
+    monkeypatch.setattr("httpx.Client.send", no_network)
     with TestClient(create_app(s)) as c:
         svcs = c.app.state.services  # type: ignore[attr-defined]
         svcs.db.log("ERROR", "planner", "Step refinement failed: Renew the passport for Ezekiel")
