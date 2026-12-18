@@ -9,6 +9,7 @@ import plistlib
 import re
 import socket
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -181,10 +182,11 @@ def test_login_item_from_the_repository_runs_python() -> None:
 
 # ---- one PIP per user (Unix socket): POSIX only, so it runs in the macOS CI job ---------------------------------
 @pytest.mark.skipif(not hasattr(socket, "AF_UNIX") or os.name == "nt", reason="Unix sockets + fcntl (macOS/Linux)")
-def test_posix_second_start_shows_the_running_pip(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_posix_second_start_shows_the_running_pip(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(desktop, "_PORT", f"t{os.getpid()}")
     monkeypatch.setattr(desktop, "ACK_WAIT_S", 1.5)
-    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    short = tempfile.mkdtemp(prefix="pip-", dir="/tmp")  # a socket path holds ~100 characters; tmp_path is longer on a Mac
+    monkeypatch.setattr("tempfile.gettempdir", lambda: short)
     first = desktop.PosixInstance()
     assert first.first
     shown: list[int] = []

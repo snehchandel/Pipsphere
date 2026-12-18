@@ -67,7 +67,7 @@ class LocalCA:
             ca = x509.load_pem_x509_certificate(self.ca_crt.read_bytes())
         else:
             ca_key = ec.generate_private_key(ec.SECP256R1())
-            name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"PIP on {hostname()} (this PC only)")])
+            name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"PIP on {hostname()[:42]} (this PC only)")])  # max 64
             permitted: list[x509.GeneralName] = [x509.IPAddress(ipaddress.ip_network(n)) for n in PRIVATE_NETS]
             permitted += [x509.DNSName("local"), x509.DNSName(hostname())]
             ca = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(ca_key.public_key())
@@ -93,7 +93,7 @@ class LocalCA:
         alt: list[x509.GeneralName] = [x509.DNSName(n) for n in names]
         alt += [x509.IPAddress(ipaddress.ip_address(a)) for a in addrs]
         crt = (x509.CertificateBuilder()
-               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, names[1])]))
+               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, names[1][:64])]))  # a label; the SANs count
                .issuer_name(ca.subject).public_key(key.public_key()).serial_number(x509.random_serial_number())
                .not_valid_before(now - dt.timedelta(days=1)).not_valid_after(now + dt.timedelta(days=397))
                .add_extension(x509.SubjectAlternativeName(alt), critical=False)

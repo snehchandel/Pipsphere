@@ -243,6 +243,18 @@ def test_local_ca_is_name_constrained_and_covers_the_addresses(tmp_path) -> None
     assert crt.read_bytes() != before  # a new address: re-made, same CA
 
 
+def test_a_very_long_computer_name_still_gets_a_certificate(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A certificate's common name holds 64 characters; a longer computer name used to break pairing a phone."""
+    from cryptography import x509
+
+    name = "a-very-long-computer-name-01." + "department-of-long-names." * 2 + "example.org"
+    monkeypatch.setattr("service.access.lan.hostname", lambda: name)
+    crt, _ = LocalCA(tmp_path / "certs").ensure(["192.168.1.20"])
+    leaf = x509.load_pem_x509_certificate(crt.read_bytes())
+    san = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert len(name) > 64 and name in san.get_values_for_type(x509.DNSName)  # the full name is still covered
+
+
 def test_setup_wizard_state_and_pairing_qr(tmp_path) -> None:  # type: ignore[no-untyped-def]
     with TestClient(create_app(_settings(tmp_path))) as c:
         st = c.get("/api/v1/setup").json()
