@@ -25,18 +25,18 @@ Starting from a terminal, restarting, and checking that it runs: see **9. Starti
 host**.
 
 ## 1a. PIP on a Mac
-PIP Companion also runs on a Mac (macOS 12 or newer). It works like the Windows app, with these differences.
+PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows app, with these differences.
 
 **Install**
-1. Open **PIP-<version>.dmg** and drag **PIP** onto **Applications**, then eject the disk image. Always open PIP
+1. Download **PIP-<version>.dmg** from the
+   [latest release](https://github.com/snehchandel/Pipsphere/releases/latest), open it and drag **PIP** onto **Applications**, then eject the disk image. Always open PIP
    from **Applications**, not from the disk image or Downloads (macOS runs it from a temporary copy there, and
    **Start at login** refuses until it is in Applications).
-   There is no download yet: build the disk image from the PIP folder with `tools/build_mac.sh` (see the README).
-   The disk image is for Apple-silicon Macs (M1 and newer); an Intel Mac needs its own build
-   (`PIP-<version>-x86_64.dmg`).
-2. Open **PIP** from Launchpad, Spotlight or the Applications folder. A disk image signed with an Apple Developer
-   ID and notarized opens normally. One built without that (the default when you build it yourself) is refused
-   the first time on another Mac: right-click **PIP** → **Open** → **Open**. After that it opens normally.
+   The download is for Apple-silicon Macs (M1 and newer); an Intel Mac needs its own build, made with
+   `tools/build_mac.sh` (`PIP-<version>-x86_64.dmg`, see the README).
+2. Open **PIP** from Launchpad, Spotlight or the Applications folder. The app isn't signed with an Apple
+   Developer ID yet, so macOS blocks it the first time: go to **System Settings → Privacy & Security** and click
+   **Open Anyway**. After that it opens normally.
 3. The **setup** runs as on Windows (see 1).
 4. macOS asks for permission twice, each time only once:
    - **Microphone** - the first time you record. Click **Allow**. Changed your mind? **System Settings → Privacy &
@@ -683,8 +683,8 @@ After 15 idle minutes offline PIP rests (sleep screen); press any button to wake
 - **Logs:** `data/logs/pip.log` (everything) and `data/logs/errors.log` (only problems). Installed app: the `logs`
   folder in `%LOCALAPPDATA%\PIP` (Windows) or `~/Library/Application Support/PIP` (Mac).
   **Restore Waveshare demo firmware:** see README.
-- **Mac: "PIP can't be opened because Apple cannot check it":** right-click **PIP** in Applications → **Open** →
-  **Open** (needed once, the app isn't signed yet).
+- **Mac: "PIP can't be opened because Apple cannot check it":** try to open PIP once, then click
+  **Open Anyway** in **System Settings → Privacy & Security** (needed once, the app isn't signed yet).
 - **Mac: recordings are silent:** PIP has no microphone permission. **System Settings → Privacy & Security →
   Microphone** → turn **PIP** on, then quit PIP (Cmd+Q) and open it again.
 
