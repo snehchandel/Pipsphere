@@ -233,5 +233,5 @@ def test_ci_workflow_is_manual_only_and_holds_no_secrets() -> None:
     wf = yaml.safe_load(text)
     triggers = wf.get("on", wf.get(True))  # YAML 1.1 reads a bare `on` key as True
     assert set(triggers) == {"workflow_dispatch"}
-    assert {job["runs-on"] for job in wf["jobs"].values() if isinstance(job["runs-on"], str)} >= {"macos-14"}
+    assert {job["runs-on"] for job in wf["jobs"].values() if isinstance(job["runs-on"], str)} >= {"macos-15"}
     assert not re.search(r"-----BEGIN|AKIA[0-9A-Z]{16}", text)

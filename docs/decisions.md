@@ -1219,7 +1219,7 @@ so `tests/unit/test_platform_mac.py` runs the Mac branches on Windows too):
 | Windows certificate store for downloads | `truststore` uses the macOS Keychain (Security framework) | `webclient.py` (docstring) |
 | Explorer (`os.startfile`, `explorer /select`) | Finder (`open`, `open -R`) | `service/reveal.py`, `routes_meetings.open_folder` |
 | Inno Setup installer | `PIP.app` in a `.dmg` named `PIP-<version>.dmg` (the updater's manifest name, ADR-056; Intel builds get an `-x86_64` suffix and are not release assets). With `PIP_SIGN_IDENTITY`: every Mach-O file, then the app, signed inside-out with the hardened runtime and `tools/macos/entitlements.plist` (microphone, unsigned executable memory for cffi/ctypes callbacks, library validation off for wheel dylibs; no sandbox: PIP opens a serial port and serves a local API); then the `.dmg` is signed, notarized with `notarytool` (keychain profile or App Store Connect API key) and stapled. `--release` refuses to finish without all of that | `tools/build_mac.sh` |
-| — | CI: `.github/workflows/build.yml`, **manual trigger only** (the owner decides about push/PR): tests, ruff, UI, guardrails on `windows-latest` + `macos-14` (arm64); optional packaging jobs sign only when repository secrets exist | CI |
+| — | CI: `.github/workflows/build.yml`, **manual trigger only** (the owner decides about push/PR): tests, ruff, UI, guardrails on `windows-latest` + `macos-15` (arm64); optional packaging jobs sign only when repository secrets exist | CI |
 
 **Only a real Mac can verify** (nothing below has been run; the build ran unsigned on Apple silicon in part 1):
 `build_mac.sh` with a Developer ID (codesign inside-out under the hardened runtime, then the smoke test passing
