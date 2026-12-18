@@ -72,19 +72,17 @@ def test_fk_cascade_deletes_steps() -> None:
 
 def test_check_constraints_reject_bad_data() -> None:
     db = Database(":memory:")
-    with pytest.raises(sqlite3.IntegrityError):
-        with db.tx() as c:
-            c.execute("INSERT INTO tasks(id,title,status,target_date,timezone,created_at,updated_at) "
-                      "VALUES ('x','t','WEIRD','d','tz','n','n')")
+    with pytest.raises(sqlite3.IntegrityError), db.tx() as c:
+        c.execute("INSERT INTO tasks(id,title,status,target_date,timezone,created_at,updated_at) "
+                  "VALUES ('x','t','WEIRD','d','tz','n','n')")
 
 
 def test_transaction_rolls_back_on_error() -> None:
     db = Database(":memory:")
     repo = TaskRepo(db)
-    with pytest.raises(RuntimeError):
-        with db.tx() as c:
-            c.execute("INSERT INTO parked_tasks(id,title,status,created_at) VALUES ('p1','x','PARKED','n')")
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), db.tx() as c:
+        c.execute("INSERT INTO parked_tasks(id,title,status,created_at) VALUES ('p1','x','PARKED','n')")
+        raise RuntimeError("boom")
     assert repo.parked() == []
 
 

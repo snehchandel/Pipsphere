@@ -70,7 +70,7 @@ def test_timed_tasks_and_recurring_alarms_on_calendar(manager) -> None:  # type:
 def test_planner_timed_task_gets_start_time(manager, now) -> None:  # type: ignore[no-untyped-def]
     from service.planner.local_rule import LocalRulePlanner
     manager.commit_plan(LocalRulePlanner().plan("gym tomorrow at 7:30am", now), "x")
-    t = [t for t in manager.tasks.list_tasks() if t["title"] == "Gym"][0]
+    t = next(t for t in manager.tasks.list_tasks() if t["title"] == "Gym")
     assert t["start_hhmm"] == "07:30" and t["target_date"] == "2026-11-24"
 
 

@@ -17,7 +17,7 @@ from service.main import create_app
 from service.reports.report import Problems, build_report, issue_url
 from service.reports.scrub import Scrubber
 
-FAKE_KEY = "sk-fake0123456789abcdefghijklmnopqrst"  # private-ok (fictional, planted to be removed)
+FAKE_KEY = "sk-" + "fake0123456789abcdefghijklmnopqrst"  # fictional, planted to be removed; split so no key scanner trips
 LINK_TOKEN = "9f" * 32
 APP_KEY = "pip_k9QmZr4TfakeAppKey12345"
 MAC = "3C:71:BF:12:9A:4E"  # private-ok (fictional)

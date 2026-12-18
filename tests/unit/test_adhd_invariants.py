@@ -70,7 +70,7 @@ def test_4_split_keeps_original_steps(now, manager) -> None:  # type: ignore[no-
     manager.commit_plan(P.plan("Finish Q3 report", now), "x")
     before = manager.active_task()["steps"]
     manager.timer.load(1500_000, 1500_000, "PAUSED")
-    cur, nxt = manager.rescue_split()
+    cur, _ = manager.rescue_split()
     after = manager.active_task()["steps"]
     assert len(after) == len(before) + 1
     assert all(s["status"] != "COMPLETED" for s in after)  # nothing falsely completed

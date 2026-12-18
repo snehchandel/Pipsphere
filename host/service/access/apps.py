@@ -45,7 +45,7 @@ RULES: list[tuple[str, str, str]] = [
     ("GET|POST", r"/api/v1/recording(/.*)?", "record"),
     ("POST", r"/api/v1/notes/import", "record"),  # a phone sends a voice note; reading/editing notes stays "tasks"
     ("GET", r"/api/v1/notes/record", "record"),   # and sees whether it is still being made
-    ("GET", r"/api/v1/notes(/(?!settings$|mentions$|items$)[A-Za-z0-9_-]+)?", "notes:read"),  # the list and one page (the phone's Recent notes)
+    ("GET", r"/api/v1/notes(/(?!settings$|mentions$|items$)[A-Za-z0-9_-]+)?", "notes:read"),  # the list + one page (phone)
     ("GET", r"/api/v1/(state|calendar|reminders|alarms|parked)(/.*)?", "tasks"),
     ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(tasks|steps|timer|calendar|events|reminders|alarms|parked)(/.*)?", "tasks"),
     ("GET|POST|PATCH|PUT|DELETE", r"/api/v1/(notes|tags|agenda)(/.*)?", "tasks"),
