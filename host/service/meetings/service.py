@@ -1456,6 +1456,11 @@ class MeetingService:
                         a[k] = prev[k]
                 if prev.get("due_user"):
                     a.update(due_user=True, due_date=prev.get("due_date"), due_time=prev.get("due_time"))
+        deleted = (m.get("summary") or {}).get("deleted_actions") or []
+        if deleted:  # nor does it bring back an item the user deleted
+            data["deleted_actions"] = deleted
+            data["action_items"] = [a for a in data.get("action_items") or []
+                                    if a.get("ref_id") or not act_mod.was_deleted(a["task"], deleted)]
         act_mod.enrich(data, m, self.my_name())
         self.repo.update(mid, summary_json=json.dumps(data), summary_status="READY", summary_engine=engine,
                          summary_error=None)
@@ -1620,6 +1625,27 @@ class MeetingService:
         self.touched(mid)
         self.m.changed()  # the calendar shows dated items
         return a
+
+    def delete_action(self, mid: str, index: int, task: str | None = None) -> None:
+        """Remove an action item that isn't one. Items after it move up, so a caller that may hold an old list also
+        passes the item's words: they decide, the index only breaks ties. An item that was made into something is
+        kept (ValueError): what was made would lose its link to the meeting."""
+        m = self.repo.get(mid)
+        items = ((m or {}).get("summary") or {}).get("action_items") or []
+        if m is None:
+            raise KeyError(mid)
+        if task is not None and not (0 <= index < len(items) and act_mod.same_task(items[index]["task"], task)):
+            index = next((i for i, a in enumerate(items) if act_mod.same_task(a["task"], task)), -1)
+        if not 0 <= index < len(items):
+            raise KeyError(index)
+        if items[index].get("ref_id") and items[index].get("status") in ("task", "reminder", "parked"):
+            raise ValueError("this item was already made into something - delete that first")
+        gone = items.pop(index)
+        m["summary"].setdefault("deleted_actions", []).append(gone["task"])
+        self.repo.update(mid, summary_json=json.dumps(m["summary"]))
+        self.notify("meeting_updated", {"id": mid, "status": m["status"]})
+        self.touched(mid)
+        self.m.changed()  # the calendar and the plan show undecided items
 
     def convert_actions(self, mid: str, picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Turn chosen action items into a task (on its date, else today), a reminder (date + time, 09:00 when no

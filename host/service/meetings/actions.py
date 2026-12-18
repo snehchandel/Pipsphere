@@ -11,7 +11,10 @@ these are MINE, and when?", not "park everything". So every action item gets:
 
 Dated items that are still `new` show on the Calendar ("from meeting", dashed) until the user decides; the user's own
 and unowned ones by default, other people's on request - they are their tasks, but a reminder to follow up on them
-can be made from the same item. Nothing is created without the user choosing it."""
+can be made from the same item. Nothing is created without the user choosing it.
+
+An item that should never have been one can be deleted: it leaves `action_items` (so every list, count, note and
+answer) and its words stay in the summary's `deleted_actions`, so making the summary again doesn't bring it back."""
 from __future__ import annotations
 
 import re
@@ -45,6 +48,23 @@ def tags_for_item(task_text: str, topics: list[str], limit: int = 3) -> list[str
         if name and name.lower() not in {x.lower() for x in out}:
             out.append(name)
     return out[:limit]
+
+
+def same_task(a: str, b: str) -> bool:
+    return " ".join(a.lower().split()) == " ".join(b.lower().split())
+
+
+def was_deleted(task: str, deleted: list[str]) -> bool:
+    """A new summary found an item the user deleted: the same words, or nearly (the AI rewords a little each time).
+    Strict on purpose - a deleted item coming back is a click, a real one silently missing is a missed commitment."""
+    def words(s: str) -> set[str]:
+        return {w for w in re.findall(r"[^\W_]+", s.lower()) if len(w) > 2}
+    mine = words(task)
+    for d in deleted:
+        other = words(d)
+        if same_task(task, d) or (mine and other and len(mine & other) / len(mine | other) >= 0.75):
+            return True
+    return False
 
 
 def meeting_day(meeting: dict[str, Any]) -> date:

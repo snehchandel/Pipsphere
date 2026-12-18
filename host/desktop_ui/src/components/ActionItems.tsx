@@ -1,15 +1,18 @@
-import { Bell, CalendarPlus, CircleCheck, CircleParking, Play, X } from "lucide-react";
+import { Bell, CalendarPlus, CircleCheck, CircleParking, Play, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { ActionItem, MadeItem, MeetingDetail } from "../api/types";
+import { canDeleteAction, deleteAction, isDeleting } from "../lib/actionDelete";
+import { usePendingDeletes } from "../lib/toast";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/primitives";
 import { Checkbox, DateInput, TimeInput } from "./ui/controls";
+import { RowAction } from "./ui/listrow";
 
 /* A meeting's action items, decided one by one or in bulk: tick the ones you want, then make them tasks (on their
-   date), reminders (a ping at that date/time) or parked tangents - or say "not for me". Items with a date also
+   date), reminders (a ping at that date/time) or parked tangents - or say "not for me", or delete one that isn't an action item at all. Items with a date also
    show on the Calendar until you decide. Yours (Settings -> Meetings -> your name) come first and are pre-ticked. */
 
 const STATUS: Record<string, string> = { task: "task", reminder: "reminder", parked: "parked", dismissed: "not for me" };
@@ -22,6 +25,7 @@ function toSeconds(at?: string | null): number | null {
 export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; onSeek: (t: number) => void; reload: () => void;
   onMade?: (made: MadeItem[]) => void }) {
   const { run } = useLive();
+  const deleting = usePendingDeletes();
   const items = m.summary?.action_items ?? [];
   const open = (a: ActionItem) => (a.status ?? "new") === "new" && !a.done;
   const [picked, setPicked] = useState<Set<number>>(() => new Set(items.map((a, i) => (open(a) && a.mine ? i : -1)).filter((i) => i >= 0)));
@@ -30,8 +34,9 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
   if (items.length === 0) return null;
   const when = (i: number, a: ActionItem) => dates[i] ?? { d: a.due_date ?? "", t: a.due_time ?? "" };
   const toggle = (i: number) => setPicked((p) => { const n = new Set(p); if (n.has(i)) n.delete(i); else n.add(i); return n; });
-  const sel = [...picked].filter((i) => open(items[i]));
-  const order = items.map((_, i) => i).sort((x, y) => Number(!open(items[x])) - Number(!open(items[y]))
+  const shown = (i: number) => !isDeleting(deleting, m.id, items[i]);
+  const sel = [...picked].filter((i) => items[i] && open(items[i]) && shown(i));
+  const order = items.map((_, i) => i).filter(shown).sort((x, y) => Number(!open(items[x])) - Number(!open(items[y]))
     || Number(!items[x].mine) - Number(!items[y].mine));
 
   const convert = async (as: "task" | "reminder" | "park") => {
@@ -103,6 +108,8 @@ export function ActionItems({ m, onSeek, reload, onMade }: { m: MeetingDetail; o
                     {a.due_date && a.due_exact === false && !a.due_user && <span className="text-xs text-muted">approximate</span>}
                   </div>
                 )}
+                {canDeleteAction(a) && <RowAction icon={Trash2} tone="danger" label={`Delete ${a.task}`}
+                  title="Not an action item: delete it (Undo for a few seconds)" onClick={() => deleteAction(m.id, i, a)} />}
               </div>
             </li>
           );

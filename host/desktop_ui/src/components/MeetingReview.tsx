@@ -6,6 +6,8 @@ import { api } from "../api/client";
 import { useLive } from "../api/live";
 import type { MadeItem, MeetingDetail, MeetingListItem, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
 import { actionsText, copyText, summaryText, transcriptText } from "../lib/copy";
+import { canDeleteAction, deleteAction, isDeleting } from "../lib/actionDelete";
+import { usePendingDeletes } from "../lib/toast";
 import { cleanPoint, clock, speakerColor, when } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 import { ActionItems } from "./ActionItems";
@@ -17,7 +19,7 @@ import { Menu } from "./ui/menu";
 import { KindIcon } from "./ui/pill";
 import { Badge, Empty, Input, Label, Select, Textarea } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
-import { AudioPlayer } from "./ui/listrow";
+import { AudioPlayer, RowAction } from "./ui/listrow";
 
 /* One meeting, laid out like a document editor: the transcript on the left (its own toolbar, the recording, and a box
    for context the AI should know), the summary on the right as a page (toolbar: Generate note, AI model, Template,
@@ -365,10 +367,12 @@ function H({ children }: { children: string }) {
 function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) => void; reload: () => void }) {
   const s = m.summary;
   const [triage, setTriage] = useState(false);
+  const deleting = usePendingDeletes();
   // what the last click made: kept here, because the action list rebuilds itself when the items' status changes
   const [made, setMade] = useState<MadeItem[]>([]);
   const closeMade = useCallback(() => setMade([]), []);
   if (!s) return null;
+  const hasActions = s.action_items.some((a) => !isDeleting(deleting, m.id, a));
   const toSec = (at?: string | null) => { const x = at?.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); return x ? Number(x[1] ?? 0) * 3600 + Number(x[2]) * 60 + Number(x[3]) : null; };
   return (
     <article className="text-sm leading-relaxed">
@@ -386,17 +390,19 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
         <ul className="list-disc space-y-0.5 pl-5">{s.changes!.map((c, i) => <li key={i}>
           <span className="font-semibold">{c.area}</span>: {c.said_at ? stamp(`[${c.said_at}] ${c.change}`, seek) : c.change}</li>)}</ul></section>}
       <div className="mt-5 flex items-center gap-2"><h3 className="text-base font-bold">Action items</h3>
-        {s.action_items.length > 0 && <Button size="sm" variant={triage ? "primary" : "ghost"} className="ml-auto" onClick={() => setTriage((t) => !t)}>
+        {hasActions && <Button size="sm" variant={triage ? "primary" : "ghost"} className="ml-auto" onClick={() => setTriage((t) => !t)}>
           {triage ? "Done planning" : "Plan these…"}</Button>}</div>
-      {s.action_items.length === 0 ? <p className="text-muted">None.</p> : triage
+      {!hasActions ? <p className="text-muted">None.</p> : triage
         ? <div className="mt-2"><ActionItems key={JSON.stringify(s.action_items.map((a) => [a.status, a.due_date, a.due_time]))} m={m} onSeek={seek} reload={reload} onMade={setMade} />
           <MadeNotice made={made} onClose={closeMade} /></div>
         : <div className="mt-2 overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-left text-sm">
             <thead className="bg-paper-2/60 text-xs text-muted"><tr>
               <th className="px-3 py-2 font-semibold">Owner</th><th className="px-3 py-2 font-semibold">Task</th>
-              <th className="px-3 py-2 font-semibold">Due</th><th className="px-3 py-2 font-semibold">Said at</th></tr></thead>
+              <th className="px-3 py-2 font-semibold">Due</th><th className="px-3 py-2 font-semibold">Said at</th>
+              <th className="w-10"><span className="sr-only">Delete</span></th></tr></thead>
             <tbody>{s.action_items.map((a, i) => {
+              if (isDeleting(deleting, m.id, a)) return null;
               const t = toSec(a.said_at);
               return (
                 <tr key={i} className="border-t border-line align-top">
@@ -406,6 +412,8 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
                     : a.status && a.status !== "new" && <Badge className="ml-1">{a.status === "dismissed" ? "not for me" : a.status}</Badge>}</td>
                   <td className="px-3 py-2 text-muted">{a.due_date ?? a.due ?? "—"}</td>
                   <td className="px-3 py-2">{t !== null ? <button className="tabular text-xs text-muted hover:text-ink" onClick={() => seek(t)}>[{a.said_at}]</button> : "—"}</td>
+                  <td className="py-1 pr-1">{canDeleteAction(a) && <RowAction icon={Trash2} tone="danger" label={`Delete ${a.task}`}
+                    title="Not an action item: delete it (Undo for a few seconds)" onClick={() => deleteAction(m.id, i, a)} />}</td>
                 </tr>);
             })}</tbody>
           </table></div>}

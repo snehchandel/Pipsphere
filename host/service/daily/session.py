@@ -26,7 +26,7 @@ from .. import errors
 from ..device.voice_out import speak_on_device
 from ..protocol import AckStatus, FrameType
 from . import pc_audio
-from .summary import MAX_QUESTIONS, Decision, gather, question, script, understand
+from .summary import MAX_QUESTIONS, Decision, find_item, gather, question, script, understand
 
 log = logging.getLogger("pip.daily")
 PIP_ANSWER_S = 45.0
@@ -316,8 +316,12 @@ class DaySummary:
 
     def _apply(self, q: dict[str, Any], dec: Decision) -> str:
         """Make what was chosen. Returns what PIP says back."""
-        mid, i = q["meeting_id"], q["index"]
+        mid = q["meeting_id"]
         try:
+            m = self.s.meetings.repo.get(mid) or {}
+            i = find_item((m.get("summary") or {}).get("action_items") or [], q)
+            if i is None:
+                return "That one was already decided in the app."
             if dec.action in ("reminder", "task", "park"):
                 made = self.s.meetings.convert_actions(mid, [{"index": i, "as": dec.action, "date": dec.day,
                                                               "time": dec.hhmm}])

@@ -57,6 +57,12 @@ def _clean(text: str, n: int = 90) -> str:
     return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "..."
 
 
+def find_item(items: list[dict[str, Any]], q: dict[str, Any]) -> int | None:
+    """Where a question's action item is now: deleting one in the app meanwhile moves the others up."""
+    at = [i for i, a in enumerate(items) if _clean(a.get("task"), 160) == q["task"]]
+    return q["index"] if q["index"] in at else at[0] if at else None
+
+
 def _first_sentence(text: str) -> str:
     text = re.sub(r"\[\d{1,2}:\d{2}(?::\d{2})?\]\s*", "", str(text or "")).strip()
     m = re.match(r"(.+?[.!?])(\s|$)", text)

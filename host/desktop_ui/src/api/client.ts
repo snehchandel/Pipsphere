@@ -218,6 +218,8 @@ export const api = {
     req<{ parked_ids: string[] }>("POST", `/meetings/${id}/park-actions`, indexes ? { indexes } : undefined),
   patchAction: (id: string, index: number, body: { task?: string; owner?: string; due_date?: string; due_time?: string;
     status?: "new" | "dismissed"; done?: boolean }) => req<unknown>("PATCH", `/meetings/${id}/actions/${index}`, body),
+  deleteAction: (id: string, index: number, task: string) =>
+    req<unknown>("DELETE", `/meetings/${id}/actions/${index}?task=${encodeURIComponent(task)}`),
   convertActions: (id: string, items: { index: number; as: "task" | "reminder" | "park"; date?: string; time?: string }[]) =>
     req<{ made: MadeItem[] }>("POST", `/meetings/${id}/actions/convert`, { items }),
   archiveMeeting: (id: string, archived: boolean) => req<unknown>("POST", `/meetings/${id}/archive`, { archived }),

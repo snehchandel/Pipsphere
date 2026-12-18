@@ -82,6 +82,7 @@ limited to private addresses and `.local` names, so it can't vouch for any web s
 | `GET /meetings/actions` | action items from every meeting |
 | `GET /meetings/sources` | which tasks, reminders and parked notes came from which meeting: item id -> `meeting_id`, `title`, `kind` |
 | `PATCH /meetings/{id}/actions/{i}` | change an action item's `status`, `owner`, `due_date` |
+| `DELETE /meetings/{id}/actions/{i}?task=...` | delete an action item for good; the ones after it move up, so pass its words in `task` (409 when it was already made into a task, reminder or parked note) |
 | `POST /meetings/import?filename=call.m4a&title=Call` | upload a recording (the request body is the file) |
 | `POST /notes/import?filename=idea.m4a` | upload a voice memo as a **note** (body = the file; permission `record`): transcribed, tidied and summarised on the PC; `GET /notes/record` shows its progress |
 | `POST /meetings/{id}/retranscribe` | transcribe again (another model or language) |

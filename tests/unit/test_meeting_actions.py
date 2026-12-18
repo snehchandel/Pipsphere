@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from service.config import Settings
+from service.daily.summary import find_item
 from service.main import create_app
 from service.meetings.actions import enrich, guess_my_name, is_mine
 from service.meetings.due import resolve_due
@@ -149,6 +150,44 @@ def test_choose_what_each_action_item_becomes_and_see_dated_ones_on_the_calendar
         assert c.patch(f"/api/v1/meetings/{mid}/actions/9", json={"status": "dismissed"}).status_code == 404
         assert c.post(f"/api/v1/meetings/{mid}/actions/convert", json={"items": [{"index": 0, "as": "x"}]}).status_code == 422
     ollama.close()
+
+
+def test_a_deleted_action_item_leaves_every_list_and_a_new_summary_does_not_bring_it_back(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    ollama = FakeOllama()
+    with _app(tmp_path, ollama) as c:
+        mid = _summarised_meeting(c)
+        url = f"/api/v1/meetings/{mid}/actions"
+
+        def left() -> list[str]:
+            return [a["task"] for a in c.get(f"/api/v1/meetings/{mid}").json()["summary"]["action_items"]]
+
+        assert c.delete(f"{url}/0?task=Send the Q3 budget").status_code == 204
+        assert left() == ["Book the client room", "Check the zebra migration"]
+        assert len(c.get("/api/v1/meetings/actions").json()["items"]) == 2
+        days = c.get("/api/v1/calendar?start=2026-11-23&days=14&others=true").json()
+        assert [i["title"] for d in days for i in d["items"] if i["kind"] == 3] == ["Book the client room"]
+        # an old list: index 2 is gone, the words still find the item; unknown words delete nothing
+        assert c.delete(f"{url}/0?task=Send the Q3 budget").status_code == 404
+        assert c.delete(f"{url}/9").status_code == 404
+        assert c.delete(f"{url}/2?task=Check the zebra migration").status_code == 204
+        assert left() == ["Book the client room"]
+        # one made into a reminder keeps its link to the meeting
+        c.post(f"{url}/convert", json={"items": [{"index": 0, "as": "reminder"}]})
+        assert c.delete(f"{url}/0").status_code == 409
+        # summarised again: the deleted ones stay away, also slightly reworded, and a new one gets in
+        c.app.state.services.meetings._save_summary(mid, {"title": "Weekly sync", "summary": "x", "decisions": [], "action_items": [  # type: ignore[attr-defined]
+            {"task": "Send the Q3 budget.", "owner": "Alex", "due": "Friday"}, {"task": "Check zebra migration", "owner": None, "due": None},
+            {"task": "Book the client room", "owner": "Lee", "due": "next week"},
+            {"task": "Send the Q3 budget summary to Lee for review", "owner": "Alex", "due": None}]}, "local/test")
+        assert left() == ["Book the client room", "Send the Q3 budget summary to Lee for review"]
+    ollama.close()
+
+
+def test_the_day_summary_finds_its_item_after_another_was_deleted() -> None:
+    q = {"index": 1, "task": "Book the client room"}
+    assert find_item([{"task": "Send it"}, {"task": "Book the client room"}], q) == 1
+    assert find_item([{"task": "Book the client room"}, {"task": "Check it"}], q) == 0
+    assert find_item([{"task": "Check it"}], q) is None
 
 
 def test_long_action_items_become_titles_cut_between_words() -> None:

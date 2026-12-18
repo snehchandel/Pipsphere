@@ -182,16 +182,16 @@ function RecordingBanner() {
   const hms = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
     <div role="status" aria-label={`PIP is recording a meeting, ${hms}`}
-      className="rec-card pointer-events-auto flex w-full items-center gap-3.5 rounded-panel py-3 pl-3.5 pr-3 text-paper shadow-raised">
+      className="rec-card pointer-events-auto flex w-full items-center gap-3 rounded-panel py-3 pl-3.5 pr-3 text-white">
       <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10" aria-hidden>
         <span className="absolute inset-0 animate-ping rounded-full bg-[var(--live-a)] opacity-25" />
         <span className="h-3.5 w-3.5 rounded-full bg-grad-live" /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-semibold leading-tight">Recording a meeting</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/65">On PIP · hold KEY to stop</p>
+        <p className="truncate text-sm font-semibold leading-tight">Recording a meeting</p>
+        <p className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-xs text-white/70">On PIP · hold KEY to stop</p>
       </div>
       <span className="rec-bars flex h-6 items-end gap-[3px]" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ animationDelay: `${i * 120}ms` }} />)}</span>
-      <span className="tabular font-mono text-[22px] font-semibold leading-none tracking-tight">{hms}</span>
+      <span className="tabular font-mono text-xl font-semibold leading-none tracking-tight">{hms}</span>
       <NavLink to="/meetings" className="ml-1 inline-flex h-8 shrink-0 items-center rounded-control bg-white/12 px-3 text-sm font-semibold text-white hover:bg-white/20">Open</NavLink>
     </div>
   );
@@ -380,8 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {ask && !chatPage && <AskPipPanel onClose={() => setAsk(false)} />}
         </div>
         <ErrorReportDialog />
-        <div className={cn("pointer-events-none fixed bottom-4 z-[60] flex w-[min(400px,calc(100vw-2rem))] flex-col items-end gap-2",
-          ask && !chatPage ? "right-[392px]" : "right-4")}>
+        <ToastRegion className={ask && !chatPage ? "right-[392px]" : "right-4"}>
           <AlarmBanner />
           <PlanningNotice />
           <ErrorBanner />
@@ -390,8 +389,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AckBanner />
           {error && <p role="alert" className="pointer-events-auto max-w-[360px] rounded-row bg-ink px-3 py-2 text-sm text-paper shadow-raised">
             {error} <button type="button" className="ml-1 font-semibold underline" onClick={() => openErrorReport(error)}>Send error report</button></p>}
-        </div>
-        <ToastRegion />
+        </ToastRegion>
       </div>
     </div>
     </TopBarSlot.Provider>

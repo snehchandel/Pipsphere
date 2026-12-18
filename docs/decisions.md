@@ -1568,3 +1568,15 @@ often the small model reports changes that were only discussed (the check pass i
   counts match what the user named; slivers of at most ~12 s move, and two meetings gain a person someone refers to by name
  . A forced count (Detect again with a number) ignores remembered voices.
 - **Limits:** only helps people who have a remembered voice; a quiet newcomer still merges until named once.
+
+## ADR-074 — Action items that aren't can be deleted
+- **Why:** a summary sometimes lists things nobody has to do. *Not for me* only marks them, so they stayed in the
+  meeting, its exports, the Obsidian note and the questions about meetings.
+- **Choice:** a bin on each row of the summary's table and of *Plan these*, with Undo instead of a dialog
+  (`DELETE /meetings/{id}/actions/{i}?task=`). The item leaves `action_items`; its words stay in the summary's
+  `deleted_actions`, and a new summary leaves out items with the same or nearly the same words (`was_deleted`, 75 %
+  of the words shared; strict, because a real item silently missing is worse than a deleted one coming back).
+- **Places move:** items are addressed by index, so a delete names the item's words and the day summary finds its
+  item again by its words before it applies an answer.
+- **Limits:** an item already made into a task, reminder or parked note has no bin: the made thing finds its meeting
+  through the item. A heavily reworded item can return after *Generate again*.

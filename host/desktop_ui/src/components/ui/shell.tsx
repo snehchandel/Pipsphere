@@ -87,13 +87,16 @@ function ToastCard({ t }: { t: Toast }) {
   );
 }
 
-/** The bottom-right toast region (16 px margin), and any cards the shell stacks there (alarms, reminders). */
-export function ToastRegion({ children }: { children?: ReactNode }) {
+/** The bottom-right corner (16 px margin): the cards the shell stacks there (alarm, recording), toasts below them - one
+    column, so a toast never covers a card. */
+export function ToastRegion({ children, className }: { children?: ReactNode; className?: string }) {
   const toasts = useToasts();
   return (
-    <div aria-live="polite" className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(400px,calc(100vw-2rem))] flex-col items-end gap-2">
+    <div className={cn("pointer-events-none fixed bottom-4 z-[60] flex w-[min(440px,calc(100vw-2rem))] flex-col items-end gap-2", className)}>
       {children}
-      {toasts.map((t) => <ToastCard key={t.id} t={t} />)}
+      <div aria-live="polite" className="flex w-full flex-col items-end gap-2 empty:hidden">
+        {toasts.map((t) => <ToastCard key={t.id} t={t} />)}
+      </div>
     </div>
   );
 }

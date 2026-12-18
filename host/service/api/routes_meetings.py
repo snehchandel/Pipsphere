@@ -500,6 +500,18 @@ def patch_action(mid: str, index: int, body: ActionPatch, req: Request) -> dict[
         raise HTTPException(404, "action item not found") from e
 
 
+@router.delete("/meetings/{mid}/actions/{index}", status_code=204)
+def delete_action(mid: str, index: int, req: Request, task: str | None = None) -> None:
+    """Remove an action item for good. `task` = its words, so a list that changed meanwhile can't lose another one."""
+    _meeting(req, mid)
+    try:
+        svc(req).meetings.delete_action(mid, index, task)
+    except KeyError as e:
+        raise HTTPException(404, "action item not found") from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+
+
 class Pick(BaseModel):
     index: int = Field(ge=0)
     as_: str = Field(alias="as", pattern="^(task|reminder|park)$")

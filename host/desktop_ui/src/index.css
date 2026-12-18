@@ -446,5 +446,6 @@ html.window-blur .lit::before { animation-play-state: paused; }
 
 /* The recording notice (ADR-071): a dark capsule in both themes, a live dot, a small level meter and a large clock. */
 .rec-card { background: linear-gradient(180deg, #232326, #161618); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 14px 40px rgb(0 0 0 / 0.35); }
+:root[data-theme="dark"] .rec-card { background: linear-gradient(180deg, #37373b, #2a2a2d); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 14px 40px rgb(0 0 0 / 0.6); }
 .rec-bars i { display: block; width: 3px; height: 30%; border-radius: 2px; background: var(--grad-live); animation: rec-bar 1.1s ease-in-out infinite; }
 @keyframes rec-bar { 0%, 100% { height: 25%; } 35% { height: 100%; } 65% { height: 50%; } }
