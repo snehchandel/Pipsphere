@@ -90,7 +90,7 @@ if MAC:
             "CFBundleDisplayName": "PIP Companion",
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
-            "LSMinimumSystemVersion": "12.0",
+            "LSMinimumSystemVersion": "14.0",  # what the bundled numpy, onnxruntime and PyAV wheels need
             "LSApplicationCategoryType": "public.app-category.productivity",
             "NSHighResolutionCapable": True,
             "NSRequiresAquaSystemAppearance": False,
