@@ -58,6 +58,7 @@ def bundle_checks(exe: Path) -> None:
     check(not any(n.startswith(("fake_kimi", "fake_ollama")) for n in names), "no test doubles bundled")
     check(not (internal / "nvidia").exists() and "cublas64_12.dll" not in names, "CUDA DLLs not bundled (GPU add-on)")
     check((internal / "ui" / "index.html").exists(), "companion UI bundled")
+    check(any((internal / "piper" / "espeak-ng-data").glob("*")), "Piper speech data bundled")
     check(any((internal / "service" / "storage" / "migrations").glob("*.sql")), "migrations bundled")
     size = sum(p.stat().st_size for p in app_root(exe).rglob("*") if p.is_file() and not p.is_symlink()) / 1e6
     print(f"       app folder: {size:.0f} MB")

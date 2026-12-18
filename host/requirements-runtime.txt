@@ -20,7 +20,7 @@ onnx-asr==0.12.0
 onnxruntime-gpu==1.24.4; sys_platform != "darwin"
 onnxruntime>=1.20; sys_platform == "darwin"  # macOS: no CUDA; the regular build (CPU, CoreML)
 truststore>=0.10
-piper-tts>=1.2
+piper-tts>=1.2,<1.9  # 1.9 moved everything to "piper_tts"; tools/pip.spec bundles "piper"
 # desktop app: tray icon + WebView2 window (service/desktop.py)
 pystray>=0.19
 pywebview>=5
