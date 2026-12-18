@@ -59,7 +59,8 @@ if ($DryRun) {
     exit 0
 }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "GitHub CLI (gh) not found - winget install GitHub.cli, then gh auth login" }
-$existing = gh release view $tag --repo $Repo --json isDraft 2>$null | ConvertFrom-Json
+$existing = $null  # "release not found" goes to stderr, which PowerShell 5.1 would turn into a fatal error
+try { $existing = gh release view $tag --repo $Repo --json isDraft 2>$null | ConvertFrom-Json } catch { $existing = $null }
 if ($existing) {
     if (-not $existing.isDraft) { throw "$tag is already published - bump the version in host\pyproject.toml" }
     gh release upload $tag @assets --clobber --repo $Repo
