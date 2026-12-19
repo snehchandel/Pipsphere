@@ -76,7 +76,8 @@ class ChatStore:
         if r is None:
             return None
         return {"id": r["id"], "kind": r["kind"], "title": r["title"], "at": r["created_at"],
-                "updated_at": r["updated_at"], "lines": json.loads(r["lines_json"] or "[]")}
+                "updated_at": r["updated_at"], "lines": json.loads(r["lines_json"] or "[]"),
+                "folder": r["folder_id"]}
 
     def removed(self, chat_id: str) -> bool:
         return self.db.one("SELECT 1 FROM chats WHERE id = ? AND deleted = 1", (chat_id,)) is not None
@@ -102,16 +103,19 @@ class ChatStore:
         self._changed(chat_id)
         return True
 
-    def append(self, chat_id: str | None, lines: list[dict[str, Any]], title: str = "", kind: str = "ask") -> str:
-        """Add lines to a chat; a missing or removed id starts a new one (titled by `title`). Returns its id."""
+    def append(self, chat_id: str | None, lines: list[dict[str, Any]], title: str = "", kind: str = "ask",
+               folder: str | None = None) -> str:
+        """Add lines to a chat; a missing or removed id starts a new one (titled by `title`; `folder`: the meeting
+        folder its questions keep to). Returns its id."""
         clean = _lines(lines)
         now = utcnow()
         with self.db.tx() as c:
             row = c.execute("SELECT lines_json FROM chats WHERE id = ? AND deleted = 0", (chat_id or "",)).fetchone()
             if row is None:
                 chat_id = new_id("chat")
-                c.execute("INSERT INTO chats(id, kind, title, created_at, updated_at, lines_json) VALUES (?,?,?,?,?,?)",
-                          (chat_id, kind, (title.strip() or "Chat")[:100], now, now, json.dumps(clean, ensure_ascii=False)))
+                c.execute("INSERT INTO chats(id, kind, title, created_at, updated_at, lines_json, folder_id) "
+                          "VALUES (?,?,?,?,?,?,?)", (chat_id, kind, (title.strip() or "Chat")[:100], now, now,
+                                                     json.dumps(clean, ensure_ascii=False), folder))
             else:
                 old = json.loads(row[0] or "[]")
                 c.execute("UPDATE chats SET lines_json = ?, updated_at = ? WHERE id = ?",

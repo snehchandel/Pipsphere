@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Copy, Cpu, Loader2, MessagesSquare, RotateCcw, Sparkles, SpellCheck } from "lucide-react";
+import { ArrowLeft, Check, Copy, Cpu, Folder, Loader2, MessagesSquare, RotateCcw, Sparkles, SpellCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AskCorrection, ChatLine, MeetingSource } from "../api/types";
 import { copyText } from "../lib/copy";
@@ -63,15 +63,16 @@ function CopyButton({ text, label, title }: { text: string; label?: string; titl
   );
 }
 
-export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onBack, onOpen }: {
+export function AskPanel({ title, lines, pending, error, busy, folder = "", only = "", onAsk, onNew, onBack, onOpen }: {
   title: string; lines: ChatLine[]; pending: { q: string; engine: AskEngine } | null; error: string; busy: boolean;
+  folder?: string; only?: string;  // the folder every question keeps to, and its name
   onAsk: (q: string, engine: AskEngine) => void; onNew: () => void; onBack: () => void;
   onOpen: (meetingId: string, at?: number) => void;
 }) {
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const mention = useMentionMenu({ value: q, setValue: setQ, field: box });
+  const mention = useMentionMenu({ value: q, setValue: setQ, field: box, folder });
   const n = lines.length;
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [n, busy, error]);
   useEffect(() => { if (!busy) box.current?.focus(); }, [busy]);
@@ -89,7 +90,9 @@ export function AskPanel({ title, lines, pending, error, busy, onAsk, onNew, onB
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 truncate text-lg font-extrabold" title={title}>
             <MessagesSquare size={20} aria-hidden className="shrink-0" /> <span className="truncate">{title}</span></h2>
-          <p className="truncate text-xs text-muted">Across all your meetings · kept under Recent</p>
+          <p className="flex items-center gap-1 truncate text-xs text-muted">{only
+            ? <><Folder size={13} aria-hidden className="shrink-0" /> Only {only === "No folder" ? "meetings in no folder" : <>meetings in <b className="text-ink">{only}</b></>}</>
+            : "Across all your meetings"} · kept under Recent</p>
         </div>
         {n > 0 && <CopyButton text={conversationText(title, lines)} label="Copy conversation" title="Copy the whole conversation" />}
         {n > 0 && <Button size="sm" variant="ghost" disabled={busy} onClick={onNew} title="Start a new conversation (this one stays under Recent)">

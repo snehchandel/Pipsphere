@@ -46,7 +46,8 @@ class ScriptedLLM:  # test double for LocalAI: records calls, answers like a mod
         assert isinstance(out, dict)
         return out
 
-    def chat_text(self, system: str, user: str, purpose: str, max_out: int = 700, num_ctx: int = 8192) -> str:
+    def chat_text(self, system: str, user: str, purpose: str, max_out: int = 700, num_ctx: int = 8192,
+                  steady: bool = False) -> str:
         self.calls.append((purpose, user))
         return "Sam sends the Q3 budget [Budget chat @ 00:02]."
 
@@ -234,8 +235,8 @@ def test_search_and_questions_use_only_the_matching_passages(manager, tmp_path) 
     hits = svc.search("Who sends the budget?")
     assert hits and {h["meeting_id"] for h in hits} == {budget} and "**budget**" in hits[0]["snippet"].lower()
     out = svc.ask("When is the budget being sent?")
-    prompt = llm.calls[-1][1]
-    assert "I'll send the Q3 budget by Friday." in prompt and "tomatoes" not in prompt
+    prompt = llm.calls[0][1]  # the meeting read for the question; then the answer from its facts
+    assert "I'll send the Q3 budget by Friday." in prompt and not any("tomatoes" in u for _, u in llm.calls)
     assert out["sources"][0]["meeting_id"] == budget and out["engine"] == "local/test" and "[Budget chat" in out["answer"]
     n = len(llm.calls)
     assert "couldn't find" in svc.ask("What about the zebra migration?")["answer"] and len(llm.calls) == n  # no call
@@ -250,8 +251,8 @@ def test_follow_up_questions_carry_the_conversation(manager, tmp_path) -> None: 
     first = svc.ask("Who sends the Q3 budget?")
     # "by when?" shares no word with the meeting: the earlier question finds the passage, the turn goes along
     out = svc.ask("And by when?", history=[{"question": "Who sends the Q3 budget?", "answer": first["answer"]}])
-    prompt = llm.calls[-1][1]
-    assert "Q: Who sends the Q3 budget?" in prompt and "I'll send the Q3 budget by Friday." in prompt
+    prompt = llm.calls[-2][1]
+    assert "Q: Who sends the Q3 budget?" in prompt and "Q: Who sends the Q3 budget?" in llm.calls[-1][1] and "I'll send the Q3 budget by Friday." in prompt
     assert prompt.index("Earlier in this conversation") < prompt.index("Question: And by when?")
     assert out["sources"] and out["sources"][0]["meeting_id"] == budget
     # narrowed to one meeting (connected apps): the conversation goes along too
@@ -286,6 +287,7 @@ def test_outcome_questions_read_the_notes_never_a_whole_transcript(manager, tmp_
     out = svc.ask("What were the takeaways?")
     prompt = llm.calls[-1][1]
     assert "Tomatoes move to the sunny bed." in prompt and "Buy stakes" in prompt and "Point 200" not in prompt
+    assert max(len(u) for _, u in llm.calls) < 2 * ask_mod.READ_CHARS  # the talk: only ever a part at a time
     assert {s["meeting_id"] for s in out["sources"]} == {garden} and "whole_transcript" not in out
 
 

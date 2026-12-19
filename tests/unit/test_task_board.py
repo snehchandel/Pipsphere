@@ -88,7 +88,7 @@ def test_board_columns_folders_links_and_related(tmp_path) -> None:  # type: ign
         assert c.patch(f"/api/v1/reminders/{rid}", json={"folder_id": f["id"]}).status_code == 200
         note = c.post("/api/v1/notes", json={"title": "Bed layout", "folder_id": f["id"]}).json()
         folders = c.get("/api/v1/folders").json()["folders"]
-        assert folders[0]["counts"] == {"notes": 1, "tasks": 1, "reminders": 1}
+        assert folders[0]["counts"] == {"notes": 1, "tasks": 1, "reminders": 1, "meetings": 0}
         page = c.get(f"/api/v1/folders/{f['id']}").json()
         assert ([n["id"] for n in page["notes"]], [x["id"] for x in page["tasks"]], [r["id"] for r in page["reminders"]]) \
             == ([note["id"]], [t["id"]], [rid])

@@ -3,6 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
+import { useMeetingFolder } from "../lib/meetingFolder";
 import { useLive } from "../api/live";
 import type { GraphNode, GraphNodeKind, MeetingDetail, MeetingGraph } from "../api/types";
 import { ForceSim } from "../lib/forceLayout";
@@ -537,6 +538,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
 
 function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
   const nav = useNavigate();
+  const folder = useMeetingFolder();
   const meetings = (node.meetings ?? []).map((mid) => graph.byId.get(`meeting:${mid}`)).filter((n): n is GraphNode => !!n)
     .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""));
   // what else these meetings link to: topics for a person, people for a topic (most shared first)
@@ -563,7 +565,7 @@ function HubPreview({ node, graph, onPick, onClose }: PreviewProps) {
           + (node.mentioned?.length ? ` · mentioned in ${node.mentioned.length}` : "")} />
       <div className="flex flex-wrap gap-2 pt-3">
         <Button size="sm" variant="secondary" title="Questions read only the meetings of this topic or person"
-          onClick={() => nav(`/meetings/ask?${node.kind === "person" ? "person" : "topic"}=${encodeURIComponent(node.label)}`)}>
+          onClick={() => nav(`/meetings/ask?${node.kind === "person" ? "person" : "topic"}=${encodeURIComponent(node.label)}${folder ? `&folder=${encodeURIComponent(folder)}` : ""}`)}>
           <MessageCircleQuestion size={16} aria-hidden /> Ask about these meetings</Button>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-3 pr-1">
@@ -660,9 +662,10 @@ export function MeetingGraphView({ selected, onSelect, onOpenMeeting }: {
   const [active, setActive] = useState(0);
   const [centerReq, setCenterReq] = useState<{ id: string; n: number } | null>(null);
 
+  const folder = useMeetingFolder();
   const load = useCallback(() => {
-    api.meetingGraph(archived).then((g) => { setGraph(g); setErr(""); }).catch((e: Error) => setErr(e.message));
-  }, [archived]);
+    api.meetingGraph(archived, folder).then((g) => { setGraph(g); setErr(""); }).catch((e: Error) => setErr(e.message));
+  }, [archived, folder]);
   useEffect(() => { load(); }, [load]);
   const tick = meetingEvt.status === "TRANSCRIBING" && meetingEvt.progress !== undefined;
   useEffect(() => { if (meetingEvt.n > 0 && !tick) load(); }, [meetingEvt, tick, load]);

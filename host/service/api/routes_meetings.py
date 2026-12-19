@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import re
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,14 @@ def _meeting(req: Request, mid: str) -> dict[str, Any]:
     return m
 
 
+@contextmanager
+def _folder_found() -> Iterator[None]:
+    try:
+        yield
+    except KeyError as e:
+        raise HTTPException(404, "folder not found") from e
+
+
 @router.get("/meetings")
 def list_meetings(req: Request) -> dict[str, Any]:
     s = svc(req)
@@ -43,9 +53,11 @@ def list_meetings(req: Request) -> dict[str, Any]:
 
 
 @router.get("/meetings/search")
-def search_meetings(req: Request, q: str, meeting_id: str | None = None, limit: int = 20) -> dict[str, Any]:
+def search_meetings(req: Request, q: str, meeting_id: str | None = None, limit: int = 20,
+                    folder: str | None = None) -> dict[str, Any]:
     """Full-text search over every transcript and summary (no AI): best passages first."""
-    return {"hits": svc(req).meetings.search(q[:300], meeting_id, max(1, min(limit, 50)))}
+    with _folder_found():
+        return {"hits": svc(req).meetings.search(q[:300], meeting_id, max(1, min(limit, 50)), folder)}
 
 
 class AskTurn(BaseModel):
@@ -68,6 +80,8 @@ class AskIn(BaseModel):
     topic: str | None = Field(default=None, max_length=120)
     person: str | None = Field(default=None, max_length=120)
     series: str | None = Field(default=None, max_length=120)
+    # only the meetings in this folder (id or name; "none" = in no folder, ADR-076); a saved chat keeps its folder
+    folder: str | None = Field(default=None, max_length=80)
 
 
 def chat_history(lines: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -88,12 +102,18 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
     # a connected app's key never writes into the user's chat list
     keep = (body.save or bool(body.chat_id)) and getattr(req.state, "app_key", None) is None
     history = [t.model_dump() for t in body.history]
+    folder = body.folder or None
     if keep and body.chat_id:
+        chat = s.chats.get(body.chat_id)
+        folder = chat["folder"] if chat else folder
         # enough turns to find the meeting the chat named (ADR-070); the prompt still sends only the last few
         history = chat_history(s.chats.history(body.chat_id, last=2 * 12)) or history
     try:
         scope = s.meetings.scope_ids(body.topic or "", body.person or "", body.series or "")
-        out = await asyncio.to_thread(s.meetings.ask, body.question, body.engine, body.meeting_id, history, scope)
+        out = await asyncio.to_thread(s.meetings.ask, body.question, body.engine, body.meeting_id, history, scope,
+                                      folder)
+    except KeyError as e:
+        raise HTTPException(404, "That folder is gone. Start a new conversation.") from e
     except LocalAIError as e:
         raise HTTPException(503, f"Local AI couldn't answer: {e}") from e
     except PlannerError as e:
@@ -106,14 +126,29 @@ async def ask_meetings(body: AskIn, req: Request) -> dict[str, Any]:
             {"who": "pip", "text": str(out.get("answer") or ""), "engine": out.get("engine", ""),
              "sources": out.get("sources") or [], "corrections": out.get("corrections") or [],
              "scope": out.get("scope")}],
-            title=body.question, kind="meeting")
+            title=body.question, kind="meeting", folder=folder)
     return out
 
 
 @router.get("/meetings/mentions")
-def meeting_mentions(req: Request) -> dict[str, Any]:
+def meeting_mentions(req: Request, folder: str | None = None) -> dict[str, Any]:
     """People, meetings and series a question may @mention: the list the Ask box shows after "@" (ADR-067)."""
-    return svc(req).meetings.mention_list()
+    with _folder_found():
+        return svc(req).meetings.mention_list(folder)
+
+
+class MoveIn(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=2000)
+    folder_id: str | None = Field(default=None, max_length=80)  # None = in no folder
+
+
+@router.put("/meetings/folder")
+def move_meetings(body: MoveIn, req: Request) -> dict[str, int]:
+    """Put meetings in a folder (the folders of notes, tasks and reminders), or take them out of theirs (ADR-076)."""
+    with _folder_found():
+        n = svc(req).meetings.move_to_folder(body.ids, body.folder_id)
+    svc(req).manager.changed()
+    return {"moved": n}
 
 
 @router.get("/meetings/actions")
@@ -130,16 +165,19 @@ def meeting_sources(req: Request) -> dict[str, Any]:
 
 
 @router.get("/meetings/graph")
-def meetings_graph(req: Request, archived: bool = False) -> dict[str, Any]:
+def meetings_graph(req: Request, archived: bool = False, folder: str | None = None) -> dict[str, Any]:
     """Meetings, summaries, people and topics as a graph (the links the Obsidian notes make)."""
     s = svc(req)
+    with _folder_found():
+        ids = s.meetings.folder_ids(folder)
     note_rows = []
     for brief in s.notes.notes():
         full = s.notes.get(brief["id"])
         if full:
             note_rows.append({"id": full["id"], "title": full["title"],
                               "body": " ".join(b.get("body") or "" for b in full["blocks"])})
-    return build_graph(s.meetings.repo.all_with_summaries(), s.vocabulary(), include_archived=archived,
+    rows = [m for m in s.meetings.repo.all_with_summaries() if ids is None or m["id"] in ids]
+    return build_graph(rows, s.vocabulary(), include_archived=archived,
                        people=[p["name"] for p in s.meetings.repo.profiles()], notes=note_rows)
 
 

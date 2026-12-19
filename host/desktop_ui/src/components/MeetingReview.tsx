@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { MadeItem, MeetingDetail, MeetingListItem, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
+import type { Folder, MadeItem, MeetingDetail, MeetingListItem, Segment, Speaker, SpeechModelOption, SummaryTemplate } from "../api/types";
 import { actionsText, copyText, summaryText, transcriptText } from "../lib/copy";
 import { canDeleteAction, deleteAction, isDeleting } from "../lib/actionDelete";
 import { usePendingDeletes } from "../lib/toast";
@@ -13,6 +13,7 @@ import { cn } from "../lib/utils";
 import { ActionItems } from "./ActionItems";
 import { MadeNotice } from "./MadeNotice";
 import { SummaryHandoff } from "./SummaryHandoff";
+import { FolderSelect } from "./TaskPanel";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Menu } from "./ui/menu";
@@ -442,6 +443,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jum
   const [engine, setEngine] = useState<Engine>("local");
   const [pane, setPane] = useState<"transcript" | "summary">("transcript");
   const [dlg, setDlg] = useState<"" | "delete" | "handoff" | "merge" | "redo" | "speakers" | "trim">("");
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [templates, setTemplates] = useState<SummaryTemplate[]>([]);
   const [copied, setCopied] = useState("");
   const [ratio, setRatio] = useState(() => Number(localStorage.getItem(RATIO_KEY)) || 0.42);
@@ -455,6 +457,8 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jum
     void api.meeting(id).then((d) => { setM(d); setTitle(d.title); setNotes(d.notes ?? ""); }).catch(() => setM(null));
   }, [id]);
   useEffect(() => { reload(); }, [reload]);
+  const loadFolders = useCallback(() => { void api.folders().then((r) => setFolders(r.folders)).catch(() => undefined); }, []);
+  useEffect(() => { loadFolders(); }, [loadFolders, data?.folder_id]);  // it may have moved into a folder made just now
   useEffect(() => { void api.templates().then((r) => setTemplates(r.templates)).catch(() => undefined); }, []);
   const liveProgress = meetingEvt.id === id && meetingEvt.status === "TRANSCRIBING" && meetingEvt.progress !== undefined;
   useEffect(() => { if (meetingEvt.id === id && !liveProgress) reload(); }, [meetingEvt, id, liveProgress, reload]);
@@ -624,6 +628,9 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jum
           <p className="px-1 text-sm text-muted">{when(m)} · <span className="tabular">{clock(m.duration_s)}</span>{aside > 0 && <> (trimmed; {clock(aside)} set aside)</>} · {SOURCE[m.source] ?? m.source}
             {m.gaps_s > 0 && ` · ${Math.round(m.gaps_s)} s lost to link drops`}</p>
         </div>
+        <div className="w-40 shrink-0" title="The folder this meeting is in">
+          <FolderSelect id="mr-folder" label="Folder" value={m.folder_id ?? ""} folders={folders}
+            onChange={(v) => void act("folder", async () => { await api.moveMeetings([m.id], v || null); loadFolders(); })} /></div>
         {m.archived ? <Badge>Archived</Badge> : null}
         <StatusBadge m={m} />
         <Menu align="right" label={<><MoreHorizontal size={16} aria-hidden /><span className="sr-only">More</span></>} items={[

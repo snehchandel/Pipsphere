@@ -22,6 +22,9 @@ SUMMARY = {"title": "Budget review", "summary": "The team went over the Q3 budge
 
 def answer(schema: dict[str, Any] | None, user: str) -> dict[str, Any] | str:
     """What a model would return for each step: summary, part notes, commitments scan, check, write-up."""
+    if schema is None and user.startswith("## "):  # one meeting read for a question (ask.py READ_PROMPT): its first line
+        said = re.search(r"Transcript:\n\[([\d:]+)\] ([^\n]*)", user)
+        return f"ANSWERS: yes\n- {said[2]} [{said[1]}]" if said else "none"
     if schema is None:
         return "Sam will send the Q3 budget by Friday [Budget chat @ 00:02]."
     props = set(schema.get("properties", {}))
@@ -62,7 +65,8 @@ def answer(schema: dict[str, Any] | None, user: str) -> dict[str, Any] | str:
 # sharing one (so "spend" finds "budget" the way a real model would, and nothing finds "zebra")
 MEANS = {"spend": "budget", "spending": "budget", "costs": "budget", "cost": "budget", "money": "budget"}
 EMBED_SKIP = {"search_document", "search_query", "what", "did", "say", "about", "the", "and", "for", "with", "that",
-              "this", "was", "were", "are", "is", "too"}
+              "this", "was", "were", "are", "is", "too", "from",
+              "meeting"}
 
 
 def embed(text: str) -> list[float]:

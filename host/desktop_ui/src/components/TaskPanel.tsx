@@ -45,9 +45,11 @@ import { MeetingPill } from "./ui/pill";
 import { Checkbox, DateInput, TimeInput } from "./ui/controls";
 export { TagEditor };
 
-export function FolderSelect({ value, folders, onChange, id }: { value: string; folders: Folder[]; onChange: (v: string) => void; id: string }) {
+export function FolderSelect({ value, folders, onChange, id, label }: {
+  value: string; folders: Folder[]; onChange: (v: string) => void; id: string; label?: string;
+}) {
   return (
-    <Select id={id} value={value} onChange={async (e) => {
+    <Select id={id} aria-label={label} value={value} onChange={async (e) => {
       if (e.target.value !== "__new") { onChange(e.target.value); return; }
       const name = window.prompt("Name of the new folder")?.trim();
       if (!name) return;

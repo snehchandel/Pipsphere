@@ -72,6 +72,7 @@ STALE_RECORDING_S = 180.0       # no audio for this long: the device is gone, ke
 SPEECH_MODELS = ("parakeet-tdt-0.6b-v3", "small.en", "medium.en", "large-v3-turbo", "large-v3")
 _DEFAULT_NAME = re.compile(r"^Speaker \d+$")
 DEVICE_STREAMS = 1_000_000   # stream ids below this are the PIP board's (u16); PC and phone recordings use higher ones
+NO_FOLDER = "none"              # `folder`: the meetings that are in no folder (ADR-076)
 UPGRADE_JOB = "~voiceprints"      # worker job: old MFCC voiceprints -> the speaker model
 TRIM_JOB = "~trim:"               # worker job "~trim:<meeting id>": trim its recording to `_trims[id]`
 # audio trimmed off a recording (PCM16, kept so it can be put back): before the meeting, after it, and the same for
@@ -717,6 +718,32 @@ class MeetingService:
             people = [p["name"] for p in self.repo.profiles()]
             self._links = (key, links_mod.build(self.repo.all_with_summaries(), self.vocabulary(), people))
         return self._links[1]
+
+    def folder_ids(self, folder: str | None) -> set[str] | None:
+        """The meetings in a folder (its id or name; NO_FOLDER = those in none); None = no folder asked for.
+        KeyError when there is no such folder: a question kept to a folder never falls back to every meeting."""
+        if not folder:
+            return None
+        fid: str | None = None
+        if folder != NO_FOLDER:
+            row = self.m.db.one("SELECT id FROM note_folders WHERE id=? OR name=? COLLATE NOCASE "
+                                "ORDER BY id=? DESC", (folder, folder.strip(), folder))
+            if row is None:
+                raise KeyError(folder)
+            fid = str(row["id"])
+        return {m["id"] for m in self.repo.list() if (m.get("folder_id") or None) == fid}
+
+    def move_to_folder(self, ids: list[str], folder_id: str | None) -> int:
+        """Put meetings in a folder (None = in no folder). Returns how many were moved."""
+        if folder_id and self.m.db.one("SELECT 1 FROM note_folders WHERE id=?", (folder_id,)) is None:
+            raise KeyError(folder_id)
+        n = 0
+        for mid in dict.fromkeys(ids):
+            m = self.repo.get(mid)
+            if m is not None and self.repo.update(mid, folder_id=folder_id or None):
+                n += 1
+                self.notify("meeting_updated", {"id": mid, "status": m["status"]})
+        return n
 
     def scope_ids(self, topic: str = "", person: str = "", series: str = "") -> set[str] | None:
         """The meetings of a topic, a person or a series (picked in the graph); None = no scope given."""
@@ -1525,14 +1552,16 @@ class MeetingService:
         return n
 
     # ---- questions + action items -----------------------------------------------------------------------
-    def search(self, q: str, meeting_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
-        return ask_mod.search(self.repo, q, limit, meeting_id, self.aliases())
+    def search(self, q: str, meeting_id: str | None = None, limit: int = 20,
+               folder: str | None = None) -> list[dict[str, Any]]:
+        return ask_mod.search(self.repo, q, limit, meeting_id, self.aliases(), self.folder_ids(folder))
 
-    def mention_list(self) -> dict[str, Any]:
+    def mention_list(self, folder: str | None = None) -> dict[str, Any]:
         """What a question may @mention (ADR-067): people (speakers, most meetings first), meetings (newest first,
         each by title + date) and series (a title shared by several meetings). Archived meetings are left out, as
-        questions leave them out."""
-        pool = [m for m in self.repo.list() if not m.get("archived")]
+        questions leave them out; `folder`: only its meetings and the people in them."""
+        ids = self.folder_ids(folder)
+        pool = [m for m in self.repo.list() if not m.get("archived") and (ids is None or m["id"] in ids)]
         seen: dict[str, list[dict[str, Any]]] = {}
         for m in pool:
             seen.setdefault(" ".join(str(m.get("title") or "").split()), []).append(m)
@@ -1551,28 +1580,37 @@ class MeetingService:
         return self._busy_kind in ("transcribe", "summarize", "voiceprints") or self._asking > 0
 
     def ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
-            history: list[dict[str, str]] | None = None, scope: set[str] | None = None) -> dict[str, Any]:
+            history: list[dict[str, str]] | None = None, scope: set[str] | None = None,
+            folder: str | None = None) -> dict[str, Any]:
+        """`folder`: only its meetings are searched, read and linked to (ADR-076)."""
+        inside = self.folder_ids(folder)
         self._asking += 1
         try:
-            return self._ask(question, engine, meeting_id, history, scope)
+            return self._ask(question, engine, meeting_id, history, scope, inside)
         finally:
             self._asking -= 1
 
-    def _find(self, scope: set[str] | None) -> dict[str, Any]:
-        """retrieve()'s helpers: aliases, the cached links, and search by meaning when its model is there."""
+    def _find(self, scope: set[str] | None, inside: set[str] | None = None) -> dict[str, Any]:
+        """retrieve()'s helpers: aliases, the cached links, and search by meaning when its model is there. `inside`
+        (a folder's meetings): links are built from those alone, so "replaced later" never names another folder's."""
+        links = self.links()
+        if inside is not None:
+            scope = inside if scope is None else scope & inside
+            links = links_mod.build([m for mid, m in links.meetings.items() if mid in inside], self.vocabulary())
         vectors = None
         if self.vectors is not None and self.vectors.ready():
             if not self._vectors_backfilled:
                 self.backfill_vectors()
             vectors = self.vectors.search
-        return {"aliases": self.aliases(), "links": self.links(), "vectors": vectors, "scope": scope}
+        return {"aliases": self.aliases(), "links": links, "vectors": vectors, "scope": scope, "me": self.my_name()}
 
     def _ask(self, question: str, engine: str = "local", meeting_id: str | None = None,
-             history: list[dict[str, str]] | None = None, scope: set[str] | None = None) -> dict[str, Any]:
+             history: list[dict[str, str]] | None = None, scope: set[str] | None = None,
+             inside: set[str] | None = None) -> dict[str, Any]:
         """Every meeting is searched (ADR-053); `meeting_id` (connected apps) narrows it to one and `scope` (a topic,
         person or series from the graph, ADR-064) to a set. Local AI reads the passages that fit its context; Kimi
         reads the relevant meetings whole."""
-        find = self._find(scope)
+        find = self._find(scope, inside)
         if engine == "kimi":
             if self.summarizer is None:
                 raise RuntimeError("no AI configured")
@@ -1590,7 +1628,8 @@ class MeetingService:
         def llm_local(sys: str, user: str, max_out: int = ask_mod.ANSWER_TOKENS) -> str:
             # one context size for every question: Ollama keeps the model (and the material's KV cache) loaded;
             # a detailed question only gets more room for the answer (ADR-070)
-            return str(local.chat_text(sys, user, "meeting_question", max_out=max_out, num_ctx=ask_mod.ASK_CTX))
+            return str(local.chat_text(sys, user, "meeting_question", max_out=max_out, num_ctx=ask_mod.ASK_CTX,
+                                       steady=True))
         out = ask_mod.ask(self.repo, llm_local, question, history, meeting_id, **find)
         out["engine"] = local.engine
         return out

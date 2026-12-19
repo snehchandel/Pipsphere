@@ -28,11 +28,26 @@ class Recorder:  # test double for the model call: records (system, user), answe
         self.answer = answer
         self.fail_first = fail_first
 
-    def __call__(self, system: str, user: str) -> str:
+    def __call__(self, system: str, user: str, max_out: int = 0) -> str:
         self.calls.append((system, user))
         if self.fail_first and len(self.calls) == 1:
             raise LocalAIError(self.fail_first)
         return self.answer
+
+
+class Reader(Recorder):  # reads one meeting at a time: `notes` = {text in the meeting's part: the reader's reply}
+    def __init__(self, notes: dict[str, str], *answers: str) -> None:
+        super().__init__()
+        self.notes, self.answers = notes, list(answers)
+
+    def __call__(self, system: str, user: str, max_out: int = 0) -> str:
+        self.calls.append((system, user))
+        if system == ask_mod.READ_PROMPT:
+            return next((v for k, v in self.notes.items() if k in user), "none")
+        return self.answers.pop(0)
+
+    def final(self) -> list[str]:
+        return [u for s, u in self.calls if s == ask_mod.FACTS_PROMPT]
 
 
 def _svc(manager, tmp_path: Path) -> MeetingService:  # type: ignore[no-untyped-def]
@@ -130,6 +145,8 @@ def test_a_long_multi_meeting_corpus_never_exceeds_the_budget(manager, tmp_path,
         # even a tokenizer at 2.5 characters a token (worse than any measured) fits the context with the answer
         assert (len(system) + len(user)) / 2.5 + ask_mod.ANSWER_TOKENS <= num_ctx * 1.1
         assert "Material:\n## " in user and out["meetings_read"] >= 1
+        for system, user in llm.calls:  # reading one meeting at a time stays far below the full context
+            assert system != ask_mod.READ_PROMPT or len(system) + len(user) < 3 * ask_mod.prompt_budget(16384)
 
 
 def test_a_context_overflow_is_retried_with_half_the_room(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -139,8 +156,8 @@ def test_a_context_overflow_is_retried_with_half_the_room(manager, tmp_path) -> 
     llm = Recorder(fail_first="local AI HTTP 400 the prompt is longer than the context length currently available "
                               "to the model")
     out = ask_mod.ask(svc.repo, llm, "What about pricing and the budget?", today=TODAY)
-    first, second = (len(u) for _, u in llm.calls)
-    assert second < first and out["prompt_tokens"] <= ask_mod.prompt_budget(ask_mod.ASK_CTX // 2)
+    assert [s == ask_mod.READ_PROMPT for s, _ in llm.calls] == [True, False]  # then the single pass in half the room
+    assert out["prompt_tokens"] <= ask_mod.prompt_budget(ask_mod.ASK_CTX // 2)
     # any other local AI failure is not retried
     with pytest.raises(LocalAIError):
         ask_mod.ask(svc.repo, Recorder(fail_first="local AI unreachable"), "pricing", today=TODAY)
@@ -238,6 +255,24 @@ def test_last_meeting_pins_the_newest_and_reads_the_named_speakers_own_lines(man
     # "the last 2 meetings", and a qualifier that names a title
     assert ask_mod.retrieve(svc.repo, "the last 2 meetings", today=TODAY).focus == [new, other]
     assert ask_mod.retrieve(svc.repo, "in the last handover meeting?", today=TODAY).focus == [old]
+
+
+def test_a_video_label_and_filler_words_do_not_hide_the_project(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """A clip labelled "Orbit video" made "Orbit" a speaker's name, so the project was cut out of the search."""
+    svc = _svc(manager, tmp_path)
+    orbit = _meeting(svc, "Project Orbit regroup", [("Sam", "I will draft the Orbit emails."), ("Orbit video", "Intro.")],
+                     day="2026-11-17")
+    for i in range(6):
+        _meeting(svc, f"Garden review {i}", [("Sam", "Review the core items, I need to work on my part of the list.")],
+                 day=f"2026-11-{18 + i}")
+    q = "Review what are the core items that Sam needs to work on as part of project Orbit"
+    r = ask_mod.retrieve(svc.repo, q, today=TODAY)
+    assert r.people == ["Sam"] and r.outcome
+    assert r.meetings[0]["id"] == orbit
+    assert "orbit" in r.subject and "(The question is about: " in ask_mod.build_prompt(r, q, None)[0]
+    # the label's full name still names it, and a question of only filler words still searches for them
+    assert ask_mod.people_asked("what did the Orbit video say", svc.repo.list()) == ["Orbit video"]
+    assert ask_mod.words("the core items") == ["core", "items"]
 
 
 def test_a_title_or_a_written_date_names_the_meeting(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -431,5 +466,60 @@ def test_detailed_questions_get_wider_passages_a_longer_answer_and_their_own_ins
     out = ask_mod.ask(svc.repo, llm, "explain the pricing report discussion in detail", today=TODAY)
     assert calls[0]["max_out"] == ask_mod.ANSWER_TOKENS_DETAIL and calls[0]["system"] == ask_mod.ASK_PROMPT_DETAIL
     assert out["prompt_tokens"] <= ask_mod.prompt_budget(ask_mod.ASK_CTX, ask_mod.ANSWER_TOKENS_DETAIL)
-    ask_mod.ask(svc.repo, llm, "what about the pricing report?", today=TODAY)
-    assert "max_out" not in calls[1] and calls[1]["system"] == ask_mod.ASK_PROMPT
+    ask_mod.ask(svc.repo, llm, "what about the pricing report?", today=TODAY)  # short: read the meeting, then answer
+    assert calls[1]["system"] == ask_mod.READ_PROMPT and calls[1]["max_out"] == ask_mod.READ_TOKENS
+    assert calls[-1]["system"] == ask_mod.ASK_PROMPT and "max_out" not in calls[-1]  # no notes came: the single pass
+
+
+# ---- reading one meeting at a time, then answering from the notes (ADR-075) ---------------------------------------
+def test_each_meeting_is_read_alone_and_the_answer_comes_from_the_notes(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    plan = _meeting(svc, "Bakery plan", [("Ana", "The oven for the bakery costs 900."), ("Sam", "Buy it in May.")])
+    tour = _meeting(svc, "Bakery tour", [("Lee", "The bakery has a blue door and an oven.")])
+    llm = Reader({"costs 900": "ANSWERS: yes\n- The oven costs 900 [00:00]\n- Sam: buy it in May. [Bakery plan @ 00:05]",
+                  "blue door": "ANSWERS: no\n- The bakery has a blue door [00:00]\n- The transcript does not mention a price [00:00]\n- none"},
+                 "It costs 900 [Bakery plan @ 00:00].")
+    out = ask_mod.ask(svc.repo, llm, "What does the bakery oven cost?", today=TODAY)
+    reads = [u for s, u in llm.calls if s == ask_mod.READ_PROMPT]
+    assert len(reads) == 2 and not any("costs 900" in u and "blue door" in u for u in reads)
+    final, = llm.final()
+    assert "- The oven costs 900 [Bakery plan @ 00:00]" in final and "- Sam: buy it in May. [Bakery plan @ 00:05]" in final
+    assert "does not mention" not in final
+    assert final.index("costs 900") < final.index("blue door")  # the meeting that answers comes first
+    assert out["answer"].startswith("It costs 900") and [s["meeting_id"] for s in out["sources"]] == [plan] and tour
+
+
+def test_not_covered_is_asked_again_when_a_reader_found_the_answer(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    _meeting(svc, "Bakery plan", [("Ana", "The oven for the bakery costs 900.")])
+    yes = {"costs 900": "ANSWERS: yes\n- The oven costs 900 [00:00]"}
+    llm = Reader(yes, "The meetings do not cover that.", "900 [Bakery plan @ 00:00].")
+    assert ask_mod.ask(svc.repo, llm, "What will the bakery oven cost?", today=TODAY)["answer"].startswith("900")
+    llm = Reader({"costs 900": "ANSWERS: no\n- The oven costs 900 [00:00]"}, "The meetings do not cover that.")
+    assert "not cover" in ask_mod.ask(svc.repo, llm, "Who cleans the bakery oven?", today=TODAY)["answer"]  # asked once
+
+
+def test_the_closest_meeting_is_read_whole_in_parts(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    lines = [("Ana", f"Line {i} about the garden fence, its paint and the long list of plants.") for i in range(400)]
+    mid = _meeting(svc, "Garden plan", lines)
+    r = ask_mod.retrieve(svc.repo, "garden plan fence", today=TODAY)
+    m = next(m for m in r.meetings if m["id"] == mid)
+    parts = ask_mod.read_material(svc.repo, r, m, whole=True)
+    assert 1 < len(parts) <= ask_mod.READ_PARTS and all(len(p) < ask_mod.READ_CHARS * 1.2 for p in parts)
+    assert all(any(f"Line {i} " in p for p in parts) for i in range(400))  # nothing skipped
+    assert len(ask_mod.read_material(svc.repo, r, m)) == 1  # not whole: its closest passages
+
+
+def test_my_one_on_ones_are_all_read_in_date_order(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    svc = _svc(manager, tmp_path)
+    ids = [_meeting(svc, t, [("Ana", "The kiln is booked.")], day=d) for t, d in
+           (("Ana 1 on 1", "2026-11-10"), ("Ana 1:1", "2026-11-17"), ("Kiln club", "2026-11-18"))]
+    r = ask_mod.retrieve(svc.repo, "what came up in my 1 on 1s?", today=TODAY, links=svc.links(), me="Sam")
+    assert {m["id"] for m in r.meetings} == set(ids[:2])
+    assert ask_mod.one_on_one("my 1:1 with Ana") == ask_mod.one_on_one("my 1 on 1 with Ana")
+
+
+def test_same_fact_needs_the_same_numbers() -> None:
+    assert ask_mod._same_fact("The oven costs 900 in May", "In May the oven costs 900")
+    assert not ask_mod._same_fact("The oven costs 900 in May", "The oven costs 950 in May")

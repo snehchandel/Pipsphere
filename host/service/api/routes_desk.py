@@ -535,7 +535,7 @@ def promote_note(nid: str, body: PromoteIn, req: Request) -> dict[str, Any]:
 
 @router.get("/folders")
 def list_folders(req: Request) -> dict[str, Any]:
-    """Folders (shared by notes, tasks and reminders) with how many open items each holds: the sidebar lists them."""
+    """Folders (shared by notes, tasks, reminders and meetings) with how many open items each holds: the sidebar lists them."""
     return {"folders": svc(req).library.folders()}
 
 
@@ -561,7 +561,8 @@ def folder_page(fid: str, req: Request) -> dict[str, Any]:
     by_rem = tags.for_items("reminder", [r["id"] for r in reminders])
     for r in reminders:
         r["tags"] = by_rem.get(r["id"], [])
-    return {"folder": f, "notes": _notes(req).notes(fid), "tasks": tasks, "reminders": reminders}
+    return {"folder": f, "notes": _notes(req).notes(fid), "tasks": tasks, "reminders": reminders,
+            "meetings": s.library.folder_meetings(fid)}
 
 
 class FolderPatch(BaseModel):
@@ -588,7 +589,7 @@ def rename_folder(fid: str, body: FolderPatch, req: Request) -> dict[str, bool]:
 
 @router.delete("/folders/{fid}")
 def delete_folder(fid: str, req: Request) -> dict[str, bool]:
-    """The folder goes; its notes, tasks and reminders stay, in no folder."""
+    """The folder goes; its notes, tasks, reminders and meetings stay, in no folder."""
     if not svc(req).library.delete_folder(fid):
         raise HTTPException(404, "folder not found")
     svc(req).manager.changed()

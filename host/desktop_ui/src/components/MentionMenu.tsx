@@ -14,18 +14,19 @@ type Field = HTMLTextAreaElement | HTMLInputElement;
 const ICON: Record<MentionKind, typeof User> = { person: User, series: Layers, meeting: CalendarDays };
 const GROUP: Record<MentionKind, string> = { person: "People", series: "Series", meeting: "Meetings" };
 
-let cached: { at: number; list: Promise<MentionList> } | null = null;
-function loadMentions(): Promise<MentionList> {
+let cached: { at: number; folder: string; list: Promise<MentionList> } | null = null;
+function loadMentions(folder: string): Promise<MentionList> {
   // one fetch per half minute across both boxes; a new meeting shows up the next time the list opens
-  if (!cached || Date.now() - cached.at > 30_000) {
-    const list = api.meetingMentions().catch(() => ({ people: [], meetings: [], series: [] }));
-    cached = { at: Date.now(), list };
+  if (!cached || cached.folder !== folder || Date.now() - cached.at > 30_000) {
+    const list = api.meetingMentions(folder).catch(() => ({ people: [], meetings: [], series: [] }));
+    cached = { at: Date.now(), folder, list };
   }
   return cached.list;
 }
 
-export function useMentionMenu<T extends Field>({ value, setValue, field, placement = "above" }: {
+export function useMentionMenu<T extends Field>({ value, setValue, field, placement = "above", folder = "" }: {
   value: string; setValue: (v: string) => void; field: RefObject<T | null>; placement?: "above" | "below";
+  folder?: string;  // only the people and meetings of this folder
 }) {
   const [items, setItems] = useState<MentionItem[]>([]);
   const [caret, setCaret] = useState(0);
@@ -38,9 +39,9 @@ export function useMentionMenu<T extends Field>({ value, setValue, field, placem
   useEffect(() => {
     if (!active) return;
     let alive = true;
-    void loadMentions().then((l) => { if (alive) setItems(mentionItems(l)); });
+    void loadMentions(folder).then((l) => { if (alive) setItems(mentionItems(l)); });
     return () => { alive = false; };
-  }, [active]);
+  }, [active, folder]);
   const query = active && at ? at.query : null;
   const shown = query === null ? [] : filterMentions(items, query);
   // a typed space with nothing matching means the "@" was just text

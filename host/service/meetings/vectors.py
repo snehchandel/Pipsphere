@@ -40,6 +40,7 @@ TURN_CHARS = 900       # a very long turn is cut into pieces of about this size
 BATCH = 16             # passages per embedding call (the worker can step aside between calls)
 TOP = 40               # passages returned per question
 MIN_SCORE = 0.45       # cosine below this is "not about the question" (nomic-embed-text; untuned on real meetings)
+FORMAT = "2"           # what a passage's indexed text looks like: a new number re-indexes every meeting
 READY_TTL_S = 60.0     # how long "the model is installed" is believed
 
 
@@ -59,6 +60,12 @@ def summary_text(m: dict[str, Any]) -> str:
     if sm.get("topics"):
         parts.append("Topics: " + ", ".join(str(t) for t in sm["topics"]))
     return "\n".join(p for p in parts if p.strip())
+
+
+def context(m: dict[str, Any]) -> str:
+    """Put before each passage in the index: alone, "yes, remove the second one" says nothing about which meeting it
+    is from. Title and date took the right meeting from first in 59 % of the questions to 72 % (ADR-075)."""
+    return f'From the meeting "{m.get("title") or "Meeting"}" on {str(m.get("started_at") or "")[:10]}.'
 
 
 def passages(m: dict[str, Any], segments: list[dict[str, Any]]) -> list[tuple[str, float, str]]:
@@ -99,6 +106,10 @@ class VectorIndex:
         self._version = 0
         self._cache: tuple[tuple[str, int], dict[str, Any]] | None = None
 
+    def _key(self) -> str:
+        """What the vectors are stored under: the model and the format of the indexed text."""
+        return f"{self.model()}/{FORMAT}"
+
     # ---- state -----------------------------------------------------------------------------------------
     def ready(self) -> bool:
         """On, Ollama running and the embedding model downloaded (checked at most once a minute)."""
@@ -121,14 +132,15 @@ class VectorIndex:
 
     def status(self) -> dict[str, Any]:
         model = self.model()
-        row = self.db.one("SELECT COUNT(DISTINCT meeting_id), COUNT(*) FROM meeting_vectors WHERE model=?", (model,))
+        row = self.db.one("SELECT COUNT(DISTINCT meeting_id), COUNT(*) FROM meeting_vectors WHERE model=?",
+                          (self._key(),))
         return {"enabled": self.enabled(), "model": model, "ready": self.ready(),
                 "meetings": int(row[0]) if row else 0, "passages": int(row[1]) if row else 0}
 
     def missing(self, meeting_ids: list[str]) -> list[str]:
         """Meetings with no vectors from the current model."""
         have = {r[0] for r in self.db.query("SELECT DISTINCT meeting_id FROM meeting_vectors WHERE model=?",
-                                            (self.model(),))}
+                                            (self._key(),))}
         return [mid for mid in meeting_ids if mid not in have]
 
     # ---- indexing (the meetings worker) ------------------------------------------------------------------
@@ -136,10 +148,11 @@ class VectorIndex:
         """(Re)build one meeting's vectors, reusing those of unchanged passages. False = stopped for more urgent
         work (nothing written; it is asked again later)."""
         assert self.local_ai is not None
-        model, al = self.model(), self.aliases()
-        parts = [(kind, start, DOC_PREFIX + al.annotate(text)) for kind, start, text in passages(m, segments)]
+        model, key, al = self.model(), self._key(), self.aliases()
+        parts = [(kind, start, DOC_PREFIX + (context(m) + "\n" if kind == "turn" else "") + al.annotate(text))
+                 for kind, start, text in passages(m, segments)]
         old = {r["text_hash"]: r["vec"] for r in self.db.query(
-            "SELECT text_hash, vec FROM meeting_vectors WHERE meeting_id=? AND model=?", (m["id"], model))}
+            "SELECT text_hash, vec FROM meeting_vectors WHERE meeting_id=? AND model=?", (m["id"], key))}
         hashes = [_hash(model, text) for _, _, text in parts]
         if parts and set(hashes) == set(old) and len(old) == len(set(hashes)):
             return True
@@ -159,7 +172,7 @@ class VectorIndex:
             for (kind, start, _), h in zip(parts, hashes, strict=True):
                 blob = new.get(h) or old[h]
                 c.execute("INSERT INTO meeting_vectors(meeting_id,kind,start_s,model,text_hash,dim,vec) "
-                          "VALUES (?,?,?,?,?,?,?)", (m["id"], kind, round(start, 2), model, h, len(blob) // 4, blob))
+                          "VALUES (?,?,?,?,?,?,?)", (m["id"], kind, round(start, 2), key, h, len(blob) // 4, blob))
         self._version += 1
         return True
 
@@ -188,7 +201,7 @@ class VectorIndex:
         if self.local_ai is None or not question.strip():
             return []
         model = self.model()
-        data = self._matrix(model)
+        data = self._matrix(self._key())
         if not data["ids"]:
             return []
         q = np.asarray(self.local_ai.embed([QUERY_PREFIX + self.aliases().annotate(question)], model,

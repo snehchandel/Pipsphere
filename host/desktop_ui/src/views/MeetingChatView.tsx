@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { AskScope, ChatLine } from "../api/types";
+import type { AskScope, ChatLine, Folder } from "../api/types";
 import type { AskEngine } from "../components/AskPanel";
 import { AskPanel } from "../components/AskPanel";
 import { openChat, useChats } from "../lib/chats";
+import { folderName } from "../lib/meetingFolder";
 
 /* A conversation about the meetings, on its own page (/meetings/ask, /meetings/ask/<chat>): the first answer saves
    it as a chat under Recent (host chats.py, kind "meeting"), and opening it there shows only this conversation.
    A question typed on the Meetings page arrives in the navigation state and is asked once. A topic or person picked
-   in the graph arrives in the address (?topic=... / ?person=... / ?series=...) and narrows every question. */
+   in the graph arrives in the address (?topic=... / ?person=... / ?series=...) and narrows every question; so does the
+   folder open on the Meetings page (?folder=...), which the saved chat keeps. */
 
 function scopeOf(search: string): { scope: AskScope; label: string } {
   const p = new URLSearchParams(search);
   const scope: AskScope = {};
-  for (const k of ["topic", "person", "series"] as const) {
+  for (const k of ["topic", "person", "series", "folder"] as const) {
     const v = p.get(k);
     if (v) scope[k] = v;
   }
@@ -27,6 +29,9 @@ function Conversation({ id }: { id: string | null }) {
   const loc = useLocation();
   const { threads } = useChats();
   const { scope, label } = scopeOf(loc.search);
+  const [folder, setFolder] = useState(scope.folder ?? "");
+  const [folders, setFolders] = useState<Folder[]>([]);
+  useEffect(() => { void api.folders().then((r) => setFolders(r.folders)).catch(() => undefined); }, []);
   const [title, setTitle] = useState(threads.find((t) => t.id === id)?.title
     ?? (label ? `Ask about ${label}` : "Ask your meetings"));
   // the first answer, handed over from the unsaved page when the chat got its id
@@ -44,6 +49,7 @@ function Conversation({ id }: { id: string | null }) {
     api.chat(id).then((c) => {
       if (!alive) return;
       setTitle(c.title);
+      setFolder(c.folder ?? "");
       setLines((now) => (now.length > c.lines.length ? now : c.lines));
     }).catch(() => { if (alive) nav("/meetings", { replace: true }); });
     return () => { alive = false; };
@@ -90,8 +96,8 @@ function Conversation({ id }: { id: string | null }) {
   }, []);
 
   return (
-    <AskPanel title={title} lines={lines} pending={pending} error={error} busy={busy} onAsk={(q, e) => void ask(q, e)}
-      onNew={() => { openChat(null); nav("/meetings/ask"); }} onBack={() => nav("/meetings")}
+    <AskPanel title={title} folder={folder} only={folder ? folderName(folder, folders) || "a folder that is gone" : ""} lines={lines} pending={pending} error={error} busy={busy} onAsk={(q, e) => void ask(q, e)}
+      onNew={() => { openChat(null); nav(`/meetings/ask${folder ? `?folder=${encodeURIComponent(folder)}` : ""}`); }} onBack={() => nav("/meetings")}
       onOpen={(mid, at) => nav(`/meetings?id=${encodeURIComponent(mid)}${at !== undefined ? `&at=${Math.floor(at)}` : ""}`)} />
   );
 }

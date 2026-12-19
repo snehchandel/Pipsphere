@@ -79,7 +79,10 @@ export function RecordingStrip({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 /** "New recording": choose where the sound comes from and start. */
-export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function NewRecordingDialog({ open, onOpenChange, onStarted, into }: {
+  open: boolean; onOpenChange: (o: boolean) => void;
+  onStarted?: (meetingId: string) => void; into?: string;  // the folder it goes into (its name)
+}) {
   const { run } = useLive();
   const pip = usePip();
   const [where, setWhere] = useState<Where>("pc");
@@ -114,7 +117,7 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
     setBusy(true);
     const r = await run(() => api.startRecording(mic || null, pcSound, title.trim()));
     setBusy(false);
-    if (r) { setTitle(""); setTest(null); onOpenChange(false); }
+    if (r) { if (r.meeting_id) onStarted?.(r.meeting_id); setTitle(""); setTest(null); onOpenChange(false); }
   };
   return (
     <>
@@ -162,6 +165,7 @@ export function NewRecordingDialog({ open, onOpenChange }: { open: boolean; onOp
                 <span><b>Also record what this PC plays</b> - the other people on a Teams, Zoom or Meet call.</span></label>
               <div><Label htmlFor="nr-title">What is it? <span className="normal-case text-muted">(optional)</span></Label>
                 <Input id="nr-title" value={title} placeholder="Named after your calendar if you leave it empty" onChange={(e) => setTitle(e.target.value)} /></div>
+              {into && <p className="text-xs text-muted">It goes into the folder <b className="text-ink">{into}</b>, the one open on this page.</p>}
               <Button variant="accent" size="lg" className="w-full" disabled={busy || !src} onClick={() => void start()}>
                 {busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <span className="h-3 w-3 rounded-full bg-surface" />} Start recording</Button>
             </div>)}

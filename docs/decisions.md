@@ -1580,3 +1580,48 @@ often the small model reports changes that were only discussed (the check pass i
   item again by its words before it applies an answer.
 - **Limits:** an item already made into a task, reminder or parked note has no bin: the made thing finds its meeting
   through the item. A heavily reworded item can return after *Generate again*.
+
+## ADR-075 — Questions about meetings: read one meeting at a time, and measure the answers
+- **Why:** answers of the local model left facts out, though the search had found them. Nothing measured that, so every
+  change was judged on one or two questions.
+- **Measuring:** `tools/eval_ask.py` runs a private question file (`data/eval/questions.json`, gitignored: questions about
+  the owner's real meetings with a reference answer and the facts it must hold, written by reading the transcripts)
+  against a frozen copy of the database. It tells apart the four places a fact can get lost: the meeting was not
+  *read*, the passage was not *seen*, it was not *noted*, it was not *said*; plus statements known to be wrong. Tune on
+  `dev`, check on the other sets; a set that led to a change no longer counts as unseen.
+- **Finding:** a small model (`gemma4:e4b`) given 13k tokens from eight meetings overlooks facts that are in front of it.
+  Thinking first, a longer prompt, `qwen3:8b` and "list the facts, then answer" in one call did not fix that.
+- **Choice:** `ask.py` asks twice. `READ_PROMPT` reads **one meeting per call** and notes the facts that help, each with its
+  time, and says whether this meeting answers the question. `FACTS_PROMPT` answers from those notes, the meetings that
+  answer it first. The two closest meetings (or the named one) are read whole, in parts of 13k characters; the others
+  by their closest passages. After five meetings it stops if one answers the question (not for a series or a
+  "what was decided / asked" question). If the second step says "not covered" though a reader found the answer, it is asked once
+  more with only those meetings. Questions asking for detail, and those where nothing matched, keep the single pass.
+  Answers use temperature 0: the same question gets the same answer.
+- **Search:** "1 on 1", "1:1" and "1on1" are one word, and "my 1 on 1s" reads all of them; a series reads up to ten
+  meetings in date order; "what did I say" ranks the user's own lines; the meetings holding the three closest passages are always
+  read; a title word only one meeting has counts more than one many share. Each passage in the vector index now starts
+  with its meeting's title and date (`vectors.py` `FORMAT`; old vectors are redone by the worker): the right meeting
+  came first for 72 % of the questions instead of 59 %. Adding topics too was worse (66 %).
+- **Result** (56 questions; "right" = every expected fact is in the answer): 27 right before, 41 after; the facts said went
+  from about 0.63 to 0.87. The 10 questions kept aside until the design was done: 6 before, 7-8 after in three runs.
+- **Limits:** this is not the quality of the reference answers. About one answer in four still leaves something out. The
+  list of known-wrong statements caught none, but reading the answers found a few plain mistakes it did not
+  anticipate: a number from a different meeting, the right topic with another question's facts. Change the list when
+  one turns up, and read the answers, not only the score.
+- **Cost:** about 13 s per question on the 8 GB GPU instead of 2-3 s.
+- **Not done:** fine-tuning. A few dozen examples would teach the model these questions, not how to read meetings.
+
+## ADR-076 — Meetings in folders; questions stay inside the open one
+- **Why:** work and personal meetings were one pile, and a question about one could be answered from the other.
+- **Choice:** meetings join the folders notes, tasks and reminders already use (`meetings.folder_id`, migration 026). The
+  Meetings page has a folder picker (all, one folder, or those in none; remembered on this PC) and a dialog that moves many
+  at once; a meeting's own page and the folder's page show it too. A meeting recorded on the PC or imported while a
+  folder is open goes into it; one made on PIP or a phone starts in no folder.
+- **Ask stays inside:** with a folder open, the search, the passages, the "@" list, the graph and the links between meetings
+  use only its meetings. Links are rebuilt from the folder's meetings alone, because "replaced later by ..." would
+  otherwise quote another folder. The saved chat keeps its folder (`chats.folder_id`) and the host applies that one,
+  whatever the page sends. A folder that was deleted is an error (404), never a search through everything.
+- **API:** `folder` (id, name or `none`) on `/meetings/ask`, `/search`, `/mentions` and `/graph`; `PUT /meetings/folder`.
+- **Limits:** a folder is a filter for the user, not a permission: a connected app's key can still read every meeting.
+  Ask PIP (the general chat), the calendar and action-item lists are not split by folder.

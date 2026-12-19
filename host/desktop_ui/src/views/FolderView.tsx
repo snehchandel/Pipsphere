@@ -1,4 +1,4 @@
-import { Bell, Check, NotebookPen, Plus, Trash2 } from "lucide-react";
+import { Bell, Check, Mic, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -12,13 +12,14 @@ import { KindIcon } from "../components/ui/pill";
 import { Empty, SectionTitle, Sheet } from "../components/ui/primitives";
 import { IconButton } from "../components/ui/controls";
 import { TopBar } from "../components/ui/shell";
-import { hrefOf } from "../lib/links";
+import { hrefOf, meetingHref } from "../lib/links";
+import { setMeetingFolder } from "../lib/meetingFolder";
 import { shortDay, stageOf } from "../lib/taskView";
 import { cn, localTime } from "../lib/utils";
 import { TagChips } from "./TasksView";
 import { formatTime } from "../lib/format";
 
-/* A folder (sidebar): its tasks, notes and reminders in one place. A task opens on the Tasks page, a note in Notes,
+/* A folder (sidebar): its tasks, notes, reminders and meetings in one place. A task opens on the Tasks page, a note in Notes,
    a reminder on its day in the Calendar. New tasks and notes made here go into the folder. */
 
 function localDate(utc: string): string {
@@ -54,7 +55,7 @@ export default function FolderView() {
     if (n) nav(`/notes/${n.id}`);
   };
   const remove = async () => {
-    if (!window.confirm(`Delete the folder “${page.folder.name}”? Its tasks, notes and reminders stay, outside any folder.`)) return;
+    if (!window.confirm(`Delete the folder “${page.folder.name}”? Its tasks, notes, reminders and meetings stay, outside any folder.`)) return;
     await run(() => api.deleteFolder(id));
     nav("/tasks");
   };
@@ -62,7 +63,7 @@ export default function FolderView() {
     <>
       <TopBar title={<EditableText value={page.folder.name} label="Folder name" maxLength={48}
           onSave={(v) => void run(() => api.renameFolder(id, v))} />}
-        meta={`${open.length} open task${open.length === 1 ? "" : "s"} · ${page.notes.length} note${page.notes.length === 1 ? "" : "s"} · ${openRem} reminder${openRem === 1 ? "" : "s"}`}
+        meta={`${open.length} open task${open.length === 1 ? "" : "s"} · ${page.notes.length} note${page.notes.length === 1 ? "" : "s"} · ${openRem} reminder${openRem === 1 ? "" : "s"} · ${page.meetings.length} meeting${page.meetings.length === 1 ? "" : "s"}`}
         primary={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New task</Button>}>
         <Button variant="ghost" size="sm" onClick={() => void newNote()}><NotebookPen size={16} aria-hidden /> New note</Button>
         <IconButton label="Delete folder" onClick={() => void remove()}><Trash2 size={18} aria-hidden /></IconButton>
@@ -122,6 +123,19 @@ export default function FolderView() {
                   <span className={cn("min-w-0 flex-1 truncate text-sm font-medium text-ink", r.done && "text-done line-through")}>{r.title}</span>
                   <MeetingPill id={r.id} />
                   <span className="tabular text-xs text-muted">{shortDay(localDate(r.due_utc))} · {localTime(r.due_utc)}</span></Link></li>))}
+            </ul>
+          </Sheet>
+          <Sheet aria-label="Meetings">
+            <SectionTitle title="Meetings" count={page.meetings.length} aside={page.meetings.length > 0
+              && <Button size="sm" variant="ghost" onClick={() => { setMeetingFolder(id); nav("/meetings"); }}>Open in Meetings</Button>} />
+            {page.meetings.length === 0 && <Empty>No meetings here. On Meetings, press Move meetings to a folder.</Empty>}
+            <ul className="space-y-0.5">
+              {page.meetings.map((m) => (
+                <li key={m.id}><Link to={meetingHref(m.id)} data-testid="folder-meeting"
+                  className="flex items-center gap-3 rounded-control px-2 py-2 hover:bg-paper-2">
+                  <Mic size={18} aria-hidden className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{m.title}</span>
+                  <span className="tabular text-xs text-muted">{shortDay(localDate(m.started_at))}</span></Link></li>))}
             </ul>
           </Sheet>
         </div>

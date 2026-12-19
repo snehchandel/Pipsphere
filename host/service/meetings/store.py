@@ -29,7 +29,7 @@ class MeetingRepo:
     def update(self, mid: str, **fields: Any) -> bool:
         allowed = {"title", "started_at", "ended_at", "duration_s", "status", "progress", "error", "notes", "summary_json", "gaps_s",
                    "audio_path", "summary_status", "summary_engine", "summary_error", "vault_note", "archived",
-                   "archived_at", "speech_model", "summary_template"}
+                   "archived_at", "speech_model", "summary_template", "folder_id"}
         cols = {k: v for k, v in fields.items() if k in allowed}
         if not cols:
             return False

@@ -1,4 +1,4 @@
-"""Folders that hold notes, tasks and reminders, links between items (a task and a note), and what is related to a
+"""Folders that hold notes, tasks, reminders and meetings, links between items (a task and a note), and what is related to a
 task: the meeting it came from, the notes linked to it and the notes and tasks that share its tags. No AI here."""
 from __future__ import annotations
 
@@ -21,11 +21,14 @@ class Library:
         for kind, sql in (("notes", "SELECT folder_id, COUNT(*) n FROM notes GROUP BY folder_id"),
                           ("tasks", "SELECT folder_id, COUNT(*) n FROM tasks WHERE status NOT IN ('ARCHIVED','COMPLETED') "
                                     "GROUP BY folder_id"),
-                          ("reminders", "SELECT folder_id, COUNT(*) n FROM reminders WHERE done=0 GROUP BY folder_id")):
+                          ("reminders", "SELECT folder_id, COUNT(*) n FROM reminders WHERE done=0 GROUP BY folder_id"),
+                          ("meetings", "SELECT folder_id, COUNT(*) n FROM meetings WHERE COALESCE(archived,0)=0 "
+                                       "GROUP BY folder_id")):
             for r in self.db.query(sql):
                 if r["folder_id"]:
                     counts.setdefault(r["folder_id"], {})[kind] = r["n"]
-        return [{**dict(r), "counts": {"notes": 0, "tasks": 0, "reminders": 0, **counts.get(r["id"], {})}} for r in rows]
+        return [{**dict(r), "counts": {"notes": 0, "tasks": 0, "reminders": 0, "meetings": 0,
+                                       **counts.get(r["id"], {})}} for r in rows]
 
     def folder(self, fid: str) -> dict[str, Any] | None:
         r = self.db.one("SELECT * FROM note_folders WHERE id=?", (fid,))
@@ -46,12 +49,16 @@ class Library:
     def delete_folder(self, fid: str) -> bool:
         """The folder goes; what was in it stays, in no folder."""
         with self.db.tx() as c:
-            for table in ("notes", "tasks", "reminders"):
+            for table in ("notes", "tasks", "reminders", "meetings"):
                 c.execute(f"UPDATE {table} SET folder_id=NULL WHERE folder_id=?", (fid,))
             return c.execute("DELETE FROM note_folders WHERE id=?", (fid,)).rowcount == 1
 
     def folder_reminders(self, fid: str) -> list[dict[str, Any]]:
         return [dict(r) for r in self.db.query("SELECT * FROM reminders WHERE folder_id=? ORDER BY done, due_utc", (fid,))]
+
+    def folder_meetings(self, fid: str) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.db.query("SELECT id, title, started_at, duration_s, status FROM meetings WHERE "
+                                               "folder_id=? AND COALESCE(archived,0)=0 ORDER BY started_at DESC", (fid,))]
 
     # ---- links ---------------------------------------------------------------------------------------------------
     @staticmethod

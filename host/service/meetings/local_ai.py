@@ -90,8 +90,8 @@ class LocalAI:
                 {"temperature": 0.2, "top_p": 0.85, "top_k": 20})
 
     def _chat(self, messages: list[dict[str, str]], purpose: str, fmt: dict[str, Any] | None,
-              max_out: int, num_ctx: int = NUM_CTX, think: bool = False) -> str:
-        opts = self.sampling(think)
+              max_out: int, num_ctx: int = NUM_CTX, think: bool = False, steady: bool = False) -> str:
+        opts = {"temperature": 0.0} if steady else self.sampling(think)
         body: dict[str, Any] = {
             "model": self.model, "messages": messages, "stream": False, "keep_alive": KEEP_ALIVE,
             "options": {**opts, "num_ctx": min(MAX_CTX, max(2048, num_ctx)), "num_predict": max_out},
@@ -148,9 +148,11 @@ class LocalAI:
             raise LocalAIError("local AI returned JSON that is not an object")
         return out
 
-    def chat_text(self, system: str, user: str, purpose: str, max_out: int = 700, num_ctx: int = NUM_CTX) -> str:
+    def chat_text(self, system: str, user: str, purpose: str, max_out: int = 700, num_ctx: int = NUM_CTX,
+                  steady: bool = False) -> str:
+        """`steady`: always the likeliest word, so the same question gets the same answer (Ask, ADR-075)."""
         return self._chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                          purpose, None, max_out, num_ctx).strip()
+                          purpose, None, max_out, num_ctx, steady=steady).strip()
 
     def embed(self, texts: list[str], model: str, purpose: str = "meeting_embed") -> list[list[float]]:
         """One vector per text from an embedding model (Ollama /api/embed; long texts are cut by Ollama)."""

@@ -131,7 +131,7 @@ def test_the_worker_indexes_meetings_when_idle(manager, tmp_path) -> None:  # ty
         ai = LocalAI(ollama.url)
         vi = VectorIndex(manager.db, ai)
         svc = _svc(manager, tmp_path, local_ai=ai, vectors=vi)
-        _meeting(svc, "Planning", [("Sam", "The budget for the launch is too high.")])
+        _meeting(svc, "Launch", [("Sam", "The budget for the launch is too high.")])
         assert svc.wait_idle(10) and vi.status()["meetings"] == 1
         out = svc.ask("What did we say about spend?", meeting_id=None)  # local AI answers from the fake
         assert out["sources"] and out["engine"] == "local/gemma4:e4b"
@@ -165,7 +165,7 @@ def test_series_neighbours_replaced_decisions_and_scope(manager, tmp_path) -> No
     assert [m["id"] for m in r.meetings] == [old, new] and r.related == {new}
     user, _, _ = ask_mod.build_prompt(r, "Which day?", None)
     assert "(replaced later: 2026-11-25 \"Weekly sync 2\"" in user and "schedule: Newsletter send moved" in user
-    assert "most recent one is" in ask_mod.ASK_PROMPT
+    assert "later one counts" in ask_mod.FACTS_PROMPT
     # scope: a series, a topic, a person (as picked in the graph)
     assert svc.scope_ids(series="Weekly sync") == {old, new} == svc.scope_ids(topic="newsletter")
     assert svc.scope_ids(person="Bo") == {garden} and svc.scope_ids() is None

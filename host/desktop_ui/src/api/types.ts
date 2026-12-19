@@ -62,9 +62,10 @@ export interface Task {
   board?: "todo" | "doing" | null; folder_id?: string | null; block_min?: number | null; created_at?: string;
 }
 
-export interface Folder { id: string; name: string; counts: { notes: number; tasks: number; reminders: number } }
+export interface Folder { id: string; name: string; counts: { notes: number; tasks: number; reminders: number; meetings: number } }
 export interface FolderPage {
   folder: { id: string; name: string }; notes: NoteBrief[]; tasks: Task[]; reminders: (Reminder & { tags?: Tag[] })[];
+  meetings: { id: string; title: string; started_at: string; duration_s: number; status: MeetingStatus }[];
 }
 /** GET /tasks/{id}/related: its meeting, linked notes first, then notes and tasks sharing a tag. */
 export interface TaskRelated {
@@ -105,6 +106,7 @@ export interface Meeting {
   status: MeetingStatus; source: "DEVICE" | "IMPORT" | "PC" | "PHONE" | "APP"; progress: number; error: string | null; notes: string | null;
   gaps_s: number; summary_status: SummaryStatus; summary_engine: string | null; summary_error: string | null;
   vault_note: string | null; archived?: number; summary_template?: string | null; speech_model?: string | null;
+  folder_id?: string | null; // the folder it is in (shared with notes, tasks and reminders, ADR-076)
   trimming?: boolean; // a trim is waiting for its turn or running
 }
 export interface MeetingListItem extends Meeting { has_summary: boolean; speaker_names: string[]; segment_count: number }
@@ -134,8 +136,8 @@ export interface MeetingAnswer {
   fallback?: boolean;  // no word matched: the answer comes from the newest meetings' notes
   related?: number;    // meetings read because they are one link away (same series, shared topic)
 }
-/** Only the meetings of one topic, person or recurring series (picked in Meetings -> Graph). */
-export interface AskScope { topic?: string; person?: string; series?: string }
+/** Only the meetings of one topic, person or recurring series (picked in Meetings -> Graph), or of one folder. */
+export interface AskScope { topic?: string; person?: string; series?: string; folder?: string }
 /** What a question may @mention (GET /meetings/mentions, ADR-067). */
 export interface MentionList {
   people: { name: string; meetings: number }[];
@@ -395,7 +397,8 @@ export interface ChatLine {
 }
 /** kind "meeting": questions about meetings (their answers keep the places they cite). */
 export interface ChatSummary { id: string; kind: "day" | "ask" | "meeting"; title: string; at: string; updated_at?: string; count?: number }
-export interface ChatThread extends ChatSummary { lines: ChatLine[] }
+/** `folder`: the meeting folder the conversation's questions keep to. */
+export interface ChatThread extends ChatSummary { lines: ChatLine[]; folder?: string | null }
 export interface KokoroStatus {
   installed: boolean; files: boolean; ready: boolean; error: string; downloading: boolean; progress: number;
   voices: string[]; default: string; size_mb: number; loaded: boolean;

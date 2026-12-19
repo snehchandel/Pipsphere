@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive } from "../api/live";
-import type { MeetingHit, MeetingList, MeetingListItem } from "../api/types";
+import type { Folder, MeetingHit, MeetingList, MeetingListItem } from "../api/types";
 import type { AskEngine } from "../components/AskPanel";
+import { FileMeetingsDialog, MeetingFolderPicker } from "../components/MeetingFolders";
 import { MeetingGraphView, meetingOf } from "../components/MeetingGraph";
 import { MeetingReview, StatusBadge } from "../components/MeetingReview";
 import { useMentionMenu } from "../components/MentionMenu";
@@ -15,6 +16,7 @@ import { Dialog } from "../components/ui/dialog";
 import { Empty, Input } from "../components/ui/primitives";
 import { IconButton, Tabs } from "../components/ui/controls";
 import { TopBar } from "../components/ui/shell";
+import { folderName, inMeetingFolder, NO_FOLDER, setMeetingFolder, useMeetingFolder } from "../lib/meetingFolder";
 import { clock } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 import { formatTime } from "../lib/format";
@@ -32,19 +34,21 @@ function dayLabel(iso: string): string {
 }
 
 /* Find (exact words, no AI: the hits are listed here) or Ask (a conversation on its own page, kept under Recent) -
-   both across every meeting (ADR-053). */
-function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void; onAsk: (q: string, engine: AskEngine) => void }) {
+   both across every meeting (ADR-053), or only the open folder's (ADR-076). */
+function FindBox({ folder, where, onOpen, onAsk }: {
+  folder: string; where: string; onOpen: (id: string, at?: number) => void; onAsk: (q: string, engine: AskEngine) => void;
+}) {
   const { run } = useLive();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [hits, setHits] = useState<MeetingHit[] | null>(null);
   const box = useRef<HTMLInputElement>(null);
-  const mention = useMentionMenu({ value: q, setValue: setQ, field: box, placement: "below" });
+  const mention = useMentionMenu({ value: q, setValue: setQ, field: box, placement: "below", folder });
   const ok = q.trim().length >= 2;
   const find = async () => {
     if (!ok) return;
     setBusy(true);
-    const r = await run(() => api.searchMeetings(q.trim()));
+    const r = await run(() => api.searchMeetings(q.trim(), folder));
     if (r) setHits(r.hits);
     setBusy(false);
   };
@@ -57,8 +61,8 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
     <div className="space-y-2">
       <div className="relative">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <Input ref={box} aria-label="Search all meetings or ask a question" className="h-8 pl-8 pr-7 text-sm" value={q}
-          placeholder="Search or ask your meetings…  (@ for a person or meeting)" {...mention.fieldProps}
+        <Input ref={box} aria-label={where ? `Search the meetings in ${where} or ask a question` : "Search all meetings or ask a question"} className="h-8 pl-8 pr-7 text-sm" value={q}
+          placeholder={where ? `Search or ask: ${where}…  (@ for a person or meeting)` : "Search or ask your meetings…  (@ for a person or meeting)"} {...mention.fieldProps}
           onChange={(e) => { setQ(e.target.value); mention.track(); }}
           onKeyDown={(e) => {
             if (mention.onKeyDown(e)) return;
@@ -72,14 +76,14 @@ function FindBox({ onOpen, onAsk }: { onOpen: (id: string, at?: number) => void;
       {ok && <div className="flex flex-wrap gap-1">
         <Button size="sm" disabled={busy} onClick={() => void find()}>
           {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />} Find</Button>
-        <Button size="sm" variant="secondary" disabled={q.trim().length < 3} onClick={() => ask("local")} title="Answer it from all your meetings, on this PC">
+        <Button size="sm" variant="secondary" disabled={q.trim().length < 3} onClick={() => ask("local")} title={`Answer it from ${where ? `the meetings in ${where} only` : "all your meetings"}, on this PC`}>
           <Cpu size={14} aria-hidden /> Ask</Button>
         <Button size="sm" variant="ghost" disabled={q.trim().length < 3} onClick={() => ask("kimi")} title="Ask Kimi instead (uses your AI budget)">
           <Sparkles size={14} aria-hidden /> Kimi</Button>
       </div>}
       {/* the hits scroll in their own box (at most ~a third of the window) so the meeting list stays in view */}
       {hits && <div className="flex items-center justify-between text-xs text-muted">
-        <span>{hits.length === 0 ? "Nothing found in your meetings." : `${hits.length} match${hits.length === 1 ? "" : "es"} in your meetings`}</span>
+        <span>{hits.length === 0 ? `Nothing found in ${where || "your meetings"}.` : `${hits.length} match${hits.length === 1 ? "" : "es"} in ${where || "your meetings"}`}</span>
         <button aria-label="Close the results" title="Close" onClick={() => setHits(null)} className="rounded-full p-1 hover:bg-paper-2"><X size={15} /></button></div>}
       {hits && hits.length > 0 && (
         <ul className="max-h-[30vh] overflow-y-auto rounded-row border border-line bg-surface p-1">
@@ -118,6 +122,10 @@ export default function MeetingsView() {
   const [node, setNode] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
   const [rec, setRec] = useState(false);
+  const folder = useMeetingFolder();
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [filing, setFiling] = useState(false);
+  const where = folderName(folder, folders);
   const [voicesOpen, setVoicesOpen] = useState(false);
   const [importing, setImporting] = useState("");
   const [params, setParams] = useSearchParams();
@@ -142,7 +150,7 @@ export default function MeetingsView() {
     pick(id); setTab("list"); setJump(at !== undefined ? { t: at, n: Date.now() } : null);
   };
   // a question opens its own conversation page (kept under Recent)
-  const ask = (q: string, engine: AskEngine) => nav("/meetings/ask", { state: { q, engine } });
+  const ask = (q: string, engine: AskEngine) => nav(`/meetings/ask${folder ? `?folder=${encodeURIComponent(folder)}` : ""}`, { state: { q, engine } });
   const pickNode = (id: string | null) => { setNode(id); const mid = meetingOf(id); if (mid) setSel(mid); };
   const [voices, setVoices] = useState<{ id: string; name: string }[]>([]);
   // ?title=<name> (a meeting pill that only knows the meeting's name): open the newest meeting of that name
@@ -162,10 +170,16 @@ export default function MeetingsView() {
   const load = useCallback(() => {
     void api.meetings().then((l) => {
       setList(l);
-      setSel((s) => (s && l.meetings.some((m) => m.id === s) ? s : l.meetings.find((m) => !m.archived)?.id ?? null));
+      setSel((s) => (s && l.meetings.some((m) => m.id === s) ? s : l.meetings.find((m) => !m.archived && inMeetingFolder(m, folder))?.id ?? null));
+    }).catch(() => undefined);
+    void api.folders().then((r) => {
+      setFolders(r.folders);
+      if (folder && folder !== NO_FOLDER && !r.folders.some((f) => f.id === folder)) setMeetingFolder("");  // it was deleted
     }).catch(() => undefined);
     void api.voices().then(setVoices).catch(() => undefined);
-  }, []);
+  }, [folder]);
+  // a recording made or imported here belongs to the open folder
+  const file = async (id: string) => { if (folder && folder !== NO_FOLDER) { await run(() => api.moveMeetings([id], folder)); load(); } };
   useEffect(() => { load(); }, [load, streamsN, pcRec.active]);
   const tick = meetingEvt.status === "TRANSCRIBING" && meetingEvt.progress !== undefined;
   useEffect(() => { if (meetingEvt.n > 0 && !tick) load(); }, [meetingEvt, tick, load]);
@@ -173,13 +187,14 @@ export default function MeetingsView() {
     setImporting(f.name);
     const r = await run(() => api.importMeeting(f, f.name.replace(/\.[^.]+$/, "")));
     setImporting("");
-    if (r) { pick(r.id); load(); }
+    if (r) { await file(r.id); pick(r.id); load(); }
   };
 
   const all: MeetingListItem[] = (list?.meetings ?? []).map((m) => (tick && m.id === meetingEvt.id
     ? { ...m, status: "TRANSCRIBING", progress: meetingEvt.progress ?? m.progress } : m));
-  const items = all.filter((m) => !m.archived);
-  const archived = all.filter((m) => m.archived);
+  const active = all.filter((m) => !m.archived);
+  const items = active.filter((m) => inMeetingFolder(m, folder));
+  const archived = all.filter((m) => m.archived && inMeetingFolder(m, folder));
   const groups: [string, MeetingListItem[]][] = [];
   for (const m of items) {
     const g = dayLabel(m.started_at);
@@ -212,9 +227,11 @@ export default function MeetingsView() {
 
       {/* two panels: the meetings (making, finding, the list) and the one open; each scrolls on its own */}
       <aside aria-label="Meetings" className="flex min-h-0 min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 shadow-card max-lg:max-h-[70vh]">
-        <FindBox onOpen={open} onAsk={ask} />
+        <MeetingFolderPicker folder={folder} folders={folders} meetings={active} onFile={() => setFiling(true)} />
+        <FindBox key={folder} folder={folder} where={where} onOpen={open} onAsk={ask} />
         <nav aria-label="All meetings" className="scroll-soft -mx-2 min-h-[9rem] min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2">
-          {items.length === 0 ? <Empty>No meetings yet. Press New recording, or drop an audio file here.</Empty> : groups.map(([g, ms]) => (
+          {items.length === 0 ? <Empty>{folder
+            ? "No meetings in here yet. Use the folder button above to move some in." : "No meetings yet. Press New recording, or drop an audio file here."}</Empty> : groups.map(([g, ms]) => (
             <div key={g} className="mb-2">
               <p className="panel-title px-2 pb-1 pt-2">{g}</p>
               <ul>{ms.map((m) => <li key={m.id}><MeetingRow m={m} selected={sel === m.id} onPick={() => open(m.id)} /></li>)}</ul>
@@ -251,7 +268,9 @@ export default function MeetingsView() {
         )}
       </div>
 
-      <NewRecordingDialog open={rec} onOpenChange={setRec} />
+      <NewRecordingDialog open={rec} onOpenChange={setRec} onStarted={(id) => void file(id)}
+        into={folder !== NO_FOLDER ? where : ""} />
+      <FileMeetingsDialog open={filing} onOpenChange={setFiling} meetings={active} folders={folders} folder={folder} onDone={load} />
       <Dialog open={voicesOpen} onOpenChange={setVoicesOpen} title="Voices PIP knows"
         description="Name a speaker in a meeting and PIP recognises that voice next time. Forget one to stop that.">
         {voices.length === 0 ? <p className="text-sm text-muted">None yet.</p> : (

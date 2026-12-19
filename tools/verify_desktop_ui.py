@@ -509,6 +509,39 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     page.locator("#meetings-panel-graph").get_by_role("button", name="Launch check", exact=False).first.click()
     page.get_by_role("button", name="Open meeting").click()
     page.get_by_role("tab", name="List", selected=True).wait_for()
+    # folders (ADR-076): file the meeting into a new one, open it, and the question stays inside it
+    page.get_by_role("button", name="Move meetings to a folder").click()
+    page.get_by_role("checkbox", name="Launch check", exact=False).click()
+    page.get_by_role("button", name="Move to").click()
+    page.get_by_role("option", name="New folder", exact=False).click()
+    page.get_by_label("Name of the new folder").fill("Studio")
+    page.screenshot(path=str(OUT / "1440x900/meeting_folders.png"))
+    page.get_by_role("button", name="Move 1", exact=True).click()
+    stack.wait(lambda: bool(stack.http.get(f"/api/v1/meetings/{mid}").json()["folder_id"]), 5, "meeting filed")
+    fid = stack.http.get(f"/api/v1/meetings/{mid}").json()["folder_id"]
+    page.locator("#mr-folder").get_by_text("Studio", exact=True).wait_for()  # its own page names the new folder
+    page.get_by_role("button", name="Folder of meetings").click()
+    page.get_by_role("option", name="No folder", exact=False).click()
+    assert page.get_by_role("navigation", name="All meetings").get_by_text("Launch check").count() == 0
+    page.get_by_role("button", name="Folder of meetings").click()
+    page.get_by_role("option", name="Studio (1)").click()
+    page.get_by_role("button", name="Move meetings to a folder").click()  # a dialog stays open while its menu is used
+    page.get_by_role("button", name="Move to").click()
+    page.get_by_role("option", name="Studio", exact=True).click()
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    page.get_by_role("navigation", name="All meetings").get_by_text("Launch check").wait_for()
+    page.get_by_label("Search the meetings in Studio or ask a question").fill("Who approves the pricing table?")
+    page.screenshot(path=str(OUT / "1440x900/meeting_folder_open.png"))
+    page.get_by_role("button", name="Ask", exact=True).click()
+    page.wait_for_url("**/meetings/ask/chat*")
+    ask.get_by_text("Only meetings in Studio", exact=False).wait_for()
+    page.screenshot(path=str(OUT / "1440x900/meeting_folder_ask.png"))
+    cid = page.url.split("?")[0].rsplit("/", 1)[-1]
+    assert stack.http.get(f"/api/v1/chats/{cid}").json()["folder"] == fid
+    page.goto(f"{base}/folders/{fid}")
+    page.get_by_test_id("folder-meeting").wait_for()
+    page.screenshot(path=str(OUT / "1440x900/folder_with_meeting.png"))
+    stack.http.delete(f"/api/v1/folders/{fid}")
     md = stack.http.get(f"/api/v1/meetings/{mid}/export?format=md").text
     assert "**Priya**" in md and "pricing" in md.lower()
     stack.http.delete(f"/api/v1/meetings/{mid}")
@@ -517,7 +550,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
             stack.http.delete(f"/api/v1/voices/{v['id']}")
     return [("meetings: imported 2-voice recording -> Whisper transcript with 2 speakers -> named in the UI -> "
              "summarised on this PC (fake local AI) -> stand-up format -> question + follow-up answered, saved under "
-             "Recent, answer and conversation copied, reopened from Recent, source opened -> trimmed at both ends and "
+             "Recent, answer and conversation copied, reopened from Recent, source opened -> filed in a folder, asked inside it -> trimmed at both ends and "
              "undone -> graph: transcript, summary, person, "
              "back to the list -> exported")]
 

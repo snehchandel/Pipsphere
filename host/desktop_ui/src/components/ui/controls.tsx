@@ -149,7 +149,8 @@ export function IconButton({ label, shortcut, className, children, active, ...p 
 
 /* ---------------------------------------------------------------- Popover */
 
-/** A floating layer under (or over) an anchor, in a portal so a panel's overflow never clips it. */
+/** A floating layer under (or over) an anchor, in a portal so a panel's overflow never clips it. Opened from a dialog it
+ *  still takes clicks and typing: a modal dialog switches both off for everything outside itself. */
 export function Popover({ anchor, open, onClose, children, className, align = "start", width }: {
   anchor: HTMLElement | null; open: boolean; onClose: () => void; children: ReactNode; className?: string;
   align?: "start" | "end"; width?: number | "anchor";
@@ -181,11 +182,21 @@ export function Popover({ anchor, open, onClose, children, className, align = "s
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); anchor?.focus(); } };
     document.addEventListener("mousedown", off);
     document.addEventListener("keydown", esc, true);
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc, true); };
+    // the dialog's focus trap listens on document: don't let it see the focus move in here (React listens further in)
+    const page = document.documentElement;
+    const keep = (e: FocusEvent) => { if (box.current?.contains((e.type === "focusout" ? e.relatedTarget : e.target) as Node | null)) e.stopPropagation(); };
+    page.addEventListener("focusin", keep);
+    page.addEventListener("focusout", keep);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      document.removeEventListener("keydown", esc, true);
+      page.removeEventListener("focusin", keep);
+      page.removeEventListener("focusout", keep);
+    };
   }, [open, anchor, onClose]);
   if (!open) return null;
   return createPortal(
-    <div ref={box} className={cn("fixed z-[70] rounded-row border border-line bg-surface p-1 text-ink shadow-raised", className)}
+    <div ref={box} className={cn("pointer-events-auto fixed z-[70] rounded-row border border-line bg-surface p-1 text-ink shadow-raised", className)}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: width === "anchor" ? pos?.w : width }}>
       {children}
     </div>, document.body);

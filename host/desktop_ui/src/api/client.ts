@@ -186,15 +186,18 @@ export const api = {
   retryMeeting: (id: string) => req<unknown>("POST", `/meetings/${id}/retry`),
   summarizeMeeting: (id: string, engine: "local" | "kimi") =>
     req<MeetingSummary | { queued: boolean }>("POST", `/meetings/${id}/summarize?engine=${engine}`),
-  searchMeetings: (q: string, meetingId?: string) => req<{ hits: MeetingHit[] }>("GET",
-    `/meetings/search?q=${encodeURIComponent(q)}${meetingId ? `&meeting_id=${encodeURIComponent(meetingId)}` : ""}`),
+  searchMeetings: (q: string, folder = "") => req<{ hits: MeetingHit[] }>("GET",
+    `/meetings/search?q=${encodeURIComponent(q)}${folder ? `&folder=${encodeURIComponent(folder)}` : ""}`),
   /** Every meeting is searched (or only a topic's, person's or series' meetings: `scope`); the conversation is kept
    *  as a chat under Recent (`chatId` continues one). */
   askMeetings: (question: string, engine: "local" | "kimi", chatId: string | null = null, scope: AskScope = {}) =>
     req<MeetingAnswer>("POST", "/meetings/ask", { question, engine, save: true, chat_id: chatId, ...scope }),
   /** People, meetings and series a question may @mention (ADR-067). */
-  meetingMentions: () => req<MentionList>("GET", "/meetings/mentions"),
-  meetingGraph: (archived = false) => req<MeetingGraph>("GET", `/meetings/graph${archived ? "?archived=true" : ""}`),
+  meetingMentions: (folder = "") => req<MentionList>("GET", `/meetings/mentions${folder ? `?folder=${encodeURIComponent(folder)}` : ""}`),
+  meetingGraph: (archived = false, folder = "") => req<MeetingGraph>("GET",
+    `/meetings/graph?archived=${archived}${folder ? `&folder=${encodeURIComponent(folder)}` : ""}`),
+  /** Into a folder (null = out of it). */
+  moveMeetings: (ids: string[], folder_id: string | null) => req<{ moved: number }>("PUT", "/meetings/folder", { ids, folder_id }),
   meetingActions: () => req<{ items: MeetingActionRow[] }>("GET", "/meetings/actions"),
   /** item id -> the meeting it came from (ADR-071): every list shows a clickable pill naming it. */
   /** The Plan tab (ADR-072): everything without a day, added vs finished, and putting a row on a day. */

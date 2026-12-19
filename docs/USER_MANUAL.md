@@ -277,8 +277,8 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
   its sources; **Copy conversation** at the top copies every question and answer. The conversation is kept under
   **Recent** in the sidebar (a people icon marks questions about meetings): click it any time to reopen just the
   conversation and carry on; **New conversation** starts another one, and the × under Recent deletes it.
-  *Ask* answers on this PC: it reads each meeting's notes and the passages that match your question (never whole
-  transcripts, so it always fits the local model). *Kimi* reads the relevant meetings whole (uses your AI budget).
+  *Ask* answers on this PC: it reads the closest meetings one at a time (the two closest whole, the others by the passages
+  that match your question), notes what helps, and answers from those notes. *Kimi* reads the relevant meetings whole (uses your AI budget).
   Questions find more than exact words: short forms and full names count as one (*"DE"* finds *"data extension"*,
   *"JB"* finds *"Journey Builder"*; add your own in **Settings → Meetings → Ask AI search**), and once the small
   *nomic-embed-text* model is downloaded there, questions also match by meaning (*"spend"* finds talk about the
@@ -428,6 +428,15 @@ Archive, delete and the graph are under **⋯**.
   tracking tag, how a metric is counted - each with the moment it was said. Only changes the transcript shows as
   agreed or made are kept. The next meeting of a series is summarised with the previous one's decisions and open
   items as background, so it can tell what changed.
+- **Folders.** Keep work and personal meetings apart: on **Meetings**, the button beside the folder list (**Move meetings
+  to a folder**) moves as many as you tick, into an existing folder or a new one. These are the same folders your notes, tasks
+  and reminders use. Open a folder in that list and everything on the page keeps to it: the list, **Find**, **Ask**,
+  the "@" list and the graph. The question's page says *Only meetings in Work*, and that conversation stays in the
+  folder when you continue it later. Pick **All meetings** to ask across everything. A meeting you record on this PC
+  or import goes into the open folder; one recorded on PIP or a phone starts in **No folder** until you move it. You can also
+  change the folder at the top of a meeting. Deleting a folder keeps its meetings.
+- **How long an answer takes.** Asking on this PC reads the meetings one by one before it answers, so expect 10 to 30
+  seconds. It can still miss a detail: the sources under each answer open the meeting at that moment.
 - **Summarise with another AI.** In a meeting's **Summary** card, press **Another AI**. (1) **Transcript for AI
   (.md)** downloads the transcript with instructions for the AI at the top. (2) Give that file to any AI assistant
   (Claude, ChatGPT, ...). If it ignores the instructions, **Copy prompt** and paste that too; the prompt also works
