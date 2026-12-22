@@ -22,8 +22,8 @@ When you want more, add it from the last setup screen or later in Settings:
 - **A PIP board:** **Settings → General → Have a PIP board?** Then plug it in with a USB-C cable; its screen shows
   the link within a few seconds.
 - **A voice** (about 100 MB, free): on the last setup screen or **Settings → Voice & speech → Add a voice**. Pipsphere then
-  reads your day summary aloud, and a PIP board speaks its wake-up alarms, reminders and answers. Everything else works
-  without it: a board chimes and shows the text. If you used spoken alarms in 1.4, add the voice once after updating;
+  reads your day summary aloud and speaks wake-up alarms; a PIP board also speaks reminders and answers. Everything else
+  works without it, and alarms chime. If you used spoken alarms in 1.4, add the voice once after updating;
   Today reminds you.
 - **Faster transcripts** with an NVIDIA graphics card (Windows): **Settings → Voice & speech → GPU speech** (one
   download, about 1.3 GB), then restart Pipsphere.
@@ -324,11 +324,14 @@ wizard: that needs your own Google Cloud client.
   from elsewhere (wav, mp3, m4a...). Speaker detection uses a small voice model on this PC (downloaded once,
   30 MB; nothing leaves the PC): it counts the people itself and rarely splits one person into two. Older
   meetings keep the speakers you set; press **Detect again** to re-run detection on one.
-- **Alarms:** one-time or weekly alarms. They sound on a **PIP board**; without one they only show in Pipsphere's window. Sound is either **Chime** or **Spoken wake-up, then chimes**: pick a voice,
+- **Alarms:** one-time or weekly alarms. Sound is either **Chime** or **Spoken wake-up, then chimes**: pick a voice,
   type a script or press **Write with Kimi** for a ~30-second (70-90 word) wake-up message, and **Preview on this
-  PC**. A spoken wake-up needs a voice (**Settings → Voice & speech → Add a voice**); without one it chimes. When it rings, PIP speaks the script, then chimes every few seconds for **1 minute** unless you dismiss it.
+  PC**. A spoken wake-up needs a voice (**Settings → Voice & speech → Add a voice**); without one it chimes. When it rings, Pipsphere speaks the script, then chimes every few seconds for **1 minute** unless you dismiss it.
   Any button on PIP (or Dismiss in the app) stops the voice and chimes immediately. **Test on device** rings PIP
   right away; a test closes by itself after **30 seconds** and never uses up the real alarm.
+- **Where alarms ring:** on the PIP board when one is connected, otherwise **on this PC's speakers**; Pipsphere's window comes
+  up with *Snooze* and *Dismiss*. Pipsphere must be running (its window may be closed) and the PC awake and not muted: it can't
+  wake a sleeping PC. While this PC records a meeting an alarm chimes once and doesn't open the window.
 - **Voice alarms by voice:** in the Alarms activity say e.g. *"wake me up at 5 for the gym with a lady's voice"*:
   Kimi writes the script, the default female wake-up voice is used (change it under Settings: Wake-up voice).
 - **Confirmation:** whenever Pipsphere schedules something it shows a toast such as **"Alarm set: Wed 05:00"** on the

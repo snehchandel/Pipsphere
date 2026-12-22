@@ -149,3 +149,85 @@ def test_alarm_api_voice_and_script(tmp_path) -> None:  # type: ignore[no-untype
             assert c.post("/api/v1/alarms/script", json={"title": "Gym"}).status_code == 503
     finally:
         kimi.close()
+
+
+# ---- without a board: on this computer (ADR-081) --------------------------------------------------------------
+def _pc(manager, tmp_path, monkeypatch, recording: bool = False):  # type: ignore[no-untyped-def]
+    aid, link, tts, aa = _setup(manager, tmp_path)
+    link.linked = False
+    played: list[int] = []
+    shown: list[int] = []
+
+    def play(pcm, rate, keep_going):  # type: ignore[no-untyped-def]
+        assert rate == 16000 and pcm.dtype == np.int16
+        played.append(pcm.size)
+        return keep_going()
+
+    monkeypatch.setattr(alarm_audio.pc_audio, "play", play)
+    aa.svc.pc_recorder = SimpleNamespace(active=recording)  # type: ignore[attr-defined]
+    aa.svc.show_window = lambda: shown.append(1)  # type: ignore[attr-defined]
+    return aid, link, tts, aa, played, shown
+
+
+def test_without_a_board_it_rings_here_and_shows_the_window(manager, tmp_path, fast, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    aid, link, tts, aa, played, shown = _pc(manager, tmp_path, monkeypatch)
+    manager.ring(manager.alarms.get(aid))
+    asyncio.run(aa.ring_sequence(aid))
+    assert played[1] == 32000 and len(played) > 3 and len(tts.calls) == 1  # chime, script, chimes
+    assert shown == [1] and not link.frames and link.chimes == 0
+
+
+def test_dismissing_stops_it_here(manager, tmp_path, fast, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    aid, _link, _tts, aa, played, _shown = _pc(manager, tmp_path, monkeypatch)
+
+    def play(pcm, rate, keep_going):  # type: ignore[no-untyped-def]
+        played.append(pcm.size)
+        manager.ack_alarm(False)
+        assert keep_going() is False
+        return False
+
+    monkeypatch.setattr(alarm_audio.pc_audio, "play", play)
+    manager.ring(manager.alarms.get(aid))
+    asyncio.run(aa.ring_sequence(aid))
+    assert len(played) == 1
+
+
+def test_while_this_pc_records_it_is_one_chime(manager, tmp_path, fast, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    aid, _link, tts, aa, played, shown = _pc(manager, tmp_path, monkeypatch, recording=True)
+    manager.ring(manager.alarms.get(aid))
+    asyncio.run(aa.ring_sequence(aid))
+    assert len(played) == 1 and not shown and not tts.calls
+
+
+def test_a_broken_voice_still_chimes(manager, tmp_path, fast, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    aid, _link, tts, aa, played, _shown = _pc(manager, tmp_path, monkeypatch)
+    monkeypatch.setattr(tts, "synthesize_pcm", lambda *a: (_ for _ in ()).throw(RuntimeError("no")))
+    manager.ring(manager.alarms.get(aid))
+    asyncio.run(aa.ring_sequence(aid))
+    assert len(played) > 2
+
+
+def test_an_unanswered_alarm_does_not_swallow_the_next(manager) -> None:  # type: ignore[no-untyped-def]
+    from datetime import UTC, datetime, timedelta
+
+    from service.alarms.scheduler import AlarmScheduler
+
+    def at(hhmm: str) -> datetime:
+        return datetime.fromisoformat(f"2026-11-25T{hhmm}:00+00:00").astimezone(UTC)
+
+    first = manager.alarms.create(title="One", local_hhmm="05:00", fire_utc="2026-11-25T10:00:00Z", timezone="America/Toronto")
+    second = manager.alarms.create(title="Two", local_hhmm="05:01", fire_utc="2026-11-25T10:01:00Z", timezone="America/Toronto")
+    sched = AlarmScheduler(manager)
+    assert sched.check(at("10:00")) == [first]
+    manager._clock["t"] += 60
+    assert sched.check(at("10:01")) == []  # the first is still sounding
+    manager._clock["t"] += 90
+    assert sched.check(at("10:02")) == [second] and manager.ringing["id"] == second
+    assert manager.alarms.get(first)["ack_state"] == "DISMISSED"
+    daily = manager.alarms.create(title="Daily", local_hhmm="06:00", timezone="America/Toronto", schedule_kind="RECURRING",
+                                  rrule_days="MO,TU,WE,TH,FR,SA,SU")
+    manager._clock["t"] += 999
+    assert sched.check(at("11:00")) == [daily]
+    assert sched.check(at("11:00") + timedelta(minutes=5)) == []  # once per occurrence, dismissed or not
+    manager._clock["t"] += 86400
+    assert sched.check(at("11:00") + timedelta(days=1)) == [daily]  # nobody dismissed it yesterday: it still rings

@@ -504,6 +504,7 @@ class DesktopApp:
         svcs = app.state.services
         self.svcs = svcs
         svcs.restart_app = self.restart
+        svcs.show_window = self.show_soon
         svcs.pick_folder = self.pick_folder
         svcs.updates.quit_app = self.quit  # the installer replaces PIP once it has quit (ADR-056)
         svcs.updates.window_visible = lambda: self.visible

@@ -58,7 +58,7 @@ def setup_and_calendar(page: Page, stack: Stack, base: str, out: Path) -> list[s
     page.get_by_text("You're set").wait_for()
     offer = page.get_by_role("dialog").get_by_role("group", name="Add a voice")
     page.get_by_text("everything above works without these").wait_for()
-    offer.get_by_text("With a PIP board").wait_for()
+    offer.get_by_text("A PIP board also speaks").wait_for()
     page.screenshot(path=str(out / "setup_4.png"))
     offer.get_by_role("button", name="Download").click()
     offer.get_by_text("40 of 97 MB").wait_for()

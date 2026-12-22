@@ -50,8 +50,8 @@ def due_alarms(alarms: list[dict[str, Any]], now: datetime) -> list[dict[str, An
     """Alarms whose occurrence passed since they last fired (missed > grace are skipped, not rung late)."""
     out = []
     for a in alarms:
-        if not a.get("enabled") or a.get("ack_state") == "RINGING":
-            continue
+        if not a.get("enabled") or (a.get("ack_state") == "RINGING" and a.get("schedule_kind") == "ONCE"):
+            continue  # a weekly alarm nobody dismissed still rings the next time (last_fired_utc: never twice for one)
         if a.get("ack_state") == "SNOOZED" and a.get("fire_utc"):
             occ = _utc(a["fire_utc"])
         else:

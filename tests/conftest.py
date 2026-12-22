@@ -40,6 +40,14 @@ def _no_real_local_ai(monkeypatch):  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture(autouse=True)
+def _quiet_speakers(monkeypatch):  # type: ignore[no-untyped-def]
+    """An alarm that rings in a test must not ring on the developer's speakers."""
+    from service.daily import pc_audio
+
+    monkeypatch.setattr(pc_audio, "play", lambda pcm, rate, keep_going: keep_going())
+
+
+@pytest.fixture(autouse=True)
 def _no_real_database(monkeypatch, tmp_path_factory):  # type: ignore[no-untyped-def]
     """A test that builds Settings without a database path (or with a misspelt one: unknown names are ignored) gets a
     throw-away database and prefs file, never the user's data/pip.db or data/settings.json."""

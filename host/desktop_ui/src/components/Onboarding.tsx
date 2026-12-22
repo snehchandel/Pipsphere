@@ -168,7 +168,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             <div className="space-y-1.5">
               <Extra icon={<CalendarDays size={20} />} title="Show my calendar" hint="Google, Outlook or iCloud" onClick={() => setWiz("calendar")} />
               <Extra icon={<Smartphone size={20} />} title="Record with my phone" hint="Scan a QR code, no app to install" done={phoneOn} onClick={() => setWiz("phone")} />
-              <VoiceOffer keep why="Pipsphere reads your day summary aloud. With a PIP board, alarms and reminders are spoken too; without a voice they chime." />
+              <VoiceOffer keep why="For spoken wake-up alarms and your day read aloud. A PIP board also speaks reminders. Without a voice, alarms chime." />
               <Extra icon={<Cpu size={20} />} title="I have a PIP board" hint="An ESP32-S3 desk display you built yourself" done={st?.pip.connected} onClick={() => setWiz("pip")} />
             </div>
             <label className="mt-4 flex items-start gap-2 text-sm">

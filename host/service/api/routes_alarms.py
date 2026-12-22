@@ -125,7 +125,7 @@ def test_alarm(aid: str, req: Request) -> dict[str, Any]:
     s = svc(req)
     if not s.alarm_scheduler.test(aid):
         raise HTTPException(404, "alarm not found")
-    return {"ringing": s.manager.ringing, "sent_to_device": s.link.linked}
+    return {"ringing": s.manager.ringing, "sent_to_device": s.link.linked}  # not linked: it rings on this computer
 
 
 class AckIn(BaseModel):

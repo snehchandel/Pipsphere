@@ -79,6 +79,7 @@ class Services:
         data_dir = Path(settings.pip_db_path).parent if settings.pip_db_path != ":memory:" else Path(settings.pip_voices_dir).parent
         self.gpu_pack = GpuPack(data_dir / "gpu")
         self.restart_app: Callable[[], None] | None = None  # set by the desktop app (service/desktop.py)
+        self.show_window: Callable[[], object] | None = None  # the same: bring the window up (an alarm rings here)
         self.tts = TextToSpeech(settings.piper_voice(), Path(settings.pip_voices_dir),
                                 str(settings.prefs().get("speech_voice") or ""), PiperEngine(data_dir / "piper"))
         self.voice_pack = VoicePack(data_dir / "piper", Path(settings.pip_voices_dir), self.tts.engine)

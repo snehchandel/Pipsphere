@@ -1679,7 +1679,7 @@ often the small model reports changes that were only discussed (the check pass i
   author has since consented (2026-12-21).
 ## ADR-080 — The voice is an optional download and its own program
 - **Why:** Piper is GPL-3.0-or-later. Shipping it inside Pipsphere, imported into the same process, does not go together with the
-  Shield licence (ADR-079). It is also 40 MB that most people never use: without a PIP board only the day summary is spoken.
+  Shield licence (ADR-079). It is also 40 MB that most people never use: without a PIP board only the day summary and wake-up alarms are spoken.
 - **Choice:** *Add a voice* downloads Piper 1.8.0 from PyPI and one voice from Hugging Face, both pinned with their SHA-256
   (`speech/voice_pack.py`), into `<data>/piper` and `<data>/voices`. Piper runs unmodified as a separate process, driven only by its own command line:
   text on stdin, WAV files out (`piper_engine.py`). No Pipsphere code imports it; a test checks that, and the
@@ -1695,3 +1695,12 @@ often the small model reports changes that were only discussed (the check pass i
 - **Cost:** the first sentence takes about 3 s, because a process starts and loads the voice; later ones about 0.1 s. It closes after 5 quiet minutes.
 - **Not legal advice:** separate download + separate process is the usual reading of "separate programs", not a ruling.
 - **Not yet:** the voice on a real Mac, and PIP's speaker with the packaged app.
+## ADR-081 — Alarms ring on the computer when there is no board
+- **Why:** an alarm only made a sound on PIP. Without a board, which is most people, it was a banner in a window that is usually closed.
+- **Choice:** when no board is connected, `alarms/audio.py` plays the same sequence through the default speaker: chime, the spoken script if
+  there is a voice, then chimes for a minute, a little louder each time. The window comes up so it can be dismissed.
+- **During a recording on this computer:** one chime, no speech, no window: the PC's own sound is part of the recording and the screen may be shared.
+- **An unanswered alarm** no longer blocks others: after 2 minutes a newer one replaces it, and a weekly alarm left
+  ringing rings again next time. Before, the second alarm was marked as fired and lost.
+- **Limits:** a sleeping or muted PC stays silent, and a PIP that is out of reach may ring as well (it knows its alarms).
+- **Open:** reminders and task start times without a board are still a silent toast.
