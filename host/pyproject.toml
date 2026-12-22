@@ -21,13 +21,13 @@ dependencies = [
     "faster-whisper>=1.0",
     "onnx-asr==0.12.0",
     "truststore>=0.10",
-    "piper-tts>=1.2,<1.9",
+    "pathvalidate>=3,<4",
     "pystray>=0.19",
     "pywebview>=5",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "mypy>=1.10", "playwright>=1.45", "pyinstaller>=6.10"]
+dev = ["piper-tts==1.8.0", "pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "mypy>=1.10", "playwright>=1.45", "pyinstaller>=6.10"]
 
 [tool.ruff]
 extend-exclude = ["service/vendor"]  # third-party code kept as published

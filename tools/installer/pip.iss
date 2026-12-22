@@ -45,6 +45,9 @@ Source: "{#Root}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\build\app\dist\Pipsphere\Pipsphere.exe"; DestDir: "{app}"; DestName: "PIP.exe"; Flags: ignoreversion; Check: HadOldName
 
 [InstallDelete]
+; the voice engine up to 1.4: it is an optional download now and must not stay behind (ADR-080)
+Type: filesandordirs; Name: "{app}\_internal\piper"
+Type: filesandordirs; Name: "{app}\_internal\piper_tts-*"
 ; the shortcuts' names before 1.5 (the startup one is renamed by the app itself: it may be the user's own choice)
 Type: files; Name: "{autoprograms}\PIP Companion.lnk"
 Type: files; Name: "{autodesktop}\PIP Companion.lnk"

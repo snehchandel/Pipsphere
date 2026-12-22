@@ -7,6 +7,7 @@ import type { AppsInfo, McpConfig, PairCode } from "../api/types";
 import { copyText } from "../lib/copy";
 import { isTailscaleUrl, lanUrlLabel } from "../lib/network";
 import { cn } from "../lib/utils";
+import { VoiceOffer } from "./VoiceOffer";
 import { AwayCard, ConnectionCard, PairOverWifi } from "./DeviceCards";
 import { Button } from "./ui/button";
 import { Input, Label } from "./ui/primitives";
@@ -386,6 +387,8 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
         "PIP's screen shows On Wi-Fi when it's online."]) },
       pairStep,
     ] : [pairStep]),
+    { title: "Give PIP a voice (optional)", why: "For spoken wake-up alarms, reminders and answers on PIP's speaker. Without a voice PIP chimes and shows the text.",
+      body: <VoiceOffer keep why="PIP speaks through its own speaker; the voice runs on this computer." /> },
   ];
   return <Wizard open={open} onOpenChange={onOpenChange} title="Connect a PIP" steps={steps} step={i} onStep={setI} onFinish={onDone} />;
 }

@@ -1,4 +1,5 @@
-"""Text-to-speech with Piper (offline neural TTS). Falls back to built-in device chimes if no voice is installed.
+"""Text-to-speech with Piper (offline neural TTS), an optional download that runs as its own program (voice_pack.py,
+piper_engine.py, ADR-080). Without it PIP's alarms and reminders are chimes.
 
 Voices are .onnx models (+ .onnx.json) in data/voices/ or a path set in Settings. A voice named "kokoro:<name>" is
 spoken by Kokoro-82M instead (speech/kokoro.py, optional); if Kokoro is not set up, Piper's default voice speaks."""
@@ -10,15 +11,15 @@ import threading
 import wave
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
 from .kokoro import KokoroVoice
-from .light import low_priority, session_options
+from .piper_engine import PiperEngine
 
 log = logging.getLogger("pip.tts")
 DEVICE_RATE = 16000
+NO_VOICE = "No voice yet. Add one in Settings > Voice & speech."
 
 
 def find_voice(configured: str, voices_dir: Path) -> Path | None:
@@ -49,23 +50,22 @@ def resample(pcm: np.ndarray, src_rate: int, dst_rate: int = DEVICE_RATE) -> np.
 
 
 class TextToSpeech:
-    def __init__(self, voice_path: str = "", voices_dir: Path | None = None, default_voice: str = "") -> None:
+    def __init__(self, voice_path: str = "", voices_dir: Path | None = None, default_voice: str = "",
+                 engine: PiperEngine | None = None) -> None:
         self.voices_dir = voices_dir or Path("data/voices")
         self.voice_path = find_voice(voice_path, self.voices_dir)
         # PIP's voice for everything said without naming one ("kokoro:bf_emma"); "" = the Piper voice above
         self.default_voice = default_voice if default_voice.startswith("kokoro:") else ""
         # a local AI job runs (meeting transcription/summary, a question): Kokoro steps aside for Piper (light.py)
         self.ai_busy: Callable[[], bool] = lambda: False
-        self._voice: Any = None
-        self._extra: dict[str, Any] = {}
+        self.engine = engine or PiperEngine()
         self._lock = threading.Lock()
         self.error = ""
         self.kokoro = KokoroVoice(self.voices_dir / "kokoro")
-        try:
-            import piper  # noqa: F401
-            self.installed = True
-        except ImportError:
-            self.installed = False
+
+    @property
+    def installed(self) -> bool:
+        return self.engine.where() is not None
 
     @property
     def enabled(self) -> bool:
@@ -77,22 +77,22 @@ class TextToSpeech:
 
     @property
     def status(self) -> str:
-        if not self.installed:
-            return "Built-in Chime (piper-tts not installed)"
-        if self.voice_path is None:
-            return "Built-in Chime (no Piper voice in data/voices)"
+        if not self.enabled:
+            return "Chimes only (no voice added)"
         if self.error:
             return f"Piper error: {self.error}"
         if self.default_voice:
             name = self.default_voice.split(":", 1)[1]
-            return (f"Kokoro ({name}, CPU)" if self.kokoro.ready
-                    else f"Piper ({self.voice_path.stem}) - Kokoro is not set up")
-        return f"Piper ({self.voice_path.stem})" + (" ready" if self._voice else "")
+            return f"Kokoro ({name}, CPU)" if self.kokoro.ready else f"Piper ({self._stem}) - Kokoro is not set up"
+        return f"Piper ({self._stem})"
+
+    @property
+    def _stem(self) -> str:
+        return self.voice_path.stem if self.voice_path else ""
 
     def set_voice(self, path: str) -> None:
         with self._lock:
             self.voice_path = find_voice(path, self.voices_dir)
-            self._voice = None
             self.error = ""
 
     def voices(self) -> list[str]:
@@ -105,30 +105,10 @@ class TextToSpeech:
                 return p
         return self.voice_path
 
-    def _load(self, path: Path | None = None) -> Any:
-        from piper import PiperVoice
-
-        path = path or self.voice_path
-        assert path is not None
-        def light(p: Path) -> Any:  # 2 threads instead of every core (light.py)
-            import onnxruntime as ort
-
-            v = PiperVoice.load(str(p))
-            v.session = ort.InferenceSession(str(p), session_options(), providers=["CPUExecutionProvider"])
-            return v
-
-        if path == self.voice_path:
-            if self._voice is None:
-                self._voice = light(path)
-            return self._voice
-        if str(path) not in self._extra:
-            self._extra[str(path)] = light(path)
-        return self._extra[str(path)]
-
     def _use_kokoro(self, voice: str) -> bool:
         if not self.kokoro.ready:
             return False
-        if self.ai_busy():
+        if self.enabled and self.ai_busy():
             log.info("a local AI job runs: Piper speaks instead of Kokoro")
             return False
         return True
@@ -163,22 +143,17 @@ class TextToSpeech:
 
     def _piper(self, text: str, voice: str | None, length_scale: float | None) -> np.ndarray:
         if not self.enabled:
-            raise RuntimeError("Piper voice not configured")
-        from piper import SynthesisConfig
-
-        with self._lock, low_priority():
+            raise RuntimeError(NO_VOICE)
+        with self._lock:
+            path = self.voice_file(voice)
+            assert path is not None
             try:
-                v = self._load(self.voice_file(voice))
-                cfg = SynthesisConfig(length_scale=length_scale) if length_scale else None
-                parts, rate = [], DEVICE_RATE
-                for chunk in v.synthesize(text, syn_config=cfg):
-                    rate = chunk.sample_rate
-                    parts.append(np.frombuffer(chunk.audio_int16_bytes, dtype=np.int16))
-            except Exception as e:  # model load / onnxruntime failure
+                pcm, rate = self.engine.synthesize(text, path, length_scale)
+                self.error = ""
+            except Exception as e:  # the voice file or the voice program failed
                 self.error = str(e)[:120]
                 log.warning("piper synthesis failed: %s", e)
                 raise
-        pcm = np.concatenate(parts) if parts else np.zeros(0, dtype=np.int16)
         return resample(pcm, rate)
 
     def synthesize_wav(self, text: str, voice: str | None = None, length_scale: float | None = None) -> bytes:

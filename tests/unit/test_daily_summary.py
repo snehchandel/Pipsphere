@@ -351,7 +351,10 @@ def test_pips_voice_can_be_a_kokoro_voice(tmp_path, monkeypatch) -> None:  # typ
     assert tts.synthesize_pcm("hello").size == 1600 and said == ["bf_emma"]  # 0.1 s at 16 kHz
     assert tts.synthesize_pcm("fail").size == 160  # Piper spoke instead
     assert tts.synthesize_native("hi", "kokoro:af_heart")[1] == 24000 and said[-1] == "af_heart"
-    tts.ai_busy = lambda: True  # a meeting is being summarised: Kokoro steps aside, the light voice speaks
+    tts.ai_busy = lambda: True
+    assert tts.synthesize_native("hi", "kokoro:af_heart")[1] == 24000  # without Piper, Kokoro is the only voice
+    monkeypatch.setattr(TextToSpeech, "enabled", property(lambda self: True))
+    # a meeting is being summarised: Kokoro steps aside, the light voice speaks
     n = len(said)
     assert tts.synthesize_native("hi", "kokoro:af_heart")[1] == 16000 and tts.synthesize_pcm("x").size == 160
     assert len(said) == n

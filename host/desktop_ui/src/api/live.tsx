@@ -90,6 +90,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           window.dispatchEvent(new Event("pip-chats"));
           return;
         }
+        if (msg.event === "voice_updated") { // the optional voice was added or removed (lib/voicePack.ts)
+          window.dispatchEvent(new Event("pip-voice"));
+          return;
+        }
         if (msg.event === "note_recording") { // a long note on PIP's mic (components/notes/PipRecorder.tsx)
           window.dispatchEvent(new CustomEvent("pip-note-recording", { detail: msg.data }));
           return;

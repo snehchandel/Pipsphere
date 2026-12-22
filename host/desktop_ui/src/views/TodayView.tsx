@@ -1,3 +1,4 @@
+import { VoiceOffer } from "../components/VoiceOffer";
 import { AlarmClock, ArrowRight, CloudSun, Play } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -123,6 +124,7 @@ export default function TodayView() {
         {temp !== undefined && <span aria-label="Weather" className="hidden items-center gap-1 text-xs text-muted lg:inline-flex" title={state?.weather?.place ?? "Weather"}>
           <CloudSun size={15} aria-hidden /><span className="tabular font-mono text-ink-2">{fmtTemp(temp)}</span></span>}
       </TopBar>
+      <VoiceOffer onlyWanted className="xl:col-span-2" why="Something here is meant to be spoken (a wake-up alarm or your day summary), but this computer has no voice yet." />
       <Panel className="gap-3 p-4">
         <DateStrip selected={selected} onSelect={setSelected} load={(iso) => countOpen(byDay[iso])} />
         <DayCounts open={open} label={counts} alarm={isToday ? alarm : null} />

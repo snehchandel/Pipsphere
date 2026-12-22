@@ -104,7 +104,7 @@ The full user manual is in [USER_MANUAL.md](USER_MANUAL.md).
 
 ## Privacy and data
 
-- **Stays on your PC:** speech-to-text (faster-whisper), text-to-speech (Piper), meeting audio
+- **Stays on your PC:** speech-to-text (faster-whisper), text-to-speech (Piper, an optional download), meeting audio
   (`data/meetings/*.wav`), transcripts, tasks and calendar (SQLite `data/pip.db`). All of this lives under `data/`,
   which is never committed.
 - **Sent to Moonshot (Kimi):** the text of brain dumps and voice messages for planning, and meeting transcripts only

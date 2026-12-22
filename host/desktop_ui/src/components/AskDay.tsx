@@ -6,6 +6,8 @@ import { useLive, usePip } from "../api/live";
 import type { ChatLine, DayQuestion, DaySummaryInfo } from "../api/types";
 import { openChat, useChats } from "../lib/chats";
 import { todayIso } from "../lib/utils";
+import { VoiceOffer } from "./VoiceOffer";
+import { useVoicePack } from "../lib/voicePack";
 import { PipMark } from "./PipMark";
 import { Button } from "./ui/button";
 import { Input } from "./ui/primitives";
@@ -68,6 +70,8 @@ export function AskDay() {
   const [pending, setPending] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const voice = useVoicePack().v;
+  const [needVoice, setNeedVoice] = useState(false);
   const [hiddenLive, setHiddenLive] = useState<string | null>(null);
   const [info, setInfo] = useState<DaySummaryInfo | null>(null);
   const load = useCallback(() => void api.daySummary(true).then(setInfo).catch(() => undefined), []);
@@ -129,6 +133,7 @@ export function AskDay() {
     }
   };
   const start = (output: "pip" | "pc") => {
+    if (voice && !voice.ready && voice.supported) { setNeedVoice(true); return; }  // offer the voice instead of an error
     setHiddenLive(null);
     setChat(null);
     setTalk([]);
@@ -225,6 +230,7 @@ export function AskDay() {
             {pip.known && <button type="button" disabled={!pip.linked} onClick={() => start("pip")}
               className="rounded-control bg-paper-2 px-4 py-2.5 text-left text-base text-ink hover:bg-line disabled:opacity-45">
               Read it on PIP</button>}
+            {needVoice && <VoiceOffer why="Pipsphere needs a voice to read your day aloud." />}
           </div>
         </div>
       )}

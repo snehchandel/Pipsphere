@@ -10,5 +10,6 @@ export function voiceLabel(v: string): string {
     const n = v.slice(7);
     return `Kokoro · ${KOKORO_NAMES[n] ?? n}`;
   }
+  if (v === "en_US-ljspeech-medium") return "Piper · Standard (US)";  // the voice of the one-click download
   return `Piper · ${v}`;
 }

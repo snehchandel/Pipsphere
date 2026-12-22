@@ -7,6 +7,8 @@ mypy>=1.10
 playwright>=1.45
 # packaged app (tools/build_exe.ps1)
 pyinstaller>=6.10
+# synthetic speech in tests; GPL, so never in requirements-runtime.txt or the packaged app (ADR-080)
+piper-tts==1.8.0
 # firmware + asset tooling
 ziglang
 cmake

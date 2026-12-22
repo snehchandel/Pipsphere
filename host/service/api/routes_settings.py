@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from ..speech.kokoro import ENGLISH as KOKORO_VOICES
+from ..speech.tts import NO_VOICE
 from .routes_core import svc
 
 router = APIRouter(prefix="/api/v1")
@@ -202,6 +203,40 @@ def remove_gpu_pack(req: Request) -> dict[str, Any]:
     return _gpu_pack(req)
 
 
+# ---- the optional voice (ADR-080) -------------------------------------------------------------------------------
+def _voice_pack(s: Any) -> dict[str, Any]:
+    return {**s.voice_pack.status(), "ready": s.tts.enabled, "wanted": s.voice_wanted()}
+
+
+@router.get("/settings/voice-pack")
+def voice_pack(req: Request) -> dict[str, Any]:
+    return _voice_pack(svc(req))
+
+
+@router.post("/settings/voice-pack")
+def install_voice_pack(req: Request) -> dict[str, Any]:
+    """Download Piper and an English voice from their publishers (~100 MB, pinned + checksummed)."""
+    s = svc(req)
+    if s.voice_pack.installed():
+        raise HTTPException(409, "a voice is already installed")
+    if not s.voice_pack.status()["supported"]:
+        raise HTTPException(409, "there is no voice for this system")
+    if s.voice_pack.start():
+        s.db.log("INFO", "settings", "voice download started")
+    return _voice_pack(s)
+
+
+@router.delete("/settings/voice-pack")
+def remove_voice_pack(req: Request) -> dict[str, Any]:
+    s = svc(req)
+    try:
+        s.voice_pack.remove()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
+    s.db.log("INFO", "settings", "voice removed")
+    return _voice_pack(s)
+
+
 @router.post("/app/restart")
 def restart_app(req: Request) -> dict[str, bool]:
     """Restart the packaged app (Pipsphere.exe), e.g. after the GPU speech pack is installed."""
@@ -220,7 +255,7 @@ class SayIn(BaseModel):
 async def say(body: SayIn, req: Request) -> dict[str, Any]:
     s = svc(req)
     if not s.tts.enabled:
-        raise HTTPException(409, "Piper voice not configured")
+        raise HTTPException(409, NO_VOICE)
     return {"played_on_device": await s.speak(body.text)}
 
 
@@ -228,7 +263,7 @@ async def say(body: SayIn, req: Request) -> dict[str, Any]:
 def say_wav(text: str, req: Request, voice: str | None = None) -> Response:
     s = svc(req)
     if not s.tts.enabled:
-        raise HTTPException(409, "Piper voice not configured")
+        raise HTTPException(409, NO_VOICE)
     if voice and not _voice_ok(s, voice):
         raise HTTPException(404, "voice not available")
     wav = s.tts.synthesize_wav(text[:1200], voice, 1.12 if voice else None)
@@ -327,7 +362,7 @@ async def setup_status(req: Request) -> dict[str, Any]:
                     "wifi": bool(net.get("ssid") or net.get("ip"))},
             "local_ai": {k: local.get(k) for k in ("running", "model", "model_ready", "pull")},
             "kimi_key": bool(s.settings.api_key()), "my_name": str(p.get("my_name") or ""),
-            "apps": len(s.apps.list())}
+            "apps": len(s.apps.list()), "voice": _voice_pack(s)}
 
 
 @router.put("/setup")

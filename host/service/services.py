@@ -49,8 +49,10 @@ from .reports.report import ErrorReports, Problems
 from .speech.gpu_pack import GpuPack
 from .speech.parakeet import NAME as PARAKEET
 from .speech.pipeline import VoicePipeline
+from .speech.piper_engine import PiperEngine
 from .speech.stt import SpeechToText
 from .speech.tts import TextToSpeech
+from .speech.voice_pack import VoicePack
 from .state.manager import DeviceStateManager
 from .storage.db import Database
 from .tags import TagRepo
@@ -74,11 +76,13 @@ class Services:
         self.hub = WsHub()
         self.manager.subscribe(self.hub.publish)
         self.stt = SpeechToText(settings.pip_stt_model)
-        self.gpu_pack = GpuPack((Path(settings.pip_db_path).parent if settings.pip_db_path != ":memory:"
-                                 else Path(settings.pip_voices_dir).parent) / "gpu")
+        data_dir = Path(settings.pip_db_path).parent if settings.pip_db_path != ":memory:" else Path(settings.pip_voices_dir).parent
+        self.gpu_pack = GpuPack(data_dir / "gpu")
         self.restart_app: Callable[[], None] | None = None  # set by the desktop app (service/desktop.py)
         self.tts = TextToSpeech(settings.piper_voice(), Path(settings.pip_voices_dir),
-                                str(settings.prefs().get("speech_voice") or ""))
+                                str(settings.prefs().get("speech_voice") or ""), PiperEngine(data_dir / "piper"))
+        self.voice_pack = VoicePack(data_dir / "piper", Path(settings.pip_voices_dir), self.tts.engine)
+        self.voice_pack.on_change = self._voice_changed
         self.manager.subscribe(self._on_state_event)
         self.voice = VoicePipeline(self.manager, self.stt, self.planner, self.hub.publish)
         # away link (ADR-035): PIP dials this PC from other networks; only with the real board ("auto")
@@ -92,7 +96,6 @@ class Services:
         self.link = DeviceLink(self.manager, transport if not isinstance(transport, str) else None, self.voice,
                                self.hub.publish)
         self.alarm_scheduler = AlarmScheduler(self.manager)
-        data_dir = Path(settings.pip_db_path).parent if settings.pip_db_path != ":memory:" else Path(settings.pip_voices_dir).parent
         self.alarm_audio = AlarmAudio(self, data_dir / "alarm_audio")
         self.manager.voice_for_style = self.alarm_voice
         self.apply_day_settings()
@@ -465,6 +468,23 @@ class Services:
             self.stt.preload()
 
     # ---- voice output ------------------------------------------------------------------------
+    def _voice_changed(self) -> None:
+        """The optional voice was added or removed: use it from now on, and speak alarms made before it came."""
+        self.tts.set_voice(self.settings.piper_voice())
+        self.hub.publish("voice_updated", {})
+        for a in self.manager.alarms.list() if self.tts.enabled else []:
+            if a.get("enabled") and a.get("audio_mode") == "TTS":
+                try:
+                    self.alarm_audio.render(a)
+                except Exception as e:  # rendered again when it rings
+                    log.warning("could not prepare a spoken alarm: %s", e)
+
+    def voice_wanted(self) -> bool:
+        """Something here is meant to be spoken, but there is no voice: Pipsphere 1.4 shipped one, 1.5 does not."""
+        return not self.tts.enabled and not self.tts.can_speak(self.tts.default_voice) and (
+            bool(self.tts.voices()) or bool(self.settings.prefs().get("daily_summary_time"))
+            or any(a.get("enabled") and a.get("audio_mode") == "TTS" for a in self.manager.alarms.list()))
+
     async def speak(self, text: str) -> bool:
         """Synthesize with Piper and play on PIP's speaker. Returns False if not possible."""
         if not self.tts.enabled or not self.link.linked:
@@ -552,6 +572,7 @@ class Services:
         if self.away:
             self.away.stop()
         self.updates.stop()
+        await asyncio.to_thread(self.tts.engine.close)
         if errors.on_report == self.problems.note:
             errors.on_report = None
         self.db.close()

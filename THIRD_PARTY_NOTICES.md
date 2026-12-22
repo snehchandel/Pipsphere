@@ -6,7 +6,6 @@ texts are in each package (`*.dist-info`) and at the linked projects.
 
 | Component | Licence |
 |---|---|
-| [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`), with espeak-ng: reads text aloud | GPL-3.0-or-later |
 | [phonemizer](https://github.com/bootphon/phonemizer): optional Kokoro voice, only when you install it yourself from source | GPL-3.0-or-later |
 | [pystray](https://github.com/moses-palmer/pystray): tray and menu bar icon | LGPL-3.0 |
 | [PyInstaller](https://pyinstaller.org) bootloader | GPL-2.0-or-later with an exception for bundled apps |
@@ -25,5 +24,11 @@ texts are in each package (`*.dist-info`) and at the linked projects.
 
 **Downloaded on first use, not included:** NVIDIA [Parakeet-TDT-0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 (CC-BY-4.0), Whisper models (MIT), [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker) (Apache-2.0), Kokoro-82M
-(Apache-2.0), Piper voices (each voice has its own licence), NVIDIA CUDA libraries (NVIDIA's licence), and the models you
+(Apache-2.0), NVIDIA CUDA libraries (NVIDIA's licence), and the models you
 pull with Ollama.
+
+**The optional voice is a separate program.** [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts` 1.8.0, with
+espeak-ng) is GPL-3.0-or-later and not part of Pipsphere. If you click *Add a voice*, Pipsphere downloads the unmodified
+release from [PyPI](https://pypi.org/project/piper-tts/1.8.0/) (its source code is there too) into your data folder and starts it as its own
+process. You have every right the GPL gives you to it. The voice that comes with it, *ljspeech*, is trained on the public-domain
+[LJ Speech](https://keithito.com/LJ-Speech-Dataset/) recordings.

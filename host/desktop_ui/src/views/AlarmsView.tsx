@@ -4,11 +4,14 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import type { Alarm, Settings } from "../api/types";
+import { VoiceOffer } from "../components/VoiceOffer";
+import { useVoicePack } from "../lib/voicePack";
 import { Button } from "../components/ui/button";
 import { Badge, CardTitle, Empty, Input, Label, Select, Textarea } from "../components/ui/primitives";
 import { ListRow } from "../components/ui/listrow";
 import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 import { deleteWithUndo, toast, usePendingDeletes } from "../lib/toast";
+import { voiceLabel } from "../lib/voices";
 import { firstAlarm } from "../lib/alarms";
 import { formatTime } from "../lib/format";
 import { Checkbox, DateInput, IconButton, TimeInput } from "../components/ui/controls";
@@ -34,13 +37,14 @@ function soundLabel(a: Alarm): string {
 }
 
 export default function AlarmsView() {
-  const { state, run, health } = useLive();
+  const { state, run } = useLive();
   const pip = usePip();
   const [f, setF] = useState<Form>(EMPTY);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [writing, setWriting] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
-  useEffect(() => { api.settings().then(setSettings).catch(() => undefined); }, []);
+  const voiceReady = useVoicePack().v?.ready;
+  useEffect(() => { api.settings().then(setSettings).catch(() => undefined); }, [voiceReady]);
   // ?open=<id> (Today, the Calendar, search): that alarm in the editor
   const [params, setParams] = useSearchParams();
   const openId = params.get("open");
@@ -74,11 +78,11 @@ export default function AlarmsView() {
     const r = await run(() => (f.id ? api.patchAlarm(f.id, body) : api.createAlarm(body)));
     if (r) { setF(EMPTY); toast("Saved.", { tone: "ok" }); }
   };
-  const ttsFallback = f.audio_mode !== "CHIME" && !health?.tts_mode.startsWith("Piper");
+  const ttsFallback = f.audio_mode === "TTS" && voiceReady === false;
   return (
     <>
       <TopBar title="Alarms" meta={state?.timezone ?? undefined}
-        tip={pip.known ? "Gentle alarms that also ring on PIP when it's offline." : `Gentle alarms on this ${PC}.`}
+        tip={pip.known ? "Gentle alarms that also ring on PIP when it's offline." : "Alarms sound on a PIP board. Without one they show silently in Pipsphere's window."}
         primary={<Button variant="primary" onClick={() => { setF(EMPTY); window.setTimeout(() => document.getElementById("al-title")?.focus(), 20); }}>
           <Plus size={16} aria-hidden /> New alarm</Button>} />
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -138,10 +142,11 @@ export default function AlarmsView() {
             </div>
             {f.audio_mode === "TTS" && (
               <div className="space-y-2 rounded-row bg-paper-2 p-3">
+                <VoiceOffer className="bg-surface" why={`A spoken wake-up needs a voice${pip.known ? ". Until then this alarm chimes." : " and a PIP board to say it."}`} />
                 <div><Label htmlFor="al-voice">Voice</Label>
                   <Select id="al-voice" value={f.voice} onChange={(e) => set("voice", e.target.value)}>
-                    <option value="">Default wake-up voice ({settings?.alarm_voice_female ?? "female"})</option>
-                    {settings?.voices.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+                    <option value="">Default wake-up voice ({settings?.alarm_voice_female ?? settings?.piper_voice ?? "none yet"})</option>
+                    {settings?.voices.map((v) => <option key={v} value={v}>{voiceLabel(v)}</option>)}</Select></div>
                 <div><Label htmlFor="al-tts">Wake-up script (~30 s, 70-90 words)</Label>
                   <Textarea id="al-tts" rows={5} value={f.tts_script} onChange={(e) => set("tts_script", e.target.value)} /></div>
                 <p className="text-xs text-muted">{words} words, about {Math.round(words / 2.6)} s spoken. Then Pipsphere chimes for 1 minute until you dismiss.</p>
@@ -158,7 +163,8 @@ export default function AlarmsView() {
                 <audio ref={audio} className="hidden" />
               </div>)}
             {f.audio_mode === "WAV" && <div><Label htmlFor="al-wav">WAV file path</Label><Input id="al-wav" value={f.audio_path} onChange={(e) => set("audio_path", e.target.value)} /></div>}
-            {ttsFallback && <Badge tone="accent">Offline fallback: a built-in chime will play</Badge>}
+            {!pip.known && <p className="text-sm text-muted">Alarms sound on a PIP board. Without one, Pipsphere shows them silently in its window.</p>}
+            {ttsFallback && pip.known && <Badge tone="accent">No voice yet: a chime will play</Badge>}
             <div><Label htmlFor="al-task">Linked task</Label>
               <Select id="al-task" value={f.task_id} onChange={(e) => set("task_id", e.target.value)}>
                 <option value="">None</option>{state?.tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</Select></div>

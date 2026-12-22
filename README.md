@@ -241,7 +241,7 @@ labelled [good first issue](https://github.com/snehchandel/Pipsphere/labels/good
 
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [NVIDIA Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 via [onnx-asr](https://github.com/istupakov/onnx-asr), [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker),
-[Piper](https://github.com/rhasspy/piper), [Ollama](https://ollama.com), [FastAPI](https://fastapi.tiangolo.com),
+[Piper](https://github.com/OHF-Voice/piper1-gpl) (an optional, separate download), [Ollama](https://ollama.com), [FastAPI](https://fastapi.tiangolo.com),
 [React](https://react.dev), [ESP-IDF](https://github.com/espressif/esp-idf) and ESP-SR. Their licences:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

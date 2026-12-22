@@ -1,4 +1,4 @@
-import type { MadeItem, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, AwaySave, WifiScan, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder, AskScope, MentionList } from "./types";
+import type { MadeItem, VoicePack, DayEndInfo, DaySession, DaySettings, DaySummaryInfo, KokoroStatus, VoicesInfo, Activity, AiUsage, Alarm, AppsInfo, AwayInfo, AwaySave, WifiScan, ConnectedApp, FirmwareInfo, LanStatus, McpConfig, MicLevel, PairCode, PcRecording, RecordingNow, RecordingSources, SetupStatus, SpeechModelOption, SummaryTemplate, TemplateSection, Webhook, GpuPack, NetworkInfo, WakeInfo, DayItems, FullState, Health, MeetingActionRow, MeetingAnswer, MeetingDetail, MeetingGraph, MeetingHit, MeetingList, MeetingSettings, LocalModels, MeetingSummary, Place, Plan, PlanResult, Settings, Speaker, VoiceProfile, VoiceSession, WeatherInfo, Tag, NoteBrief, NotePage, NoteBlock, Task, Folder, FolderPage, TaskRelated, Reminder, AskScope, MentionList } from "./types";
 
 const BASE = "/api/v1";
 
@@ -160,6 +160,9 @@ export const api = {
   gpuPack: () => req<GpuPack>("GET", "/settings/gpu-pack"),
   installGpuPack: () => req<GpuPack>("POST", "/settings/gpu-pack"),
   removeGpuPack: () => req<GpuPack>("DELETE", "/settings/gpu-pack"),
+  voicePack: () => req<VoicePack>("GET", "/settings/voice-pack"),
+  installVoicePack: () => req<VoicePack>("POST", "/settings/voice-pack"),
+  removeVoicePack: () => req<VoicePack>("DELETE", "/settings/voice-pack"),
   restartApp: () => req<{ restarting: boolean }>("POST", "/app/restart"),
   sayOnDevice: (text: string) => req<{ played_on_device: boolean }>("POST", "/speech/say", { text }),
   sayWavUrl: (text: string, voice?: string | null) =>

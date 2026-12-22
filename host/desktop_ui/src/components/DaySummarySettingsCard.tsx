@@ -1,6 +1,7 @@
 import { Download, Sunset, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
+import { useVoicePack } from "../lib/voicePack";
 import { KOKORO_NAMES } from "../lib/voices";
 import { useLive, usePip } from "../api/live";
 import type { DaySettings, VoicesInfo } from "../api/types";
@@ -24,7 +25,8 @@ export function DaySummarySettingsCard() {
     void api.ttsVoices().then(setV).catch(() => undefined);
     void api.daySummary(false).then((d) => setCfg(d.settings)).catch(() => undefined);
   }, []);
-  useEffect(load, [load]);
+  const voiceReady = useVoicePack().v?.ready;
+  useEffect(load, [load, voiceReady]);
   const k = v?.kokoro;
   useEffect(() => {  // poll while Kokoro downloads
     if (!k?.downloading) return;
@@ -34,7 +36,7 @@ export function DaySummarySettingsCard() {
   if (!v || !cfg || !k) return null;
   const save = async (p: Partial<DaySettings>) => { const r = await run(() => api.setDaySettings(p)); if (r) setCfg(r); };
   const kokoroVoice = cfg.voice.startsWith("kokoro:");
-  const playable = kokoroVoice ? k.ready : cfg.voice === "" || v.piper.includes(cfg.voice);
+  const playable = kokoroVoice ? k.ready : !!voiceReady && (cfg.voice === "" || v.piper.includes(cfg.voice));
   return (
     <Card aria-label="Day summary">
       <CardTitle aside={<Badge tone="neutral">{kokoroVoice ? "Kokoro" : "Piper"}</Badge>}>

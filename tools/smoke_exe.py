@@ -1,5 +1,5 @@
 """Smoke test of the packaged app (ADR-034): starts the built Pipsphere.exe on a spare port with a throw-away data folder
-and checks that it really runs on its own - service, companion UI, Piper speech, Whisper, bundled firmware, the
+and checks that it really runs on its own - service, companion UI, the separate voice program, Whisper, bundled firmware, the
 single-instance guard - and that no test doubles or CUDA DLLs were bundled.
 
   python tools/smoke_exe.py build/app/dist/Pipsphere/Pipsphere.exe [--skip-stt] [--gpu]
@@ -58,7 +58,8 @@ def bundle_checks(exe: Path) -> None:
     check(not any(n.startswith(("fake_kimi", "fake_ollama")) for n in names), "no test doubles bundled")
     check(not (internal / "nvidia").exists() and "cublas64_12.dll" not in names, "CUDA DLLs not bundled (GPU add-on)")
     check((internal / "ui" / "index.html").exists(), "companion UI bundled")
-    check(any((internal / "piper" / "espeak-ng-data").glob("*")), "Piper speech data bundled")
+    gpl = [n for n in names if n.startswith(("piper", "espeak", "phonemize"))]
+    check(not gpl, f"no GPL voice engine bundled (ADR-080){': ' + ', '.join(gpl[:3]) if gpl else ''}")
     check(any((internal / "service" / "storage" / "migrations").glob("*.sql")), "migrations bundled")
     size = sum(p.stat().st_size for p in app_root(exe).rglob("*") if p.is_file() and not p.is_symlink()) / 1e6
     print(f"       app folder: {size:.0f} MB")
@@ -80,7 +81,10 @@ def main() -> int:
     env = dict(os.environ, PIP_DATA_DIR=str(data), PIP_HOST_PORT=str(PORT), PIP_TRANSPORT="none",
                PIP_USE_KEYRING="false", PIP_WEATHER="false", PIP_STT_PRELOAD=str(not a.skip_stt).lower(),
                PIP_LOCAL_AI_URL="http://127.0.0.1:9")
-    if voices:  # Piper needs a voice: use one the developer already has
+    if voices:  # the optional voice (speech/voice_pack.py): this venv's Piper and voice, laid out as the download is
+        import piper  # type: ignore[import-not-found]
+
+        shutil.copytree(Path(piper.__file__).parent, data / "piper" / "piper", ignore=shutil.ignore_patterns("__pycache__"))
         (data / "voices").mkdir(parents=True)
         for f in (voices[0], voices[0].with_suffix(".onnx.json")):
             if f.exists():

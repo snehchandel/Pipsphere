@@ -25,6 +25,7 @@ from typing import Any
 from .. import errors
 from ..device.voice_out import speak_on_device
 from ..protocol import AckStatus, FrameType
+from ..speech.tts import NO_VOICE
 from . import pc_audio
 from .summary import MAX_QUESTIONS, Decision, find_item, gather, question, script, understand
 
@@ -148,7 +149,7 @@ class DaySummary:
         if output == "pip" and not self.s.link.linked:
             output = "pc"  # PIP isn't connected: read it here
         if not self.s.tts.can_speak(self.voice()):
-            raise RuntimeError("No voice installed: add a Piper voice or set up Kokoro in Settings -> Voice")
+            raise RuntimeError(NO_VOICE)
         ask = cfg["ask_actions"] if ask is None else ask
         now = datetime.now(UTC)
         facts = gather(self.s.manager, self.s.meetings.repo.all_with_summaries(), now)

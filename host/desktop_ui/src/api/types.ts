@@ -255,6 +255,12 @@ export interface GpuPack {
   can_restart: boolean;
 }
 
+/** The optional voice (ADR-080): `wanted` = something is meant to be spoken, but there is no voice */
+export interface VoicePack {
+  installed: boolean; ready: boolean; wanted: boolean; supported: boolean; removable: boolean;
+  state: "idle" | "downloading" | "unpacking" | "done" | "error"; done_mb: number; total_mb: number; error: string;
+}
+
 export interface Settings {
   planner_mode: string; kimi_model: string | null; stt: string; tts: string; timezone: string;
   transport_setting: string; host_port: number; privacy: string; missed_alarms: string[];

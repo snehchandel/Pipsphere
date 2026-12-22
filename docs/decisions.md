@@ -1652,7 +1652,7 @@ often the small model reports changes that were only discussed (the check pass i
   and the clean-up rules are English.
 - **Licence** (changed by ADR-079 before 1.5.0 was released): PolyForm Noncommercial 1.0.0: free for any non-commercial use, schools and charities included; source-available, not
   "open source". **Open question:** the bundled Piper voice engine is GPL-3.0-or-later, which does not go together with a
-  non-commercial condition on one distributed program. Making it a separate download would settle it.
+  non-commercial condition on one distributed program. Making it a separate download would settle it (done: ADR-080).
 ## ADR-078 — Reports and ideas without a GitHub account
 - **Why:** a report ended in a GitHub issue, which needs an account and is public. Most people who try the app have neither
   the account nor the wish, and the app had no way to suggest an idea at all.
@@ -1674,6 +1674,24 @@ often the small model reports changes that were only discussed (the check pass i
   and sell it), Noncommercial (above), closing the source (people should be able to check an app that records meetings).
 - **Contributions:** authors keep their copyright and give the owner a licence broad enough for other terms later
   (CONTRIBUTING.md, a box in the pull request template).
-- **Still open:** Piper (GPL-3.0-or-later) in the package conflicts with Shield too (ADR-077).
+- **Piper** (GPL-3.0-or-later) in the package conflicted with Shield too (ADR-077); since ADR-080 it is not in the package.
 - **Earlier contribution:** the macOS work (pull request 7) was merged before these terms existed; the owner reports that its
   author has since consented (2026-12-21).
+## ADR-080 — The voice is an optional download and its own program
+- **Why:** Piper is GPL-3.0-or-later. Shipping it inside Pipsphere, imported into the same process, does not go together with the
+  Shield licence (ADR-079). It is also 40 MB that most people never use: without a PIP board only the day summary is spoken.
+- **Choice:** *Add a voice* downloads Piper 1.8.0 from PyPI and one voice from Hugging Face, both pinned with their SHA-256
+  (`speech/voice_pack.py`), into `<data>/piper` and `<data>/voices`. Piper runs unmodified as a separate process, driven only by its own command line:
+  text on stdin, WAV files out (`piper_engine.py`). No Pipsphere code imports it; a test checks that, and the
+  package smoke test checks that no file of it is bundled.
+- **Whose Python:** the wheel needs an interpreter and the packaged app is the only one on most PCs, so `Pipsphere.exe --piper`
+  lends its own (`piper_launch.py`). It also gives onnxruntime two threads and the lowest priority, as before (ADR-050).
+- **The voice:** `en_US-ljspeech-medium`, trained from scratch on public-domain recordings. The nicer-sounding *jenny* has its own
+  terms. Voice files a user already has are kept and used.
+- **Nobody meets an error:** setup, the PIP board wizard, Alarms, *Read your day* and Settings offer the download in place. Someone who
+  updates from 1.4 with a voice or a spoken alarm sees the offer on Today; alarms made before are spoken once the voice is there.
+- **Rejected:** the old MIT `rhasspy/piper` program (archived, and it includes GPL espeak-ng anyway); the voices of Windows and macOS
+  (two more engines to keep up); Kokoro as the default (355 MB, slows the local AI, its phonemizer is GPL as well).
+- **Cost:** the first sentence takes about 3 s, because a process starts and loads the voice; later ones about 0.1 s. It closes after 5 quiet minutes.
+- **Not legal advice:** separate download + separate process is the usual reading of "separate programs", not a ruling.
+- **Not yet:** the voice on a real Mac, and PIP's speaker with the packaged app.

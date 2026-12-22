@@ -4,6 +4,8 @@ import { api } from "../api/client";
 import { useLive, usePip } from "../api/live";
 import type { GpuPack, MeetingSettings, Settings } from "../api/types";
 import { voiceLabel } from "../lib/voices";
+import { useVoicePack } from "../lib/voicePack";
+import { VoiceOffer } from "./VoiceOffer";
 import { ModelChooser } from "./ModelChooser";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select, Textarea } from "./ui/primitives";
@@ -120,6 +122,13 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   }, [s.stt_loading, onChange]);
   const linked = health?.link_state === "TETHERED";
   const pip = usePip();
+  const { v: pack, changed } = useVoicePack();
+  const ready = pack?.ready;
+  const seen = useRef(ready);
+  useEffect(() => {  // the voice was just added or removed: read the voices again
+    if (seen.current !== undefined && ready !== seen.current) void api.settings().then(onChange).catch(() => undefined);
+    seen.current = ready;
+  }, [ready, onChange]);
   const allVoices = [...s.voices, ...(s.kokoro_voices ?? [])];  // Piper first: the recommended one
   return (
     <Card aria-label="Speech">
@@ -137,7 +146,8 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
           : s.speech_voice?.startsWith("kokoro:") ? "Kokoro" : "Piper"}</Badge>
           <span className="ml-2 text-xs text-muted">{s.tts}</span></dd>
       </dl>
-      {s.voices.length > 0 && (
+      <VoiceOffer className="mb-3" why={`Reads your day summary aloud${pip.known ? " and speaks PIP's alarms and reminders" : "; with a PIP board, alarms and reminders too"}.`} />
+      {s.tts_enabled && s.voices.length > 0 && (
         <div className="mb-3"><Label htmlFor="voice-sel">Pipsphere's voice</Label>
           <Select id="voice-sel" value={s.speech_voice ?? s.piper_voice ?? ""} onChange={async (e) => {
             const r = await run(() => api.setSpeechVoice(e.target.value)); if (r) onChange(r); }}>
@@ -146,7 +156,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
             Piper is recommended: it barely touches the local AI models. Kokoro sounds more natural but slows meeting
             summaries while it speaks; Pipsphere switches to Piper by itself while a meeting is transcribed or summarised.</p></div>
       )}
-      {s.voices.length > 0 && (
+      {s.tts_enabled && s.voices.length > 0 && (
         <div className="mb-3 grid grid-cols-2 gap-3">
           <div><Label htmlFor="alarm-voice-f">Wake-up voice (female)</Label>
             <Select id="alarm-voice-f" value={s.alarm_voice_female ?? ""} onChange={async (e) => {
@@ -171,7 +181,9 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
       </div>
       {note && <p role="status" className="mt-2 text-sm text-muted">{note}</p>}
       <audio ref={audio} className="hidden" />
-      <p className="mt-3 text-xs text-muted">Alarms set to "Piper voice" speak their message{pip.known ? " on PIP" : ""} after the chime.</p>
+      <p className="mt-3 text-xs text-muted">Alarms set to "Spoken wake-up" speak their message on a PIP board after the chime.
+        {pack?.removable && pack.ready && <> The voice is <a className="underline" href="https://github.com/OHF-Voice/piper1-gpl" target="_blank" rel="noreferrer">Piper</a>, a separate free program (GPL-3.0).{" "}
+          <button type="button" className="underline" onClick={async () => { await run(() => api.removeVoicePack()); changed(); }}>Remove the voice</button></>}</p>
     </Card>
   );
 }

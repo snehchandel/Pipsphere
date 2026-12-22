@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..protocol import AckStatus, FrameType
+from ..speech.tts import NO_VOICE
 from .routes_core import svc
 
 router = APIRouter(prefix="/api/v1")
@@ -243,7 +244,7 @@ async def test_wake(req: Request) -> dict[str, Any]:
     if not s.link.linked:
         raise HTTPException(409, "PIP is not connected")
     if not s.tts.enabled:
-        raise HTTPException(409, "Piper voice not configured")
+        raise HTTPException(409, NO_VOICE)
     word = s.wake_settings()["word"]
     pcm = await asyncio.to_thread(s.tts.synthesize_pcm, WAKE_TEST_PHRASE[word])
     clip = np.concatenate([np.zeros(4800, np.int16), pcm.astype(np.int16), np.zeros(9600, np.int16)])

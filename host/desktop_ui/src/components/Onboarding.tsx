@@ -7,6 +7,7 @@ import { updatesApi } from "../api/updates";
 import type { MicLevel, MicOption, SetupStatus } from "../api/types";
 import { cn } from "../lib/utils";
 import { CalendarWizard } from "./CalendarWizard";
+import { VoiceOffer } from "./VoiceOffer";
 import { PhoneWizard, PipWizard } from "./wizards";
 import { PipMark } from "./PipMark";
 import { Button } from "./ui/button";
@@ -163,10 +164,11 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
               <li className="flex gap-2"><Laptop size={18} className="mt-0.5 shrink-0" aria-hidden /> <span><b>Meetings › New recording</b>, or the Pipsphere icon in the {TRAY}.</span></li>
               <li className="flex gap-2"><Sparkles size={18} className="mt-0.5 shrink-0" aria-hidden /> <span>Afterwards it appears in <b>Meetings</b> with a searchable transcript. Press <b>Generate note</b> for the summary.</span></li>
             </ul>
-            <p className="mb-2 mt-5 text-xs font-semibold text-ink">Optional - also in Settings, any time</p>
+            <p className="mb-2 mt-5 text-xs font-semibold text-ink">Optional: everything above works without these. Also in Settings, any time.</p>
             <div className="space-y-1.5">
               <Extra icon={<CalendarDays size={20} />} title="Show my calendar" hint="Google, Outlook or iCloud" onClick={() => setWiz("calendar")} />
               <Extra icon={<Smartphone size={20} />} title="Record with my phone" hint="Scan a QR code, no app to install" done={phoneOn} onClick={() => setWiz("phone")} />
+              <VoiceOffer keep why="Pipsphere reads your day summary aloud. With a PIP board, alarms and reminders are spoken too; without a voice they chime." />
               <Extra icon={<Cpu size={20} />} title="I have a PIP board" hint="An ESP32-S3 desk display you built yourself" done={st?.pip.connected} onClick={() => setWiz("pip")} />
             </div>
             <label className="mt-4 flex items-start gap-2 text-sm">

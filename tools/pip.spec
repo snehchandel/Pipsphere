@@ -31,7 +31,7 @@ version_txt = Path(workpath) / "version.txt"  # service/version.py: the app's ve
 version_txt.parent.mkdir(parents=True, exist_ok=True)
 version_txt.write_text(VERSION, encoding="utf-8")
 datas.append((str(version_txt), "."))
-for pkg in ("faster_whisper", "piper", "tzdata", "webview", "onnx_asr", "soundcard", "tzlocal"):  # soundcard: its cffi headers  # onnx_asr: its mel front-ends (.onnx)
+for pkg in ("faster_whisper", "tzdata", "webview", "onnx_asr", "soundcard", "tzlocal"):  # soundcard: its cffi headers  # onnx_asr: its mel front-ends (.onnx)
     datas += collect_data_files(pkg)
 
 binaries = collect_dynamic_libs("ctranslate2") + collect_dynamic_libs("onnxruntime")
@@ -51,10 +51,13 @@ hiddenimports = (
     + collect_submodules("onnx_asr") + collect_submodules("truststore")
     + collect_submodules("mcp", filter=lambda n: not n.startswith("mcp.cli")) + collect_submodules("soundcard") + collect_submodules("sse_starlette")  # ADR-042/043
     + ["websockets", "httptools", "watchfiles"]
+    # what the separately downloaded voice program needs from this Python (speech/piper_launch.py, ADR-080)
+    + ["argparse", "itertools", "runpy", "tempfile", "unicodedata", "wave", "pathvalidate"]
 )
 
 # Development-only or huge packages that must never end up in the app.
 excludes = ["nvidia", "torch", "tensorflow", "matplotlib", "playwright", "pytest", "IPython", "tkinter",
+            "piper",  # GPL: never bundled, an optional download (speech/voice_pack.py)
             "kokoro_onnx", "phonemizer", "espeakng_loader",  # optional voice, not in requirements-runtime.txt (its phonemizer is GPL)
             "ziglang", "cmake", "ninja", "esptool", "mypy", "ruff", "tests", "support"]
 
