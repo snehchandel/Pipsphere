@@ -4,7 +4,9 @@
 event_log table, the board's diagnostics, the end of logs/pip.log - plus versions, scrubs it (scrub.py), and shows the
 user every file exactly as it would be sent. Nothing leaves the PC by itself: "Save and open a GitHub issue" writes
 the zip into <data>/reports and opens a prefilled issue in the browser, where the user attaches the zip and presses
-Submit (the repository is public, so the issue is too). Crash reporting (prefs `crash_reports`, off by default)
+Submit (the repository is public, so the issue is too). "Send to the developer" (ADR-078, only when a feedback address
+is set) posts the same files to the developer's server: no account, not public. An idea carries no logs at all.
+Crash reporting (prefs `crash_reports`, off by default)
 only keeps a list of problems on this PC until the user reviews and sends a report.
 """
 from __future__ import annotations
@@ -24,7 +26,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
+import httpx
+
 from ..version import app_version
+from ..webclient import ssl_context
 from .scrub import Scrubber
 
 log = logging.getLogger("pip.reports")
@@ -41,6 +46,7 @@ class Report:
     created: float
     files: dict[str, str] = field(default_factory=dict)
     summary: dict[str, Any] = field(default_factory=dict)
+    kind: str = "bug"
 
     def zip_bytes(self) -> bytes:
         buf = io.BytesIO()
@@ -50,10 +56,12 @@ class Report:
         return buf.getvalue()
 
     def file_name(self) -> str:
-        return "PIP-error-report-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(self.created)) + ".zip"
+        prefix = "PIP-idea-" if self.kind == "idea" else "PIP-error-report-"
+        return prefix + time.strftime("%Y%m%d-%H%M%S", time.localtime(self.created)) + ".zip"
 
     def preview(self) -> dict[str, Any]:
         return {"id": self.id, "file_name": self.file_name(), "size": len(self.zip_bytes()),
+                "kind": self.kind,
                 "files": [{"name": n, "text": t, "bytes": len(t.encode("utf-8"))} for n, t in self.files.items()]}
 
 
@@ -120,9 +128,52 @@ def build_report(scrub: Scrubber, *, logs_dir: Path, versions: dict[str, Any], f
     return r
 
 
+def build_idea(scrub: Scrubber, *, versions: dict[str, Any], note: str, now: float | None = None) -> Report:
+    """An idea: the user's words and the versions, nothing else."""
+    now = time.time() if now is None else now
+    r = Report(id=pysecrets.token_hex(8), created=now, kind="idea")
+    r.summary = {"versions": scrub.value(versions), "created": time.strftime("%Y-%m-%d %H:%M", time.localtime(now))}
+    r.files["note.txt"] = scrub.text(note.strip()[:4000])
+    r.files["summary.json"] = json.dumps(r.summary, indent=2, ensure_ascii=False)
+    return r
+
+
+class SendFailed(Exception):
+    """The report did not reach the developer; the text is for the user."""
+
+
+def can_send(url: str) -> bool:
+    """HTTPS only (a report never travels readable); plain HTTP just to this PC, for tests."""
+    u = httpx.URL(url) if url else None
+    return bool(u and (u.scheme == "https" or (u.scheme == "http" and u.host in ("127.0.0.1", "localhost"))))
+
+
+def send_report(url: str, report: Report, contact: str = "") -> None:
+    if not can_send(url):
+        raise SendFailed("Sending isn't set up in this version. Save the report instead.")
+    body = {"id": report.id, "kind": report.kind, "contact": contact.strip(), "files": report.files}
+    try:
+        with httpx.Client(timeout=20.0, verify=ssl_context()) as c:
+            status = c.post(url, json=body).status_code
+    except httpx.HTTPError as e:
+        log.info("report not sent: %s", type(e).__name__)
+        raise SendFailed("Could not reach the feedback server. Check your internet connection and try again, "
+                         "or save the report.") from None
+    if status == 429:
+        raise SendFailed("Too many reports in a short time. Try again in an hour.")
+    if status != 201:
+        log.info("report not sent: status %d", status)
+        raise SendFailed("The feedback server could not take the report. Try again later, or save it.")
+
+
 def issue_url(base: str, report: Report) -> str:
     """A new GitHub issue, filled in: what happened, versions, the problem categories. The zip is attached by hand."""
     v = report.summary.get("versions", {})
+    if report.kind == "idea":
+        idea = report.files["note.txt"].strip()
+        title = "Idea: " + (idea.splitlines() or ["Pipsphere"])[0][:80]
+        body = f"{idea}\n\nApp {v.get('app', '?')} · {v.get('os', '?')}"
+        return base + "?" + urlencode({"title": title, "body": body[:ISSUE_BODY_MAX], "labels": "enhancement"})
     note_txt = report.files.get("note.txt", "").strip() or "(please describe what you were doing)"
     cats = report.summary.get("recent_problems_by_category") or {}
     lines = [ln for ln in report.files.get("errors.txt", "").splitlines() if " ERROR " in ln][-6:]
@@ -206,6 +257,18 @@ class ErrorReports:
             self.problems.clear()  # they are in this report now
         log.info("error report saved (%d files)", len(r.files))
         return {"path": str(path), "file_name": r.file_name(), "issue_url": issue_url(self.issues_base, r)}
+
+    def send(self, rid: str, url: str, contact: str) -> Report:
+        """Raises KeyError (not here any more) or SendFailed; the report stays so the user can try again or save it."""
+        r = self.pending.get(rid)
+        if r is None:
+            raise KeyError(rid)
+        send_report(url, r, contact)
+        self.pending.pop(rid, None)
+        self.notes.pop(rid, None)
+        if "problems.json" in r.files:
+            self.problems.clear()
+        return r
 
     def path_of(self, name: str) -> Path | None:
         p = (self.dir / name).resolve()

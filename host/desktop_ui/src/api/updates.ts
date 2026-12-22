@@ -36,9 +36,10 @@ export interface UpdateInfo {
   firmware: { bundled: string | null; device: string | null; linked: boolean; busy: boolean; offer: boolean };
 }
 
-export interface ReportSettings { crash_reports: boolean; problems: number; folder: string }
+export interface ReportSettings { crash_reports: boolean; problems: number; folder: string; can_send: boolean }
+export type ReportKind = "bug" | "idea";
 export interface ReportFile { name: string; text: string; bytes: number }
-export interface ReportPreview { id: string; file_name: string; size: number; files: ReportFile[] }
+export interface ReportPreview { id: string; file_name: string; size: number; kind: ReportKind; files: ReportFile[] }
 export interface ReportSaved extends ReportSettings { path: string; file_name: string; issue_url: string }
 
 export const updatesApi = {
@@ -50,10 +51,13 @@ export const updatesApi = {
   reportSettings: () => req<ReportSettings>("GET", "/reports/settings"),
   setReportSettings: (crash_reports: boolean) => req<ReportSettings>("PUT", "/reports/settings", { crash_reports }),
   clearProblems: () => req<ReportSettings>("DELETE", "/reports/problems"),
-  preview: (note: string, include_logs: boolean) => req<ReportPreview>("POST", "/reports/preview", { note, include_logs }),
+  preview: (note: string, include_logs: boolean, kind: ReportKind) =>
+    req<ReportPreview>("POST", "/reports/preview", { note, include_logs, kind }),
+  send: (id: string, contact: string) => req<ReportSettings>("POST", `/reports/${id}/send`, { contact }),
   save: (id: string) => req<ReportSaved>("POST", `/reports/${id}/save`),
   reveal: (file_name: string) => req<{ shown: boolean }>("POST", "/reports/reveal", { file_name }),
 };
 
-/** Any part of the app can open the error-report dialog (the error banner, Settings). */
-export const openErrorReport = (note = "") => window.dispatchEvent(new CustomEvent("pip:error-report", { detail: note }));
+/** Any part of the app can open the report dialog (the error banner, Settings). */
+export const openErrorReport = (note = "", kind: ReportKind = "bug") =>
+  window.dispatchEvent(new CustomEvent("pip:error-report", { detail: { note, kind } }));

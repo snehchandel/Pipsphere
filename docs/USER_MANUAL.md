@@ -525,7 +525,7 @@ words are not lost: they're saved as a parked note you can promote later.
   monthly cap: at 80 % you get a warning, at 100 % Pipsphere stops planning (screen: *AI budget reached*) and parks your
   words until you raise the cap or the month ends. Prices per model are editable if Moonshot changes them.
 
-## 6a2. Updates and error reports
+## 6a2. Updates, error reports and ideas
 - **Updates:** **Settings → Updates & help** shows your version and the newest one with what's new. *Check for
   updates* is on (Pipsphere looks every few hours; *Check now* looks at once). *Install updates automatically* is your
   choice (the last setup screen offers it too). With it on, Pipsphere downloads the new version, checks
@@ -539,8 +539,11 @@ words are not lost: they're saved as a parked note you can promote later.
   meetings, transcripts, Wi-Fi names, IP and MAC addresses and your user name in folder paths. **Save and open a
   GitHub issue** saves the zip on this PC and opens a prefilled issue page; drag the zip in and press *Submit new
   issue*. Nothing is sent until you do that (GitHub issues are public). **Save the report only** just keeps the zip.
+- **Ideas:** **Suggest an idea** (same places) shares only your words and the version numbers, no logs.
+- **Without a GitHub account:** when your version shows **Send to the developer**, that button sends the files you just
+  saw straight to the developer. It isn't public. Add your e-mail if you'd like a reply.
 - **Keep a list of problems** (off by default): Pipsphere notes what went wrong, on this PC only, and shows the count on
-  the Error reports card so you can review and send them together - or forget them.
+  the Problems and ideas card so you can review and send them together - or forget them.
 
 ## 6b. Error screens
 If anything goes wrong or gets stuck (for example "Planning…" never finishes), Pipsphere shows a ⚠ error screen with a

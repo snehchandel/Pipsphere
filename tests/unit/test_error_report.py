@@ -181,7 +181,7 @@ def test_the_api_shows_the_report_before_saving_and_never_sends_it(tmp_path: Pat
                                                      "spring quarter", "leaking radiator", "Brightwater",
                                                      "Quarterly kite festival", "Sourdough")]
         assert c.get("/api/v1/reports/settings").json() == {"crash_reports": False, "problems": 0,
-                                                             "folder": str(tmp_path / "reports")}
+                                                             "folder": str(tmp_path / "reports"), "can_send": False}
         p = c.post("/api/v1/reports/preview", json={"note": f"Broke for {EMAIL}", "include_logs": False}).json()
         names = [f["name"] for f in p["files"]]
         assert "pip.log" not in names and "errors.txt" in names and "note.txt" in names

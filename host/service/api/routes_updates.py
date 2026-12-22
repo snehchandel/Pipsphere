@@ -7,6 +7,7 @@
   POST /updates/dismiss        hide "PIP was updated"
   GET|PUT /reports/settings    crash reporting on/off + how many problems wait
   POST /reports/preview        build a scrubbed report and return every file as it would be sent
+  POST /reports/{id}/send      post it to the developer's feedback server (ADR-078)
   POST /reports/{id}/save      write the zip, return the prefilled GitHub issue link
   POST /reports/reveal         show a saved report in Explorer / Finder
   DELETE /reports/problems     forget the problems crash reporting noted
@@ -16,13 +17,13 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import sys
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import paths
-from ..reports.report import build_report, versions
+from ..reports.report import SendFailed, build_idea, build_report, can_send, versions
 from ..reports.scrub import Scrubber
 from ..version import is_newer
 from .routes_core import svc
@@ -80,7 +81,7 @@ def update_dismiss(req: Request) -> dict[str, Any]:
 # ---- error reports ----------------------------------------------------------------------------------------------
 def _report_settings(s: Any) -> dict[str, Any]:
     return {"crash_reports": bool(s.settings.prefs().get("crash_reports")), "problems": len(s.problems.items()),
-            "folder": str(s.reports.dir)}
+            "folder": str(s.reports.dir), "can_send": can_send(s.settings.pip_feedback_url)}
 
 
 @router.get("/reports/settings")
@@ -109,6 +110,7 @@ def clear_problems(req: Request) -> dict[str, Any]:
 class PreviewIn(BaseModel):
     note: str = Field(default="", max_length=4000)
     include_logs: bool = True
+    kind: Literal["bug", "idea"] = "bug"
 
 
 def _secrets(s: Any) -> list[str]:
@@ -135,6 +137,14 @@ def _secrets(s: Any) -> list[str]:
 @router.post("/reports/preview")
 async def report_preview(body: PreviewIn, req: Request) -> dict[str, Any]:
     s = svc(req)
+    if body.kind == "idea":
+        if not body.note.strip():
+            raise HTTPException(422, "Write your idea first.")
+        fw = firmware_offer(s)
+        idea = await asyncio.to_thread(lambda: build_idea(
+            Scrubber.for_pc(s.settings.pip_db_path, s.settings.prefs(), _secrets(s)),
+            versions=versions(fw["device"], fw["bundled"], paths.FROZEN), note=body.note))
+        return s.reports.keep(idea, body.note).preview()
     diag = None
     if s.link.linked:
         try:
@@ -168,6 +178,23 @@ def report_save(rid: str, req: Request) -> dict[str, Any]:
         raise HTTPException(404, "That report is no longer here - make it again.") from None
     s.db.log("INFO", "reports", f"error report saved: {out['file_name']}")
     return {**out, **_report_settings(s)}
+
+
+class SendIn(BaseModel):
+    contact: str = Field(default="", max_length=200)
+
+
+@router.post("/reports/{rid}/send")
+def report_send(rid: str, body: SendIn, req: Request) -> dict[str, Any]:
+    s = svc(req)
+    try:
+        r = s.reports.send(rid, s.settings.pip_feedback_url, body.contact)
+    except KeyError:
+        raise HTTPException(404, "That report is no longer here - make it again.") from None
+    except SendFailed as e:
+        raise HTTPException(502, str(e)) from None
+    s.db.log("INFO", "reports", f"{r.kind} report sent to the developer")
+    return _report_settings(s)
 
 
 class RevealIn(BaseModel):

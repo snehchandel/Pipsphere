@@ -1,4 +1,4 @@
-import { Bot, Bug, CalendarDays, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, RefreshCw, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
+import { Bot, Bug, Lightbulb, CalendarDays, Cpu, CloudSun, Download, Link2, Mic, Monitor, Moon, RefreshCw, Settings2, ShieldCheck, Sun, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -149,6 +149,7 @@ export default function SettingsView() {
                 It contains settings and logs, never your transcripts or keys.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={() => openErrorReport()}><Bug size={16} aria-hidden /> Send error report</Button>
+                <Button size="sm" onClick={() => openErrorReport("", "idea")}><Lightbulb size={16} aria-hidden /> Suggest an idea</Button>
                 <Button size="sm" onClick={() => void exportJson()}><Download size={16} aria-hidden /> Export a report</Button>
               </div>
             </Card>

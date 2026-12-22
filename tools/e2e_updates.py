@@ -45,5 +45,14 @@ def updates_settings(page: Page, stack: Stack, base: str, out: Path) -> list[str
     expect(page.get_by_role("dialog")).to_have_count(0)
     folder = Path(stack.http.get("/api/v1/reports/settings").json()["folder"])
     assert not folder.exists() or not any(folder.iterdir()), "closing the dialog saved nothing"
+    reports.get_by_role("button", name="Suggest an idea").click()
+    dialog.get_by_label("What would make Pipsphere better for you?").fill("Print a meeting summary")
+    dialog.get_by_role("button", name="Show what will be sent").click()
+    expect(dialog.get_by_role("tab")).to_have_count(2, timeout=15000)  # the words and the versions, no logs
+    dialog.get_by_label("E-mail for a reply").fill("reader@example.com")
+    dialog.get_by_role("button", name="Send to the developer").click()
+    expect(dialog.get_by_role("status")).to_contain_text("Sent. Thank you!", timeout=15000)
+    dialog.get_by_role("button", name="Done").click()
+    log.append("idea: words + versions shown, sent to a local feedback server without an account")
     log.append("error report: note -> every scrubbed file shown before saving; closed -> nothing saved or sent")
     return log

@@ -1653,3 +1653,16 @@ often the small model reports changes that were only discussed (the check pass i
 - **Licence:** PolyForm Noncommercial 1.0.0: free for any non-commercial use, schools and charities included; source-available, not
   "open source". **Open question:** the bundled Piper voice engine is GPL-3.0-or-later, which does not go together with a
   non-commercial condition on one distributed program. Making it a separate download would settle it.
+## ADR-078 — Reports and ideas without a GitHub account
+- **Why:** a report ended in a GitHub issue, which needs an account and is public. Most people who try the app have neither
+  the account nor the wish, and the app had no way to suggest an idea at all.
+- **Choice:** the same dialog also takes ideas, and can post what it showed to a small receiver the developer hosts
+  (`tools/feedback_server.py`, standard library, one file). GitHub stays as the second option.
+- **Same promise as before:** scrubbed on the PC, every file shown first, sent only on a click. An idea holds the user's words
+  and the versions, no logs. An optional e-mail for a reply travels beside the files, never into the zip or GitHub.
+- **Receiver:** listens on 127.0.0.1 behind an HTTPS front end; the app refuses any address that is not HTTPS. It only takes
+  reports in; reading them needs a login on the server (`list`, `show`). 1 MB a report, 5 an hour per sender, 200 a day,
+  2000 kept. Sender addresses are never stored.
+- **Off until an address is set:** `pip_feedback_url` is empty by default, and then only GitHub is offered. Anyone can post to
+  a public receiver, so what arrives is a stranger's text: `show` strips control characters, and nothing in it is run.
+- **Not yet:** a public address, and a report from a real user's PC.

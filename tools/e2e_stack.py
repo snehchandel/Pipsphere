@@ -6,6 +6,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.support.fake_kimi import FakeKimi  # noqa: E402
 from tests.support.fake_ollama import FakeOllama
+from tools import feedback_server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SIM = ROOT / "build/host" / ("sim_rlcd.exe" if sys.platform == "win32" else "sim_rlcd")
@@ -36,6 +38,8 @@ class Stack:
         self.http = httpx.Client(base_url=self.base, timeout=10)
         self.kimi = FakeKimi()  # test double for the Moonshot API (tests/support/fake_kimi.py)
         self.ollama = FakeOllama()  # test double for the local AI (tests/support/fake_ollama.py)
+        self.feedback = feedback_server.make_server(Path(self.tmp) / "feedback", port=0)  # the real receiver, on this PC
+        threading.Thread(target=self.feedback.serve_forever, daemon=True).start()
 
     def start_sim(self, offline_events: str | None = None, mic: str | None = None) -> None:
         args = [str(SIM), "--tcp", f"127.0.0.1:{self.sim_port}"]
@@ -62,6 +66,7 @@ class Stack:
                    MOONSHOT_BASE_URL=self.kimi.base_url, PIP_LOCAL_AI_URL=self.ollama.url, PIP_WEATHER="0",
                    PIP_USE_KEYRING="0", PIP_STT_PRELOAD="0", PIP_TUTORIAL="0",
                    PIP_UPDATES="0", PIP_UPDATE_URL="https://127.0.0.1:9/PIP-update.json",  # never GitHub
+                   PIP_FEEDBACK_URL=f"http://127.0.0.1:{self.feedback.server_address[1]}{feedback_server.PATH}",
                    PIP_PREFS_PATH=str(Path(self.tmp) / "prefs.json"),
                    PYTHONPATH=str(ROOT / "host"))
         self.svc = subprocess.Popen([sys.executable, "-m", "service.main"], cwd=ROOT / "host", env=env,
@@ -95,6 +100,7 @@ class Stack:
 
     def stop(self) -> None:
         self.http.close()
+        self.feedback.shutdown()
         if self.svc:
             self.svc.terminate()
             self.svc.wait(10)
