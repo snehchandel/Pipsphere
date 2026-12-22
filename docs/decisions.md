@@ -1674,5 +1674,6 @@ often the small model reports changes that were only discussed (the check pass i
   and sell it), Noncommercial (above), closing the source (people should be able to check an app that records meetings).
 - **Contributions:** authors keep their copyright and give the owner a licence broad enough for other terms later
   (CONTRIBUTING.md, a box in the pull request template).
-- **Still open:** Piper (GPL-3.0-or-later) in the package conflicts with Shield too (ADR-077), and the macOS work merged before
-  these terms existed needs its author's agreement.
+- **Still open:** Piper (GPL-3.0-or-later) in the package conflicts with Shield too (ADR-077).
+- **Earlier contribution:** the macOS work (pull request 7) was merged before these terms existed; the owner reports that its
+  author has since consented (2026-12-21).
