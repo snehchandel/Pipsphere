@@ -561,7 +561,7 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
 - Ask quality (ADR-075): 27 of 56 private questions fully right before, 41 after, ~13 s each; some answers are still incomplete or wrong. `tools/eval_ask.py` needs the private `data/eval/questions.json` and a copy of
   the database; never commit either.
 - Meeting folders (ADR-076): unit tests (nothing of another folder reaches the model) and the desktop E2E.
-- Alarms on the PC without a board (ADR-081): unit tests + a real ring through this PC's speakers. Reminders without a board are still a silent toast. **Not yet:** a Mac.
+- Alarms on the PC without a board (ADR-081): unit tests + a real ring through this PC's speakers. Reminders without a board stay a silent toast on purpose. **Not yet:** a Mac.
 - Optional voice (ADR-080): unit tests, desktop E2E, the real download (97 MB) and speech on this PC, also from the packaged app. **Not yet:** a real Mac, PIP's speaker with the packaged app.
 - PIP relay (ADR-065): unit tests + this PC through a real relay on a home server over the LAN. **Not yet:** PIP
   itself through the relay from a phone hotspot, the PC parked from outside the home network.

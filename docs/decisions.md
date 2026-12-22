@@ -1703,4 +1703,4 @@ often the small model reports changes that were only discussed (the check pass i
 - **An unanswered alarm** no longer blocks others: after 2 minutes a newer one replaces it, and a weekly alarm left
   ringing rings again next time. Before, the second alarm was marked as fired and lost.
 - **Limits:** a sleeping or muted PC stays silent, and a PIP that is out of reach may ring as well (it knows its alarms).
-- **Open:** reminders and task start times without a board are still a silent toast.
+- **Reminders and task start times** without a board stay a silent toast (the owner's choice): only an alarm makes a sound.
