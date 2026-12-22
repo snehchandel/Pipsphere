@@ -12,7 +12,7 @@ it, tells the speakers apart and writes the notes **on your machine**. No meetin
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20(preview)-555555)
 ![English only](https://img.shields.io/badge/speech-English%20only-c2410c)
-[![Licence: free for non-commercial use](https://img.shields.io/badge/licence-free%20for%20non--commercial%20use-2e7d32)](LICENSE)
+[![Licence: free to use, also at work](https://img.shields.io/badge/licence-free%20to%20use%2C%20also%20at%20work-2e7d32)](LICENSE)
 ![Runs locally](https://img.shields.io/badge/AI-runs%20on%20your%20computer-2e7d32)
 [![MCP](https://img.shields.io/badge/MCP-ready-6b4fbb)](docs/API.md#6-mcp-ai-assistants)
 
@@ -247,7 +247,7 @@ via [onnx-asr](https://github.com/istupakov/onnx-asr), [3D-Speaker CAM++](https:
 
 ## Licence
 
-**Free for non-commercial use** under the [PolyForm Noncommercial License 1.0.0](LICENSE): personal use, study, hobby
-projects, schools, charities, public research and government. You may change it and share it on the same terms. The
-source is open to read, but this is not an "open source" licence: for commercial use, please
+**Free to use, also at work**, under the [PolyForm Shield License 1.0.0](LICENSE). You may change it and share it on the same terms.
+The one thing you may not do is offer a product or service that competes with Pipsphere, paid or free: no reselling it, and
+no hosted copy. The source is open to read, but this is not an "open source" licence. For anything else, please
 [open an issue](https://github.com/snehchandel/Pipsphere/issues) to ask.

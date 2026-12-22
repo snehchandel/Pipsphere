@@ -1,6 +1,6 @@
 # Third-party notices
 
-Pipsphere's own code is under the [PolyForm Noncommercial License 1.0.0](LICENSE). It is built with the software
+Pipsphere's own code is under the [PolyForm Shield License 1.0.0](LICENSE). It is built with the software
 below, which stays under its own licences; nothing in Pipsphere's licence limits the rights those give you. The licence
 texts are in each package (`*.dist-info`) and at the linked projects.
 

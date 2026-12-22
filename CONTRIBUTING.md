@@ -97,8 +97,10 @@ It uses made-up demo data on a throw-away folder.
 
 ## 3. Pull requests
 
-- **Licence:** Pipsphere is under the [PolyForm Noncommercial License 1.0.0](LICENSE). By opening a pull request you agree that
-  your change is offered under the same licence.
+- **Licence:** Pipsphere is under the [PolyForm Shield License 1.0.0](LICENSE). You keep the copyright to your work. By opening a pull
+  request you confirm that you wrote it (or may share it), and you give the project's owner (snehchandel) a permanent,
+  worldwide, free licence to use, change, share, sublicense and sell it as part of Pipsphere, under this licence or any other,
+  including paid and hosted versions.
 - Keep it generic: prompts, defaults and examples must suit a teacher or a lawyer as well as an office team. No built-in
   jargon of one trade; users add their own words in Settings.
 - One topic per pull request, with a short description of *what* and *why*, and how you tested it.

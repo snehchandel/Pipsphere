@@ -554,8 +554,8 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   hubs). **Not yet on real meetings:** the 0.45 cosine floor with the real `nomic-embed-text`, how often word overlap
   marks a decision as replaced wrongly, and whether the small model reports discussed-only changes.
 - 1.5.0 (ADR-077): the app is called Pipsphere everywhere, generic prompts, no built-in short forms, the computer's own time zone,
-  calendars by private link (`calendar_sync/link.py`, `ics.py` `expand()`), a 4-screen setup, the board opt-in, PolyForm Noncommercial
-  licence. Unit tests, desktop E2E, packaged Windows build. **Not yet:** a real Google/Outlook link, an update from an installed 1.4
+  calendars by private link (`calendar_sync/link.py`, `ics.py` `expand()`), a 4-screen setup, the board opt-in, PolyForm Shield
+  licence (ADR-079). Unit tests, desktop E2E, packaged Windows build. **Not yet:** a real Google/Outlook link, an update from an installed 1.4
   (shortcut + `PIP.exe` carry-over), the renamed Mac build.
 - Ask quality (ADR-075): 27 of 56 private questions fully right before, 41 after, ~13 s each; some answers are still incomplete or wrong. `tools/eval_ask.py` needs the private `data/eval/questions.json` and a copy of
   the database; never commit either.

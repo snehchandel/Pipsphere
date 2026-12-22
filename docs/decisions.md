@@ -1650,7 +1650,7 @@ often the small model reports changes that were only discussed (the check pass i
   asked. The board's settings appear once one was connected, or through *Have a PIP board?*.
 - **English only** is said where it matters (setup, New recording, speech settings, phone page, README): the default models
   and the clean-up rules are English.
-- **Licence:** PolyForm Noncommercial 1.0.0: free for any non-commercial use, schools and charities included; source-available, not
+- **Licence** (changed by ADR-079 before 1.5.0 was released): PolyForm Noncommercial 1.0.0: free for any non-commercial use, schools and charities included; source-available, not
   "open source". **Open question:** the bundled Piper voice engine is GPL-3.0-or-later, which does not go together with a
   non-commercial condition on one distributed program. Making it a separate download would settle it.
 ## ADR-078 — Reports and ideas without a GitHub account
@@ -1667,3 +1667,12 @@ often the small model reports changes that were only discussed (the check pass i
 - **Cost:** the address is public, so junk can arrive and use up the day's limit (Google gives the script no sender address to
   limit by); Google stores the reports. Nothing in a report is an instruction.
 - **Not yet:** a report from a real user's PC.
+## ADR-079 — PolyForm Shield instead of Noncommercial
+- **Why:** the app is meant for anyone, a lawyer or a teacher at work included, and "non-commercial" would shut most of that out. What
+  the owner does not want is somebody else selling Pipsphere or a hosted copy of it.
+- **Choice:** PolyForm Shield 1.0.0: any use, except a product that competes with Pipsphere. **Rejected:** AGPL (anyone may host
+  and sell it), Noncommercial (above), closing the source (people should be able to check an app that records meetings).
+- **Contributions:** authors keep their copyright and give the owner a licence broad enough for other terms later
+  (CONTRIBUTING.md, a box in the pull request template).
+- **Still open:** Piper (GPL-3.0-or-later) in the package conflicts with Shield too (ADR-077), and the macOS work merged before
+  these terms existed needs its author's agreement.
