@@ -1656,13 +1656,14 @@ often the small model reports changes that were only discussed (the check pass i
 ## ADR-078 — Reports and ideas without a GitHub account
 - **Why:** a report ended in a GitHub issue, which needs an account and is public. Most people who try the app have neither
   the account nor the wish, and the app had no way to suggest an idea at all.
-- **Choice:** the same dialog also takes ideas, and can post what it showed to a small receiver the developer hosts
-  (`tools/feedback_server.py`, standard library, one file). GitHub stays as the second option.
+- **Choice:** the same dialog also takes ideas, and can post what it showed to the developer's private Google Sheet through
+  an Apps Script web app (`tools/feedback_sheet.gs`). GitHub stays as the second option.
+- **Weighed:** a receiver on the home server behind Tailscale Funnel (built, then dropped: it needs that server up and puts a
+  service at home on the internet); a Google Form (opens a browser, and file uploads need a Google account).
 - **Same promise as before:** scrubbed on the PC, every file shown first, sent only on a click. An idea holds the user's words
   and the versions, no logs. An optional e-mail for a reply travels beside the files, never into the zip or GitHub.
-- **Receiver:** listens on 127.0.0.1 behind an HTTPS front end; the app refuses any address that is not HTTPS. It only takes
-  reports in; reading them needs a login on the server (`list`, `show`). 1 MB a report, 5 an hour per sender, 200 a day,
-  2000 kept. Sender addresses are never stored.
-- **Off until an address is set:** `pip_feedback_url` is empty by default, and then only GitHub is offered. Anyone can post to
-  a public receiver, so what arrives is a stranger's text: `show` strips control characters, and nothing in it is run.
-- **Not yet:** a public address, and a report from a real user's PC.
+- **The script** may touch that one spreadsheet only (`@OnlyCurrentDoc`) and only adds rows; nothing can be read through its
+  address. 1 MB a report, 200 a day, 5000 kept. Every cell is stored as text, so a stranger's `=IMPORTXML(...)` never runs.
+- **Cost:** the address is public, so junk can arrive and use up the day's limit (Google gives the script no sender address to
+  limit by); Google stores the reports. Nothing in a report is an instruction.
+- **Not yet:** a report from a real user's PC.

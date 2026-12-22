@@ -5,7 +5,7 @@ event_log table, the board's diagnostics, the end of logs/pip.log - plus version
 user every file exactly as it would be sent. Nothing leaves the PC by itself: "Save and open a GitHub issue" writes
 the zip into <data>/reports and opens a prefilled issue in the browser, where the user attaches the zip and presses
 Submit (the repository is public, so the issue is too). "Send to the developer" (ADR-078, only when a feedback address
-is set) posts the same files to the developer's server: no account, not public. An idea carries no logs at all.
+is set) posts the same files to the developer's private Google Sheet: no account, not public. An idea carries no logs at all.
 Crash reporting (prefs `crash_reports`, off by default)
 only keeps a list of problems on this PC until the user reviews and sends a report.
 """
@@ -153,17 +153,24 @@ def send_report(url: str, report: Report, contact: str = "") -> None:
         raise SendFailed("Sending isn't set up in this version. Save the report instead.")
     body = {"id": report.id, "kind": report.kind, "contact": contact.strip(), "files": report.files}
     try:
-        with httpx.Client(timeout=20.0, verify=ssl_context()) as c:
-            status = c.post(url, json=body).status_code
+        # Google Apps Script runs the script, then redirects to the page that holds its answer
+        with httpx.Client(timeout=45.0, verify=ssl_context(), follow_redirects=True) as c:
+            reply = c.post(url, json=body)
     except httpx.HTTPError as e:
         log.info("report not sent: %s", type(e).__name__)
-        raise SendFailed("Could not reach the feedback server. Check your internet connection and try again, "
+        raise SendFailed("Could not reach the feedback service. Check your internet connection and try again, "
                          "or save the report.") from None
-    if status == 429:
-        raise SendFailed("Too many reports in a short time. Try again in an hour.")
-    if status != 201:
-        log.info("report not sent: status %d", status)
-        raise SendFailed("The feedback server could not take the report. Try again later, or save it.")
+    try:
+        got = reply.json()
+    except ValueError:  # an error page
+        got = None
+    if reply.status_code == 200 and isinstance(got, dict) and got.get("ok") is True:
+        return
+    why = got.get("message") if isinstance(got, dict) else None
+    log.info("report not sent: status %d, %s", reply.status_code, "busy" if why == "busy" else "refused")
+    if why == "busy":
+        raise SendFailed("Too many reports are coming in right now. Try again later, or save the report.")
+    raise SendFailed("The feedback service could not take the report. Try again later, or save it.")
 
 
 def issue_url(base: str, report: Report) -> str:

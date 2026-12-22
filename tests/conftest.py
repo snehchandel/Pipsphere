@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "host"))
 
 TZ = ZoneInfo("America/Toronto")
+os.environ["PIP_FEEDBACK_URL"] = ""  # no test ever writes to the real feedback sheet (ADR-078)
 
 
 @pytest.fixture()

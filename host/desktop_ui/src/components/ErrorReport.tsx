@@ -11,7 +11,7 @@ import { Checkbox } from "./ui/controls";
 import { PC } from "../lib/platform";
 
 /* Error reports (ADR-056): the user writes what happened, sees every file exactly as it would be sent (scrubbed on
-   the PC), and only then sends it: to the developer's server, no account needed (ADR-078, when this version has an
+   the PC), and only then sends it: to the developer's private Google Sheet, no account needed (ADR-078, when this version has an
    address for it), or as a zip attached by hand to a prefilled GitHub issue. An idea carries no logs. */
 
 type Step = "write" | "review" | "saved" | "sent";
@@ -102,7 +102,7 @@ export function ErrorReportDialog() {
             className="max-h-72 overflow-auto whitespace-pre rounded-xl bg-paper-2 p-3 text-xs leading-relaxed text-ink">{shown?.text}</pre>
           {canSend && <div><Label htmlFor="report-contact">E-mail for a reply <span className="normal-case text-muted">(optional)</span></Label>
             <Input id="report-contact" type="email" value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} />
-            <p className="mt-1 text-xs text-muted">Sent to the developer with the files above. It is not published, and never goes to GitHub.</p></div>}
+            <p className="mt-1 text-xs text-muted">The developer gets this and the files above in a private Google Sheet. Nothing is published.</p></div>}
           <p className="text-xs text-muted">GitHub issues are public: anyone can read {idea ? "your idea there" : "the issue and the attached report"}.
             You need a GitHub account.</p>
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}

@@ -60,7 +60,9 @@ class Settings(BaseSettings):
     pip_use_keyring: bool = True  # tests set this False so they never touch the real credential store
     pip_weather: bool = True  # outdoor weather via open-meteo.com (tests disable)
     pip_update_url: str = ""  # signed update manifest (ADR-056); "" = the GitHub release feed (updates/manifest.py)
-    pip_feedback_url: str = ""  # where "Send to the developer" posts reports (ADR-078); "" = only GitHub is offered
+    # where "Send to the developer" posts reports: tools/feedback_sheet.gs, can only add rows (ADR-078); "" = GitHub only
+    pip_feedback_url: str = ("https://script.google.com/macros/s/"
+                             "AKfycbyqrkhd0J0J1oMHl52oN50-DKh6kWjZlnIFMQtdkN1aHVCYoyW2wkIkzRLOPuiWqR0A/exec")
     pip_tutorial: bool = True  # write the Tutorial folder in Notes once (tests disable)
     pip_updates: bool = True  # look for updates in the background (tests and the E2E stack disable)
 

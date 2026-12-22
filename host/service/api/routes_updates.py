@@ -7,7 +7,7 @@
   POST /updates/dismiss        hide "PIP was updated"
   GET|PUT /reports/settings    crash reporting on/off + how many problems wait
   POST /reports/preview        build a scrubbed report and return every file as it would be sent
-  POST /reports/{id}/send      post it to the developer's feedback server (ADR-078)
+  POST /reports/{id}/send      post it to the developer's private sheet (ADR-078)
   POST /reports/{id}/save      write the zip, return the prefilled GitHub issue link
   POST /reports/reveal         show a saved report in Explorer / Finder
   DELETE /reports/problems     forget the problems crash reporting noted

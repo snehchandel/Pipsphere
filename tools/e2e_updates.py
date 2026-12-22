@@ -53,6 +53,6 @@ def updates_settings(page: Page, stack: Stack, base: str, out: Path) -> list[str
     dialog.get_by_role("button", name="Send to the developer").click()
     expect(dialog.get_by_role("status")).to_contain_text("Sent. Thank you!", timeout=15000)
     dialog.get_by_role("button", name="Done").click()
-    log.append("idea: words + versions shown, sent to a local feedback server without an account")
+    log.append("idea: words + versions shown, sent without an account (a stand-in for the feedback sheet)")
     log.append("error report: note -> every scrubbed file shown before saving; closed -> nothing saved or sent")
     return log

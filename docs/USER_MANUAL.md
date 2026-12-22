@@ -540,8 +540,8 @@ words are not lost: they're saved as a parked note you can promote later.
   GitHub issue** saves the zip on this PC and opens a prefilled issue page; drag the zip in and press *Submit new
   issue*. Nothing is sent until you do that (GitHub issues are public). **Save the report only** just keeps the zip.
 - **Ideas:** **Suggest an idea** (same places) shares only your words and the version numbers, no logs.
-- **Without a GitHub account:** when your version shows **Send to the developer**, that button sends the files you just
-  saw straight to the developer. It isn't public. Add your e-mail if you'd like a reply.
+- **No account needed:** **Send to the developer** sends the files you just saw to the developer's private Google Sheet.
+  It isn't public. Add your e-mail if you'd like a reply.
 - **Keep a list of problems** (off by default): Pipsphere notes what went wrong, on this PC only, and shows the count on
   the Problems and ideas card so you can review and send them together - or forget them.
 
