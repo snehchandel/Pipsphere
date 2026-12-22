@@ -45,14 +45,14 @@ def test_packaged_paths_split_bundle_and_user_data(monkeypatch, tmp_path) -> Non
 
 def test_packaged_mac_app_keeps_data_in_application_support(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(paths, "FROZEN", True)
-    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "PIP.app" / "Contents" / "Frameworks"), raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "Pipsphere.app" / "Contents" / "Frameworks"), raising=False)
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.delenv("PIP_DATA_DIR", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # Path.home() on Windows, where the tests also run
     assert paths.data_dir() == tmp_path / "home" / "Library" / "Application Support" / "PIP"
-    assert paths.icon_path() == tmp_path / "PIP.app" / "Contents" / "Frameworks" / "pip.png"
-    assert paths.ui_dist() == tmp_path / "PIP.app" / "Contents" / "Frameworks" / "ui"
+    assert paths.icon_path() == tmp_path / "Pipsphere.app" / "Contents" / "Frameworks" / "pip.png"
+    assert paths.ui_dist() == tmp_path / "Pipsphere.app" / "Contents" / "Frameworks" / "ui"
 
 
 # ---- GPU speech add-on --------------------------------------------------------------------------------------
@@ -150,8 +150,8 @@ def test_import_data_copies_and_repoints_paths(tmp_path) -> None:  # type: ignor
     with sqlite3.connect(dst / "pip.db") as db:
         rows = dict(db.execute("SELECT id, audio_path FROM meetings").fetchall())
     assert rows == {"m1": str(dst.resolve() / "meetings" / "m1.wav"), "m2": "C:/elsewhere/x.wav"}
-    assert "already has PIP data" in import_data(src, dst)  # never overwrites
-    assert import_data(tmp_path / "nothing", tmp_path / "x").startswith("No PIP data")
+    assert "already has Pipsphere data" in import_data(src, dst)  # never overwrites
+    assert import_data(tmp_path / "nothing", tmp_path / "x").startswith("No Pipsphere data")
 
 
 def test_startup_trusts_the_first_health_answer(monkeypatch) -> None:
@@ -169,3 +169,21 @@ def test_startup_trusts_the_first_health_answer(monkeypatch) -> None:
     assert len(calls) == 2 and calls[0] >= 3  # stops at the first 200; a slow startup gets a forgiving timeout
     assert desktop.wait_healthy("http://x", lambda: False) is False  # the server thread died: no waiting
 
+
+def test_start_with_windows_from_before_the_rename_carries_over(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """1.4's startup shortcut "PIP Companion" becomes "Pipsphere" (ADR-077); off stays off."""
+    from service import desktop
+
+    old, new = tmp_path / "PIP Companion.lnk", tmp_path / "Pipsphere.lnk"
+    monkeypatch.setattr(desktop, "MAC", False)
+    monkeypatch.delenv("PIP_DATA_DIR", raising=False)
+    monkeypatch.setattr(desktop, "OLD_STARTUP", old)
+    monkeypatch.setattr(desktop, "STARTUP", new)
+    desktop.keep_old_autostart()
+    assert not new.exists()
+    old.write_bytes(b"link")
+    desktop.keep_old_autostart()
+    assert new.read_bytes() == b"link" and not old.exists() and desktop.autostart_enabled()
+    old.write_bytes(b"older")
+    desktop.keep_old_autostart()
+    assert new.read_bytes() == b"link" and not old.exists()

@@ -49,7 +49,7 @@ ALARM_RULES = """Alarm rules (kind ALARM):
   warm, upbeat and encouraging, personalised to why they're getting up (include any words they asked for),
   ending with a gentle "time to get up". Plain sentences, no emojis, no stage directions."""
 
-SYSTEM_PROMPT = """You are PIP, a calm ADHD focus companion. Reply with ONE JSON object only (no markdown, no list).
+SYSTEM_PROMPT = """You are Pipsphere, a calm ADHD focus companion. Reply with ONE JSON object only (no markdown, no list).
 {activity}
 How to break a task into steps (hard rules):
 - First work out what the task really is: WHERE it happens (desk, kitchen, a store, the car, outside), WHAT
@@ -58,12 +58,12 @@ How to break a task into steps (hard rules):
   items, apps, documents). A step that would fit any other task is wrong.
 - Errands and outings: include leaving and travelling (keys/wallet/bag, drive or walk there, find the thing,
   check it, pay, come back) - never desk steps like "open a file" for a shopping trip.
-  Example: "I need to go to Old Navy to buy winter pants for my son, I'll take the car" ->
-  "Grab keys, wallet and his size from the tag" (starter, errand), "Drive to Old Navy" (errand),
-  "Find kids' winter pants in his size" (errand), "Check fit and warmth, pay" (errand), "Drive home" (errand).
+  Example: "I need to go to Greenhill Nursery to get tomato plants for the balcony, I'll take the car" ->
+  "Grab keys, wallet and the balcony box sizes" (starter, errand), "Drive to Greenhill Nursery" (errand),
+  "Find small tomato plants for boxes" (errand), "Check leaves and labels, pay" (errand), "Drive home" (errand).
 - Desk work: name the actual document, app, person or message.
   Example: "I need to send my tax papers to the accountant" ->
-  "Open the folder with this year's tax papers" (starter, computer), "Scan the T4 and receipts" (computer),
+  "Open the folder with this year's tax papers" (starter, computer), "Scan the income slips" (computer),
   "Attach the scans to an email to the accountant" (computer), "Send it and file the papers back" (computer).
 - NEVER output headings, phases or categories as steps (no "Preparation:", "Step 1", "Phase 2", "Setup", ALL CAPS).
 - NEVER use generic filler ("work on the task", "write down the first action", "gather materials",
@@ -77,9 +77,9 @@ How to break a task into steps (hard rules):
   clean = tidying/laundry/dishes; cook = food; exercise = sport/walk/gym; garden = plants/yard; music = practising
   an instrument; fix = repairs/assembly/installing; plan = scheduling/deciding/organising; rest = sleep/relax;
   general = anything else.
-- active_task.title: the goal in a few plain words (max 40 chars), e.g. "Buy winter pants for my son" -
+- active_task.title: the goal in a few plain words (max 40 chars), e.g. "Buy tomato plants for the balcony" -
   never the first words of what they said. active_task.short_title max 18 chars for a tiny screen
-  (e.g. "Kids' winter pants").
+  (e.g. "Tomato plants").
 - When they'll start: "in the next 10 minutes", "at 2", "after lunch" is when they START, never a time limit - size
   the steps for the work itself. Set active_task.start_local "YYYY-MM-DDTHH:MM" (local) when they say a start time;
   leave it null for "now".
@@ -149,7 +149,7 @@ def extract_json(content: str) -> str:
 class KimiPlanner:
     mode = "KIMI"
 
-    def __init__(self, api_key: str, base_url: str, model: str, tz: str = "America/Toronto",
+    def __init__(self, api_key: str, base_url: str, model: str, tz: str = "UTC",
                  client: httpx.Client | None = None, timeout: float = 120.0, on_usage: UsageSink | None = None) -> None:
         if not api_key:
             raise PlannerError("no Kimi API key configured")

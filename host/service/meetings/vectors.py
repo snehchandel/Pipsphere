@@ -6,15 +6,15 @@ passage of its notes - and every passage gets a vector from a small embedding mo
 (`nomic-embed-text` by default, ~270 MB, prefs `embed_model`). A question gets a vector the same way; the passages
 closest to it (cosine) are a second ranked list that ask.py fuses with FTS5's by Reciprocal Rank Fusion.
 
-Why not sqlite-vec: it is a native SQLite extension that PIP.exe and the Mac app would have to ship and load for
+Why not sqlite-vec: it is a native SQLite extension that Pipsphere.exe and the Mac app would have to ship and load for
 each platform. Vectors are kept as float32 BLOBs in an ordinary table instead, and the search is one numpy matrix
 product over all passages (a few thousand x 768 is a millisecond, exact). If the corpus ever reaches hundreds of
 thousands of passages, an ANN index can replace `search()` without touching anything else.
 
 Embedding is background work at the lowest priority: the meetings worker runs it only when no transcription or
 summary is waiting and no voice command is being captured, in small batches, and stops between batches. Nothing
-here is required: without Ollama or the model, ask.py uses FTS5 alone. Passages carry alias annotations ("DE (Data
-Extension)", aliases.py) so the model sees what a short form means. Text never leaves the PC."""
+here is required: without Ollama or the model, ask.py uses FTS5 alone. Passages carry alias annotations ("purchase
+order (PO)", aliases.py) so the model sees what a short form means. Text never leaves the PC."""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +40,7 @@ TURN_CHARS = 900       # a very long turn is cut into pieces of about this size
 BATCH = 16             # passages per embedding call (the worker can step aside between calls)
 TOP = 40               # passages returned per question
 MIN_SCORE = 0.45       # cosine below this is "not about the question" (nomic-embed-text; untuned on real meetings)
-FORMAT = "2"           # what a passage's indexed text looks like: a new number re-indexes every meeting
+FORMAT = "3"           # what a passage's indexed text looks like: a new number re-indexes every meeting
 READY_TTL_S = 60.0     # how long "the model is installed" is believed
 
 

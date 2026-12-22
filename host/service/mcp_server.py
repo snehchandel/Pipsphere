@@ -3,7 +3,7 @@ tasks and recorder.
 
 Every tool is a thin call to PIP's own REST API, so the access guard checks permissions in one place:
 - over HTTP (`/mcp` on the host): the call goes in-process (ASGI) with the caller's access key, if it sent one;
-- over stdio (`python -m service.mcp_stdio`, `PIP.exe --mcp`): the call goes to http://127.0.0.1:18421 with
+- over stdio (`python -m service.mcp_stdio`, `Pipsphere.exe --mcp`): the call goes to http://127.0.0.1:18421 with
   `PIP_MCP_KEY` if set (without a key a local assistant has the desktop app's own rights)."""
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ import httpx
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-INSTRUCTIONS = """PIP is the user's desk companion. It records meetings (on the PIP board, this PC or a phone),
-transcribes them on this PC with speakers told apart, and summarises them. It also holds the user's tasks,
+INSTRUCTIONS = """Pipsphere is the user's desk companion. It records meetings (on this computer, a phone or a PIP board),
+transcribes them on this computer with speakers told apart, and summarises them. It also holds the user's tasks,
 calendar, reminders and alarms. Use search_meetings for exact words, ask_meetings for questions across meetings,
 get_meeting for one meeting's summary or transcript. Times in transcripts are mm:ss from the start."""
 
@@ -47,7 +47,7 @@ async def _call(client: httpx.AsyncClient, method: str, path: str, **kw: Any) ->
             detail = r.json().get("detail")
         except ValueError:
             detail = r.text[:200]
-        raise PipError(f"PIP said {r.status_code}: {detail}")
+        raise PipError(f"Pipsphere said {r.status_code}: {detail}")
     if "json" in r.headers.get("content-type", ""):
         return r.json()
     return r.text
@@ -90,7 +90,7 @@ def summary_text(m: dict[str, Any]) -> str:
 
 
 def build(client: Client) -> MCPServer:
-    mcp: MCPServer = MCPServer("PIP", instructions=INSTRUCTIONS, version="1.0", log_level="WARNING")
+    mcp: MCPServer = MCPServer("Pipsphere", instructions=INSTRUCTIONS, version="1.0", log_level="WARNING")
 
     @mcp.tool()
     async def list_meetings(limit: int = 20, ctx: Context | None = None) -> str:

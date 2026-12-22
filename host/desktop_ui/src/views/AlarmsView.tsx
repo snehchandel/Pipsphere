@@ -12,6 +12,7 @@ import { deleteWithUndo, toast, usePendingDeletes } from "../lib/toast";
 import { firstAlarm } from "../lib/alarms";
 import { formatTime } from "../lib/format";
 import { Checkbox, DateInput, IconButton, TimeInput } from "../components/ui/controls";
+import { PC } from "../lib/platform";
 
 const DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 interface Form { id?: string; title: string; local_hhmm: string; schedule_kind: "ONCE" | "RECURRING"; fire_date: string;
@@ -77,7 +78,7 @@ export default function AlarmsView() {
   return (
     <>
       <TopBar title="Alarms" meta={state?.timezone ?? undefined}
-        tip={pip.known ? "Gentle alarms that also ring on PIP when it's offline." : "Gentle alarms on this PC."}
+        tip={pip.known ? "Gentle alarms that also ring on PIP when it's offline." : `Gentle alarms on this ${PC}.`}
         primary={<Button variant="primary" onClick={() => { setF(EMPTY); window.setTimeout(() => document.getElementById("al-title")?.focus(), 20); }}>
           <Plus size={16} aria-hidden /> New alarm</Button>} />
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -143,7 +144,7 @@ export default function AlarmsView() {
                     {settings?.voices.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
                 <div><Label htmlFor="al-tts">Wake-up script (~30 s, 70-90 words)</Label>
                   <Textarea id="al-tts" rows={5} value={f.tts_script} onChange={(e) => set("tts_script", e.target.value)} /></div>
-                <p className="text-xs text-muted">{words} words, about {Math.round(words / 2.6)} s spoken. Then PIP chimes for 1 minute until you dismiss.</p>
+                <p className="text-xs text-muted">{words} words, about {Math.round(words / 2.6)} s spoken. Then Pipsphere chimes for 1 minute until you dismiss.</p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={writing} onClick={() => void writeScript()}>
                     <Sparkles size={16} aria-hidden /> {writing ? "Kimi is writing…" : "Write with Kimi"}</Button>
@@ -152,12 +153,12 @@ export default function AlarmsView() {
                       audio.current.src = api.sayWavUrl(f.tts_script, f.voice || settings?.alarm_voice_female);
                       void audio.current.play();
                     } }}>
-                    <Volume2 size={16} aria-hidden /> Preview on this PC</Button>
+                    <Volume2 size={16} aria-hidden /> Preview on this {PC}</Button>
                 </div>
                 <audio ref={audio} className="hidden" />
               </div>)}
             {f.audio_mode === "WAV" && <div><Label htmlFor="al-wav">WAV file path</Label><Input id="al-wav" value={f.audio_path} onChange={(e) => set("audio_path", e.target.value)} /></div>}
-            {ttsFallback && <Badge tone="accent">Offline fallback: PIP will play its built-in chime</Badge>}
+            {ttsFallback && <Badge tone="accent">Offline fallback: a built-in chime will play</Badge>}
             <div><Label htmlFor="al-task">Linked task</Label>
               <Select id="al-task" value={f.task_id} onChange={(e) => set("task_id", e.target.value)}>
                 <option value="">None</option>{state?.tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</Select></div>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- PIP.app under the hardened runtime (tools/build_mac.sh, ADR-060). Not sandboxed: PIP opens the board's
+<!-- Pipsphere.app under the hardened runtime (tools/build_mac.sh, ADR-060). Not sandboxed: PIP opens the board's
      USB serial port, runs a local web server and reads/writes its own data folder. -->
 <plist version="1.0">
 <dict>

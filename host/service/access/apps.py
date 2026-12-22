@@ -161,7 +161,7 @@ class AppKeys:
             now = time.monotonic()
             self._fails = [t for t in self._fails if now - t < PAIR_TTL_S]
             if len(self._fails) >= PAIR_MAX_FAILS:
-                raise PermissionError("too many wrong codes - make a new one in PIP and try again in 10 minutes")
+                raise PermissionError("too many wrong codes - make a new one in Pipsphere and try again in 10 minutes")
             with self.db.tx() as c:
                 r = c.execute("SELECT * FROM pair_codes WHERE code_hash = ? AND expires_at >= ?",
                               (_hash(norm), utcnow())).fetchone()

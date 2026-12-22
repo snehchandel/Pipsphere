@@ -1,8 +1,8 @@
-# PyInstaller spec for PIP.exe (ADR-034) and PIP.app - built by tools/build_exe.ps1 (Windows) or
+# PyInstaller spec for Pipsphere.exe (ADR-034) and Pipsphere.app - built by tools/build_exe.ps1 (Windows) or
 # tools/build_mac.sh (macOS), not by hand.
-# Windows: one-folder build: dist/PIP/PIP.exe + _internal/. The CUDA DLLs are NOT bundled (GPU speech add-on,
+# Windows: one-folder build: dist/Pipsphere/Pipsphere.exe + _internal/. The CUDA DLLs are NOT bundled (GPU speech add-on,
 # host/service/speech/gpu_pack.py); Whisper models are downloaded into the user's data folder on first use.
-# macOS: dist/PIP.app (Contents/MacOS/PIP, Frameworks/, Resources/), ad-hoc signed; speech runs on the CPU.
+# macOS: dist/Pipsphere.app (Contents/MacOS/Pipsphere, Frameworks/, Resources/), ad-hoc signed; speech runs on the CPU.
 # ruff: noqa
 import os
 import sys
@@ -21,6 +21,8 @@ datas = [
     (str(HOST / "service" / "storage" / "migrations"), "service/storage/migrations"),
     (str(HOST / "phone"), "phone"),  # the phone page served at /phone (ADR-043)
     (str(ICON), "."),
+    (str(ROOT / "LICENSE"), "."),
+    (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
 ]
 fw = ROOT / "firmware" / "build" / "pip_firmware.bin"
 if fw.exists():
@@ -29,7 +31,7 @@ version_txt = Path(workpath) / "version.txt"  # service/version.py: the app's ve
 version_txt.parent.mkdir(parents=True, exist_ok=True)
 version_txt.write_text(VERSION, encoding="utf-8")
 datas.append((str(version_txt), "."))
-for pkg in ("faster_whisper", "piper", "tzdata", "webview", "onnx_asr", "soundcard"):  # soundcard: its cffi headers  # onnx_asr: its mel front-ends (.onnx)
+for pkg in ("faster_whisper", "piper", "tzdata", "webview", "onnx_asr", "soundcard", "tzlocal"):  # soundcard: its cffi headers  # onnx_asr: its mel front-ends (.onnx)
     datas += collect_data_files(pkg)
 
 binaries = collect_dynamic_libs("ctranslate2") + collect_dynamic_libs("onnxruntime")
@@ -53,6 +55,7 @@ hiddenimports = (
 
 # Development-only or huge packages that must never end up in the app.
 excludes = ["nvidia", "torch", "tensorflow", "matplotlib", "playwright", "pytest", "IPython", "tkinter",
+            "kokoro_onnx", "phonemizer", "espeakng_loader",  # optional voice, not in requirements-runtime.txt (its phonemizer is GPL)
             "ziglang", "cmake", "ninja", "esptool", "mypy", "ruff", "tests", "support"]
 
 a = Analysis(
@@ -72,22 +75,22 @@ if MAC:
         a.scripts,
         [],
         exclude_binaries=True,
-        name="PIP",
+        name="Pipsphere",
         console=False,
         argv_emulation=False,
         target_arch=None,  # the Python that builds it: arm64 on Apple silicon
         upx=False,
     )
-    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="PIP")
+    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Pipsphere")
     app = BUNDLE(
         coll,
-        name="PIP.app",
+        name="Pipsphere.app",
         icon=str(ICON),  # PyInstaller converts the PNG to .icns (needs Pillow)
         bundle_identifier="com.pip.companion",
         version=VERSION,
         info_plist={
-            "CFBundleName": "PIP",
-            "CFBundleDisplayName": "PIP Companion",
+            "CFBundleName": "Pipsphere",
+            "CFBundleDisplayName": "Pipsphere",
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
             "LSMinimumSystemVersion": "14.0",  # what the bundled numpy, onnxruntime and PyAV wheels need
@@ -95,8 +98,8 @@ if MAC:
             "NSHighResolutionCapable": True,
             "NSRequiresAquaSystemAppearance": False,
             # macOS asks the user before the first recording / the first look for PIP on the home network
-            "NSMicrophoneUsageDescription": "PIP records voice notes and meetings from this Mac's microphones.",
-            "NSLocalNetworkUsageDescription": "PIP finds and talks to your PIP board over your home Wi-Fi.",
+            "NSMicrophoneUsageDescription": "Pipsphere records voice notes and meetings from this Mac's microphones.",
+            "NSLocalNetworkUsageDescription": "Pipsphere can talk to your phone and to a PIP board over your home Wi-Fi.",
             "NSBonjourServices": ["_pip._tcp"],
         },
     )
@@ -108,9 +111,9 @@ else:
     version_file.write_text(f"""VSVersionInfo(
   ffi=FixedFileInfo(filevers=({vt}), prodvers=({vt})),
   kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('ProductName', 'PIP Companion'), StringStruct('FileDescription', 'PIP Companion'),
+    StringStruct('ProductName', 'Pipsphere'), StringStruct('FileDescription', 'Pipsphere'),
     StringStruct('FileVersion', '{VERSION}'), StringStruct('ProductVersion', '{VERSION}'),
-    StringStruct('OriginalFilename', 'PIP.exe')])]),
+    StringStruct('OriginalFilename', 'Pipsphere.exe')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])])
 """, encoding="utf-8")
 
@@ -119,10 +122,10 @@ else:
         a.scripts,
         [],
         exclude_binaries=True,
-        name="PIP",
+        name="Pipsphere",
         console=False,
         icon=str(ICON),
         version=str(version_file),
         upx=False,
     )
-    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="PIP")
+    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Pipsphere")

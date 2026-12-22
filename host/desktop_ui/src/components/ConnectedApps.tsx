@@ -7,6 +7,7 @@ import type { AppsInfo } from "../api/types";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle } from "./ui/primitives";
 import { AppWizard, AssistantWizard, PhoneWizard, WebhookWizard } from "./wizards";
+import { PC } from "../lib/platform";
 
 /* Settings > Connections: what can talk to PIP on this PC, and a wizard for each way to add one (ADR-042/043).
    Builders: docs/API.md. */
@@ -39,7 +40,7 @@ export function ConnectionsPanel() {
     <div className="space-y-5">
       <Card aria-label="Add a connection">
         <CardTitle aside={<a className="text-xs text-muted underline" href="/api/docs" target="_blank" rel="noreferrer">API reference</a>}>
-          <span className="inline-flex items-center gap-2"><Link2 size={18} aria-hidden /> Connect something to PIP</span></CardTitle>
+          <span className="inline-flex items-center gap-2"><Link2 size={18} aria-hidden /> Connect something to Pipsphere</span></CardTitle>
         <p className="mb-3 text-sm text-muted">Each one gets its own key and only what you allow. Everything stays on your home network unless you set up Tailscale yourself.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {tiles.map(([k, Icon, title, hint]) => (
@@ -78,14 +79,14 @@ export function ConnectionsPanel() {
         <CardTitle aside={<Badge tone={lan.enabled ? "ok" : "neutral"}>{lan.enabled ? "On" : "Off"}</Badge>}>
           <span className="inline-flex items-center gap-2"><Wifi size={18} aria-hidden /> Reachable on my home network</span></CardTitle>
         <p className="text-sm text-muted">Needed for phones and apps on other devices (connecting a phone turns it on). Every call needs a key;
-          this PC's own app stays private.</p>
+          this {PC}'s own app stays private.</p>
         {lan.enabled && lan.urls.map((u) => <p key={u} className="mt-1 text-xs"><span className="text-muted">{lanUrlLabel(u)}: </span>
           <span className="font-mono">{u}</span></p>)}
         {lan.error && <p className="mt-1 text-sm text-danger">{lan.error}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button disabled={busy} onClick={async () => { setBusy(true); await run(() => api.setLan(!lan.enabled)); setBusy(false); load(); }}>
             {lan.enabled ? "Turn off" : "Turn on"}</Button>
-          <span className="flex items-center gap-1 text-xs text-muted"><Globe size={15} aria-hidden /> Away from home: put Tailscale on this PC and the phone.</span>
+          <span className="flex items-center gap-1 text-xs text-muted"><Globe size={15} aria-hidden /> Away from home: put Tailscale on this {PC} and the phone.</span>
         </div>
       </Card>}
 

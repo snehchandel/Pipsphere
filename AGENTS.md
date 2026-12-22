@@ -1,4 +1,4 @@
-# AGENTS.md — working on PIP
+# AGENTS.md — working on Pipsphere
 
 Read this before changing anything. It is the map of the project for an AI coding agent (or a new developer):
 what PIP is, how the pieces fit, how to build/test/flash, the rules that must not be broken, and the lessons
@@ -9,11 +9,14 @@ already paid for. Deeper references: `docs/decisions.md` (ADRs), `debugging_log.
 
 ## 1. What PIP is
 
-PIP is an ADHD-friendly desk companion. Hardware: **Waveshare ESP32-S3-RLCD-4.2** (ESP32-S3-WROOM-1-N16R8:
+**Names (ADR-077):** the app is **Pipsphere**; **PIP** is the robot and the optional ESP32 board. Most users have no board: the
+app hides it until one connects. Prompts and defaults stay generic (a teacher or a lawyer), speech is English only.
+
+PIP, the board, is an ADHD-friendly desk companion. Hardware: **Waveshare ESP32-S3-RLCD-4.2** (ESP32-S3-WROOM-1-N16R8:
 16 MB flash, 8 MB octal PSRAM) with a **400×300 1-bit reflective LCD**, two buttons (KEY, BOOT), an ES7210 mic +
 ES8311 speaker codec, PCF85063 RTC, SHTC3 temperature/humidity sensor and a Li-ion battery. A Windows PC runs the
 **host service** (Python/FastAPI) and the **companion app** (React, served by the host), packaged together as
-**PIP.exe** (installer, own WebView2 window + tray, ADR-034) or run from the repository by `tools/pip_tray.pyw`.
+**Pipsphere.exe** (installer, own WebView2 window + tray, ADR-034) or run from the repository by `tools/pip_tray.pyw`.
 
 Meetings can be recorded on PIP, on the PC (any microphone + the PC's own sound) or with a phone, and other
 people's apps and AI assistants can connect through a keyed API and MCP (ADR-042/043). The user brain-dumps by voice or text → **Kimi** (Moonshot API) turns it into one focus task of small steps,
@@ -66,9 +69,9 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 
 | Path | What lives there |
 |---|---|
-| `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions across all meetings (`ask.py`, ADR-053: local AI gets notes-first routing + transcript passages inside a budget sized to its 8k context, KV-cache-friendly order, cited `[Meeting @ mm:ss]`; Kimi gets the relevant meetings whole; ADR-064: alias groups `aliases.py`, search by meaning `vectors.py` (Ollama `nomic-embed-text`, float32 BLOBs + numpy, fused with FTS5 by RRF, embedded by the meetings worker at the lowest priority), the newest-notes fallback, series/subjects/neighbours/replaced items `links.py`, scope by topic/person/series; ADR-066: "the last meeting", a title or a written date pins the meetings, a named speaker's own lines rank first, unknown words are spelling-fixed from the FTS5 vocabulary, long turns are cut around the match; ADR-067: `@Name` / `@Title` / `@Title (date)` mentions are exact, listed by `GET /meetings/mentions` and picked in the Ask box, `components/MentionMenu.tsx` + `lib/mentions.ts`; ADR-070: a meeting a chat named stays its subject until another is named or the question widens (`chat_scope`, `WIDEN`), detail words get `ASK_PROMPT_DETAIL`, wider passages and a longer answer; ADR-075: local AI reads one meeting per call (`READ_PROMPT` → noted facts → `FACTS_PROMPT`), vectors carry title + date, scored with `tools/eval_ask.py`; ADR-076: `folder` keeps search, links, mentions, graph and saved chats inside one folder, `folder_ids` raises for a folder that is gone). Change log (`changes`) in careful summaries; vault topic + series hubs. Recordings: `data/meetings/<id>.wav`. |
+| `host/service/meetings/` | Meeting recorder/transcriber + the one worker that also runs summaries (`service.py`), speaker detection + remembered voices (`diarize.py`: neural voiceprints clustered by NME-SC, MFCC fallback) and the voiceprint model (`voice_embed.py`: CAM++ via onnxruntime, numpy front-ends, ADR-038), storage + FTS5 search index (`store.py`), exports md/txt/srt/json (`export.py`), local AI client for Ollama (`local_ai.py`) + the model catalog matched to the PC's GPU/RAM (`models.py`), summaries (`summarize.py`: one pass up to ~1 h; careful mode = think + scan + check + write-up), summaries by another AI agent (`handoff.py`: transcript + prompt out, Markdown reply parsed back in, ADR-036), deadline words -> dates (`due.py`), action-item triage + calendar items (`actions.py`), Obsidian vault writer (`obsidian.py`), questions across all meetings (`ask.py`, ADR-053: local AI gets notes-first routing + transcript passages inside a budget sized to its 8k context, KV-cache-friendly order, cited `[Meeting @ mm:ss]`; Kimi gets the relevant meetings whole; ADR-064: the user's own short forms `aliases.py` (no built-in list, ADR-077), search by meaning `vectors.py` (Ollama `nomic-embed-text`, float32 BLOBs + numpy, fused with FTS5 by RRF, embedded by the meetings worker at the lowest priority), the newest-notes fallback, series/subjects/neighbours/replaced items `links.py`, scope by topic/person/series; ADR-066: "the last meeting", a title or a written date pins the meetings, a named speaker's own lines rank first, unknown words are spelling-fixed from the FTS5 vocabulary, long turns are cut around the match; ADR-067: `@Name` / `@Title` / `@Title (date)` mentions are exact, listed by `GET /meetings/mentions` and picked in the Ask box, `components/MentionMenu.tsx` + `lib/mentions.ts`; ADR-070: a meeting a chat named stays its subject until another is named or the question widens (`chat_scope`, `WIDEN`), detail words get `ASK_PROMPT_DETAIL`, wider passages and a longer answer; ADR-075: local AI reads one meeting per call (`READ_PROMPT` → noted facts → `FACTS_PROMPT`), vectors carry title + date, scored with `tools/eval_ask.py`; ADR-076: `folder` keeps search, links, mentions, graph and saved chats inside one folder, `folder_ids` raises for a folder that is gone). Change log (`changes`) in careful summaries; vault topic + series hubs. Recordings: `data/meetings/<id>.wav`. |
 | `host/service/updates/`, `host/service/reports/` | Auto-update and error reports (ADR-056): the signed release manifest (`manifest.py`: format 2, per-platform assets, Ed25519, `TRUSTED_KEYS`), the updater (`updater.py`: check every 6 h, background download, SHA-256 checks, `QuietState` gate, `WindowsInstaller` / `MacInstaller`), the report scrubber (`scrub.py`) and the report bundle + GitHub issue link + opt-in problem list (`report.py`). Version: `service/version.py`. Routes: `api/routes_updates.py`. UI: `components/UpdatesCard.tsx`, `components/ErrorReport.tsx`, `api/updates.ts`. Release: `tools/sign_release.py`, `tools/release.ps1`. |
-| `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `PIP.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
+| `host/service/access/` | Connected apps (ADR-042): keys + permissions + pairing codes (`apps.py`), one ASGI guard for every route (`guard.py`: local Host/Origin checks, key scopes, other machines key-only), the HTTPS home-network listener with a name-constrained local CA (`lan.py`, port 18424), signed webhooks (`webhooks.py`). Routes: `api/routes_apps.py`. MCP server: `mcp_server.py` (tools call the REST API; `/mcp` + stdio via `mcp_stdio.py` / `Pipsphere.exe --mcp` / `tools/pip_mcp.py`). Guide for app builders: `docs/API.md`. |
 | `host/service/capture/` | Recording without the board (ADR-043): `pc.py` (any Windows mic + WASAPI loopback; on a Mac CoreAudio mics + a BlackHole-type loopback device, ADR-060; wall-clock mixer, `<id>.tracks.raw` keeps room and call apart for speaker detection), `stream.py` (phones/apps over `WS /ws/record`: PCM16 or WebM/Ogg/MP4 via PyAV). Routes: `api/routes_recording.py`. Phone page: `host/phone/` (served at `/phone`). Wi-Fi pairing client: `device/pair.py` (ADR-045). |
 | `host/service/notes/` | Notes (ADR-054): Markdown is the source of truth (`notes.body_md`); `markdown.py` parses/writes blocks (headings, lists with indents, to-dos, quotes, callouts `> [!tone]`, dividers, code, toggles), `[[links]]` and `[@mentions](pip:task/<id>)`; `store.py` (folders, nested pages, favourites, recently viewed, backlinks via `note_links`, rename rewrites links, mentions -> `item_links`, FTS5 search); `tagging.py` (tag suggestions, offered not applied); `voice.py` (voice notes: local AI tidy part by part + faithfulness check, rules fallback, never Kimi); `recording.py` (NOTE streams to disk with no limit, 2-minute transcription pieces, crash recovery; started from the app by LISTEN activity 7 + stopped by RECORD_STOP, firmware 1.13+; `import_file` = an uploaded audio file (`POST /notes/import`, raw body) the same way, plus a local-AI summary on top, `voice.py` `summarize` + `summary_ok`). Routes in `api/routes_desk.py`; UI `views/NotesView.tsx` + `components/notes/` (own block editor) + `api/notes.ts`; E2E `tools/e2e_notes.py`. |
 | `host/service/daily/` | The spoken day summary (ADR-050): facts + script + answer rules (`summary.py`, no AI), the session that reads it on PIP or the PC and asks about each of today's meeting action items (`session.py`), PC speaker/microphone (`pc_audio.py`). Routes: `api/routes_daily.py`. Optional Kokoro-82M voice: `speech/kokoro.py` (voices named `kokoro:<name>`, CPU only; prefs `speech_voice` = PIP's voice for everything it says). Speech must not slow the local AI: `speech/light.py`. |
@@ -83,7 +86,7 @@ alarms it already knows, offline event log) and reconciles idempotently when the
 | `host/service/` | FastAPI app (`main.py`), DI container (`services.py`), config (`config.py`, prefs in `data/settings.json`), `api/` routes, `state/` (manager, actions, reconcile, timer), `planner/` (Kimi, schema, local rules library), `speech/` (STT, TTS, voice pipeline), `alarms/` (scheduler, spoken wake-up audio), `calendar/`, `storage/` (SQLite + numbered migrations), `device/` (link, voice out, firmware updater), `transport/` (USB, Wi-Fi, auto, simulator), `ai_cost.py`, `weather.py`, `errors.py`. |
 | `host/desktop_ui/` | React 19 + Vite + Tailwind v4. Views: Today, Calendar (Outlook-style), Voice (brain dump), Focus, Plan (ADR-072: waiting items onto this week's days, `review/plan.py` + `/api/v1/plan`), Alarms, Device, Settings. `npm run build` → `dist/` served by the host. Design v3 (`docs/BRAND.md`, ADR-069, polished by ADR-071: bigger type, kind colours, lit keys, clickable meeting source pills on every list): 64 px rail, one `TopBar` per view with one primary, `Panel`/`PanelHeader`/`ListRow` and the controls in `components/ui/`, tokens only from `src/index.css` (no hex, no `rounded-[Npx]`, no native selects/date inputs/checkboxes), single deletes with Undo (`lib/toast.ts`), gradients only G1–G5. |
 | `tests/` | `unit/` (pytest), `unit/c/` (C tests via CTest), `integration/` (host ↔ sim over TCP), `protocol/`, `golden/rlcd/` (pixel baselines), `support/` (test doubles). |
-| `tools/` | `idf.ps1` (ESP-IDF env), `flash_board.py`, `capture_rlcd.py`, `verify_rlcd.py` (pixel/layout gate), `verify_desktop_ui.py` (Playwright E2E, 15 views), `e2e_stack.py`, `check_guardrails.py`, `generate_fonts.py`, `act_sheet.py`, `pip_tray.pyw` (the desktop app from the repo), `install_windows.ps1` ("PIP Companion (dev)" shortcuts), `build_exe.ps1` + `pip.spec` + `installer/pip.iss` + `smoke_exe.py` (packaged app, ADR-034), `zcc.cmd` + `host-toolchain.cmake` (zig cc for host C builds). |
+| `tools/` | `idf.ps1` (ESP-IDF env), `flash_board.py`, `capture_rlcd.py`, `verify_rlcd.py` (pixel/layout gate), `verify_desktop_ui.py` (Playwright E2E, 15 views), `e2e_stack.py`, `check_guardrails.py`, `generate_fonts.py`, `act_sheet.py`, `pip_tray.pyw` (the desktop app from the repo), `install_windows.ps1` ("Pipsphere (dev)" shortcuts), `build_exe.ps1` + `pip.spec` + `installer/pip.iss` + `smoke_exe.py` (packaged app, ADR-034), `zcc.cmd` + `host-toolchain.cmake` (zig cc for host C builds). |
 | `data/` (gitignored) | `pip.db`, `settings.json` (prefs), `logs/pip.log`, `logs/errors.log`, `voices/` (Piper `.onnx`), `alarm_audio/` (pre-rendered wake-up speech), `firmware/upload.bin`. |
 | `artifacts/` | Rendered screens (`rlcd/raw`), hardware captures (`rlcd/hardware`), previews, act contact sheets (`rlcd_acts/sheet_*.png`), desktop E2E screenshots. |
 
@@ -225,7 +228,7 @@ on 20 ms idle with a partial frame.
 
 - **Startup:** `service/desktop.py` - the desktop app: host service in-process, WebView2 window (closing hides it),
   tray (Open / Start with Windows / Quit), one instance per port (named mutex; a second start shows the window),
-  `POST /app/restart`. Runs as **PIP.exe** (packaged) or `tools/pip_tray.pyw` (repo); `python -m uvicorn` via
+  `POST /app/restart`. Runs as **Pipsphere.exe** (packaged) or `tools/pip_tray.pyw` (repo); `python -m uvicorn` via
   `service.main:create_app` for a console. Port 18421.
 - **Files** (`service/paths.py`, ADR-034): bundled resources (UI, migrations, icon, firmware image) vs user data.
   User data = `data/` from the repo, `%LOCALAPPDATA%\PIP` when packaged, `PIP_DATA_DIR` overrides. Never build a
@@ -320,11 +323,11 @@ cd host/desktop_ui; npx tsc --noEmit -p tsconfig.app.json; npx eslint src; npm r
 .\tools\idf.ps1 build
 ```
 
-**Packaged app (PIP.exe + installer, ADR-034):** bump `version` in `host/pyproject.toml`, then
+**Packaged app (Pipsphere.exe + installer, ADR-034):** bump `version` in `host/pyproject.toml`, then
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1   # UI -> PyInstaller -> smoke test -> Inno Setup
 ```
-Output: `build/app/dist/PIP/` (~350 MB) and `build/app/PIP-Setup-<version>.exe` (~110 MB). Rebuild after building new
+Output: `build/app/dist/Pipsphere/` (~350 MB) and `build/app/Pipsphere-Setup-<version>.exe` (~110 MB). Rebuild after building new
 firmware (the image is bundled for the updater). `tools/smoke_exe.py <exe> --gpu` also checks CUDA with the add-on.
 Runtime dependencies belong in `host/requirements-runtime.txt` (what gets bundled); a new lazily imported module
 or data file may need an entry in `tools/pip.spec`. Install over the old version to update; data is kept.
@@ -333,20 +336,21 @@ or data file may need an entry in `tools/pip.spec`. Install over the old version
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\release.ps1 -NotesFile notes.md   # build, sign, DRAFT release (gh)
 ```
+The manifest points at a second copy named `PIP-Setup-<version>.exe`, the only name 1.4 accepts (ADR-077); upload both.
 It never publishes or pushes: review the draft on GitHub, then publish it with the `gh release edit` line it prints
 (only then do installed copies see it). `-DryRun` builds and signs without touching GitHub. The signing key lives in
 the OS credential store (`tools/sign_release.py new-key`, service `pip-release`) or `PIP_RELEASE_KEY`; never in the
 repository. Back it up once with `sign_release.py backup-key <file>` and keep the file offline. Mac: add the `.dmg`
 with `sign_release.py sign --merge PIP-update.json --asset macos=build/app/PIP-<version>.dmg` and re-upload the manifest.
 
-**macOS app (PIP.app + .dmg, ADR-060):** on a Mac with `.venv` on Python 3.11+ and Node.js 20.19+:
+**macOS app (Pipsphere.app + .dmg, ADR-060):** on a Mac with `.venv` on Python 3.11+ and Node.js 20.19+:
 ```bash
-tools/build_mac.sh          # UI -> PyInstaller (same pip.spec) -> sign -> smoke test -> build/app/PIP-<version>.dmg
+tools/build_mac.sh          # UI -> PyInstaller (same pip.spec) -> sign -> smoke test -> build/app/Pipsphere-<version>.dmg
 tools/build_mac.sh --release   # refuses to finish without Developer ID signing + notarization (a published .dmg)
 .venv/bin/python tools/pip_tray.pyw   # or run it from the repository (window + menu bar icon)
 ```
-Output: `build/app/dist/PIP.app` (~230 MB) and the `.dmg` (~100 MB). Data: `~/Library/Application Support/PIP`.
-The `.dmg` name is the one the updater's manifest expects for `macos` (`PIP-<version>.dmg`, ADR-056; Intel builds
+Output: `build/app/dist/Pipsphere.app` (~230 MB) and the `.dmg` (~100 MB). Data: `~/Library/Application Support/PIP`.
+The script also leaves a copy named `PIP-<version>.dmg`: 1.4's updater accepts only that name (ADR-077; Intel builds
 get `-x86_64` and are not release assets). Signing (ADR-060 part 2): `PIP_SIGN_IDENTITY` = the *Developer ID
 Application* certificate → every Mach-O file, then the app, signed inside-out with the hardened runtime and
 `tools/macos/entitlements.plist`; `PIP_NOTARY_PROFILE` (or `PIP_NOTARY_KEY`/`_KEY_ID`/`_ISSUER` in CI) → the `.dmg`
@@ -359,7 +363,7 @@ A `host/desktop_ui/node_modules` installed on Windows (e.g. a copied folder) lac
 
 **Updating firmware on the board:** bump the version (rule 7), build, then either
 - app: Device → Firmware → *Update PIP* (or `POST /api/v1/firmware/update {"source":"build"}`), ~25 s over USB; or
-- USB flash (partition/bootloader changes, recovery): stop the tray app (packaged: `Stop-Process -Name PIP`; repo:
+- USB flash (partition/bootloader changes, recovery): stop the tray app (packaged: `Stop-Process -Name Pipsphere`; repo:
   `Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | ? CommandLine -match pip_tray | % { Stop-Process -Id $_.ProcessId }`),
   `$env:PIP_ALLOW_AUTO_FLASH="1"; .venv\Scripts\python tools\flash_board.py; Remove-Item Env:PIP_ALLOW_AUTO_FLASH`,
   then relaunch: `Start-Process .venv\Scripts\pythonw.exe -ArgumentList '"tools\pip_tray.pyw"','--background'`.
@@ -549,6 +553,10 @@ framebuffer capture looks right, `dropped_audio_chunks` stays 0 after `/speech/s
   worker indexing, series/neighbours/replaced items, scope, series context, change log through the check, vault
   hubs). **Not yet on real meetings:** the 0.45 cosine floor with the real `nomic-embed-text`, how often word overlap
   marks a decision as replaced wrongly, and whether the small model reports discussed-only changes.
+- 1.5.0 (ADR-077): the app is called Pipsphere everywhere, generic prompts, no built-in short forms, the computer's own time zone,
+  calendars by private link (`calendar_sync/link.py`, `ics.py` `expand()`), a 4-screen setup, the board opt-in, PolyForm Noncommercial
+  licence. Unit tests, desktop E2E, packaged Windows build. **Not yet:** a real Google/Outlook link, an update from an installed 1.4
+  (shortcut + `PIP.exe` carry-over), the renamed Mac build.
 - Ask quality (ADR-075): 27 of 56 private questions fully right before, 41 after, ~13 s each; some answers are still incomplete or wrong. `tools/eval_ask.py` needs the private `data/eval/questions.json` and a copy of
   the database; never commit either.
 - Meeting folders (ADR-076): unit tests (nothing of another folder reaches the model) and the desktop E2E.

@@ -159,7 +159,7 @@ def script(facts: dict[str, Any], ask: bool = True) -> list[str]:
         if t["steps_done"]:
             day += f" You ticked off {_plural(t['steps_done'], 'step')} along the way."
     else:
-        day = "Nothing was planned on PIP for today."
+        day = "Nothing was planned for today."
     parts.append(f"Here's your day, {facts['weekday']}. {day}")
     rem_open = [r for r in t["reminders"] if not r["done"]]
     extra = []

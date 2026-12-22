@@ -76,15 +76,15 @@ class AccessGuard:
             keys = self.keys()
             app_key = keys.verify(key, (scope.get("client") or ("",))[0]) if keys else None
             if app_key is None:
-                await self._deny(scope, receive, send, 401, "This access key isn't valid (it may have been removed in PIP).")
+                await self._deny(scope, receive, send, 401, "This access key isn't valid (it may have been removed in Pipsphere).")
                 return
             need = required_scope(method, path)
             if need is None and not path.startswith(OPEN_REMOTE):
-                await self._deny(scope, receive, send, 403, "Connected apps can't use this part of PIP.")
+                await self._deny(scope, receive, send, 403, "Connected apps can't use this part of Pipsphere.")
                 return
             if need and not app_key.allows(need):
                 await self._deny(scope, receive, send, 403,
-                                 f"This app needs the '{need}' permission (PIP > Settings > Connections).")
+                                 f"This app needs the '{need}' permission (Pipsphere > Settings > Connections).")
                 return
             scope["state"]["app_key"] = app_key
         elif local:
@@ -104,7 +104,7 @@ class AccessGuard:
             return
         elif not path.startswith(OPEN_REMOTE) or path.startswith("/api/v1/pair/"):
             await self._deny(scope, receive, send, 401,
-                             "An access key is needed. Pair this app or phone in PIP > Settings > Connections.")
+                             "An access key is needed. Pair this app or phone in Pipsphere > Settings > Connections.")
             return
         await self.app(scope, receive, send)
 

@@ -59,6 +59,12 @@ def test_a_good_manifest_verifies_with_every_platform() -> None:
     assert set(rel.assets) == {"windows-x64", "macos"}
     assert rel.asset("windows-x64").sha256 == hashlib.sha256(SETUP).hexdigest()  # type: ignore[union-attr]
     assert rel.public("macos")["installer"] == "PIP-1.4.0.dmg"
+    new = signed()  # the names since 1.5 (ADR-077); a third name is refused
+    new["assets"]["windows-x64"].update(name="Pipsphere-Setup-1.4.0.exe", url=REPO + "Pipsphere-Setup-1.4.0.exe")
+    assert verify_manifest(sign_manifest(new, k), keys).public("windows-x64")["installer"] == "Pipsphere-Setup-1.4.0.exe"
+    new["assets"]["windows-x64"].update(name="Other-Setup-1.4.0.exe", url=REPO + "Other-Setup-1.4.0.exe")
+    with pytest.raises(ManifestError, match="name or address"):
+        verify_manifest(sign_manifest(new, k), keys)
 
 
 def test_a_manifest_signed_by_another_key_is_refused() -> None:
@@ -314,10 +320,11 @@ def test_after_the_update_pip_says_so_and_cleans_up(tmp_path, keys) -> None:  # 
     upd = tmp_path / "updates"
     upd.mkdir()
     (upd / "PIP-Setup-1.4.0.exe").write_bytes(b"x")
+    (upd / "Pipsphere-Setup-1.4.0.exe").write_bytes(b"x")
     (upd / "pending.json").write_text(json.dumps({"from": "1.3.0", "to": "1.3.0", "at": 1}))
     e = Env(tmp_path, None, trusted)  # current is 1.3.0, the same as "to": the update went in
     assert e.up.just_updated == {"from": "1.3.0", "to": "1.3.0"}
-    assert not (upd / "pending.json").exists() and not (upd / "PIP-Setup-1.4.0.exe").exists()
+    assert not list(upd.iterdir())
 
 
 def test_prefs_default_to_check_on_and_install_off(tmp_path, keys) -> None:  # type: ignore[no-untyped-def]
@@ -333,7 +340,7 @@ def test_platform_installers_build_their_commands(tmp_path) -> None:  # type: ig
     win = WindowsInstaller(tmp_path / "update.log").command(Path("C:/x/PIP-Setup-1.4.0.exe"), show_window=False)
     assert win[1:5] == ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]
     assert "/update=1" in win and "/relaunch=background" in win
-    mac = MacInstaller(tmp_path / "update.log", app_bundle=Path("/Applications/PIP.app")).script(
+    mac = MacInstaller(tmp_path / "update.log", app_bundle=Path("/Applications/Pipsphere.app")).script(
         Path("/tmp/PIP-1.4.0.dmg"), show_window=True)
     assert "codesign --verify --deep --strict" in mac and "spctl --assess" in mac and "hdiutil attach" in mac
-    assert "open /Applications/PIP.app --args --updated" in mac
+    assert "open /Applications/Pipsphere.app --args --updated" in mac

@@ -13,6 +13,7 @@ import { TableBlock } from "./TableBlock";
 import type { Insert } from "./Toolbar";
 import { type Block, COMMANDS, type ItemKind, type Kind, LIST_KINDS, MAX_INDENT, SOLID_KINDS, blank, filterCommands, fromText,
   isItem, move, numberOf, shortcut, toMarkdown, trigger, turnInto, wrap } from "./blocks";
+import { MOD } from "../../lib/platform";
 
 /** What the toolbar asks of the editor: put a block where the user is. */
 export type EditorHandle = { insert: (k: Insert) => void; addImages: (files: File[]) => void };
@@ -370,7 +371,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       if (!sel) return;
       await navigator.clipboard.writeText(sel);
       if (what === "cut") { patch(b.id, { body: ta.value.slice(0, ta.selectionStart) + ta.value.slice(ta.selectionEnd) }); focusAt(b.id, ta.selectionStart); }
-    } catch { setCopied("The clipboard is blocked here. Use Ctrl+C / Ctrl+V."); }
+    } catch { setCopied(`The clipboard is blocked here. Use ${MOD}+C / ${MOD}+V.`); }
   };
 
   // ---- the three menus: / (block kinds), [[ (pages), @ (tasks and reminders) ------------------------------------
@@ -793,7 +794,7 @@ export function BlockEditor({ blocks, onChange, pages, pageId, onOpenPage, onMen
       {ctx && (
         <div role="menu" aria-label="Edit" style={{ left: ctx.x, top: ctx.y }} onMouseDown={(e) => e.stopPropagation()}
           className="fixed z-50 w-44 rounded-control bg-surface p-1 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.16))]">
-          {([["cut", "Cut", "Ctrl+X"], ["copy", "Copy", "Ctrl+C"], ["paste", "Paste", "Ctrl+V"], ["all", "Select all", "Ctrl+A"]] as const).map(([k, label, hint]) => (
+          {([["cut", "Cut", `${MOD}+X`], ["copy", "Copy", `${MOD}+C`], ["paste", "Paste", `${MOD}+V`], ["all", "Select all", `${MOD}+A`]] as const).map(([k, label, hint]) => (
             <button key={k} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => void ctxAction(k)}
               className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left text-xs text-ink hover:bg-paper-2">
               {label}<span className="text-xs text-muted">{hint}</span></button>))}

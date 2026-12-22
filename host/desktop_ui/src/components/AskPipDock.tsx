@@ -18,10 +18,10 @@ export function AskPipPanel({ onClose }: { onClose: () => void }) {
   const [saved, setSaved] = useState<string | null>(null);
   const today = loc.pathname === "/";
   return (
-    <section role="dialog" aria-label="Ask PIP" aria-modal="false"
+    <section role="dialog" aria-label="Ask Pipsphere" aria-modal="false"
       className="flex w-[380px] shrink-0 flex-col border-l border-line bg-surface">
       <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-3">
-        <h2 className="panel-title flex-1">Ask PIP</h2>
+        <h2 className="panel-title flex-1">Ask Pipsphere</h2>
         {!today && saved && <Button size="sm" variant="ghost" onClick={() => { onClose(); nav(`/chat/${encodeURIComponent(saved)}`); }}>
           <ExternalLink size={15} aria-hidden />Open as page</Button>}
         {!today && <Button size="sm" variant="ghost" onClick={() => { setRound((r) => r + 1); setSaved(null); }}>New chat</Button>}

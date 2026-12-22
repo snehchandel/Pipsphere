@@ -164,7 +164,7 @@ def pair(body: PairIn, req: Request) -> dict[str, Any]:
     except PermissionError as e:
         raise HTTPException(429, str(e)) from e
     if got is None:
-        raise HTTPException(401, "That code isn't valid or has expired. Make a new one in PIP > Settings > Connections.")
+        raise HTTPException(401, "That code isn't valid or has expired. Make a new one in Pipsphere > Settings > Connections.")
     app, key = got
     lan = svc(req).lan.status()
     return {"key": key, "app": app, "api": "/api/v1", "version": API_VERSION,
@@ -210,7 +210,7 @@ def ca_certificate(req: Request) -> Response:
     s = svc(req)
     s.lan.ca.ensure(s.lan.status()["addresses"])
     return Response(s.lan.ca.ca_crt.read_bytes(), media_type="application/x-x509-ca-cert",
-                    headers={"Content-Disposition": 'attachment; filename="PIP-this-PC.crt"'})
+                    headers={"Content-Disposition": 'attachment; filename="Pipsphere-this-computer.crt"'})
 
 
 @router.get("/apps/qr.svg", include_in_schema=False)

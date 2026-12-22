@@ -116,7 +116,7 @@ def kokoro_download(req: Request) -> dict[str, Any]:
 
 
 @router.get("/speech/sample.wav")
-def sample(req: Request, voice: str = "", text: str = "Hi, I'm PIP. Here's how your day went.") -> Response:
+def sample(req: Request, voice: str = "", text: str = "Hi, I'm Pipsphere. Here's how your day went.") -> Response:
     """Hear a voice before choosing it (any engine), at its own sample rate. "" = PIP's voice."""
     import io
     import wave

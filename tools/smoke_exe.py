@@ -1,9 +1,9 @@
-"""Smoke test of the packaged app (ADR-034): starts the built PIP.exe on a spare port with a throw-away data folder
+"""Smoke test of the packaged app (ADR-034): starts the built Pipsphere.exe on a spare port with a throw-away data folder
 and checks that it really runs on its own - service, companion UI, Piper speech, Whisper, bundled firmware, the
 single-instance guard - and that no test doubles or CUDA DLLs were bundled.
 
-  python tools/smoke_exe.py build/app/dist/PIP/PIP.exe [--skip-stt] [--gpu]
-  python tools/smoke_exe.py build/app/dist/PIP.app/Contents/MacOS/PIP [--skip-stt]      (macOS)
+  python tools/smoke_exe.py build/app/dist/Pipsphere/Pipsphere.exe [--skip-stt] [--gpu]
+  python tools/smoke_exe.py build/app/dist/Pipsphere.app/Contents/MacOS/Pipsphere [--skip-stt]      (macOS)
 Run by tools/build_exe.ps1 / tools/build_mac.sh after every build. Never touches the real data folder, keyring or the board.
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ def wait(pred, timeout: float, step: float = 0.5) -> bool:  # type: ignore[no-un
 
 
 def internal_dir(exe: Path) -> Path:
-    """The bundle folder (sys._MEIPASS): _internal/ next to PIP.exe, Contents/Frameworks in PIP.app."""
+    """The bundle folder (sys._MEIPASS): _internal/ next to Pipsphere.exe, Contents/Frameworks in Pipsphere.app."""
     return exe.parent.parent / "Frameworks" if exe.parent.name == "MacOS" else exe.parent / "_internal"
 
 
@@ -104,7 +104,7 @@ def main() -> int:
         s = httpx.get(URL + "/api/v1/settings", timeout=5).json()
         check("stt" in s and "tts" in s, f"settings API (tts: {s.get('tts')})")
         if voices:
-            w = httpx.get(URL + "/api/v1/speech/say.wav", params={"text": "PIP is packaged."}, timeout=60)
+            w = httpx.get(URL + "/api/v1/speech/say.wav", params={"text": "Pipsphere is packaged."}, timeout=60)
             check(w.status_code == 200 and w.content[:4] == b"RIFF" and len(w.content) > 20_000,
                   f"Piper speaks ({len(w.content) // 1000} KB WAV)")
         fw = httpx.get(URL + "/api/v1/firmware", timeout=5)
@@ -112,7 +112,7 @@ def main() -> int:
         check(fw.status_code == 200 and (bool(fw.json()["available"]) or not bundled),
               f"firmware updater offers the bundled image ({str(fw.json()['available'])[:90]})")
         ph = httpx.get(URL + "/phone/", timeout=5)
-        check(ph.status_code == 200 and "PIP on your phone" in ph.text, "phone page served (ADR-043)")
+        check(ph.status_code == 200 and "Pipsphere on your phone" in ph.text, "phone page served (ADR-043)")
         mcp = httpx.post(URL + "/mcp", timeout=10, headers={"accept": "application/json, text/event-stream"},
                          json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
         tools = {t["name"] for t in mcp.json().get("result", {}).get("tools", [])} if mcp.status_code == 200 else set()
@@ -132,7 +132,7 @@ def main() -> int:
                 stt = httpx.get(URL + "/api/v1/settings", timeout=5).json()["stt"]
                 check("cuda" in stt, f"Whisper runs on the GPU with the add-on ({stt})")
         second = subprocess.run([str(exe), "--background"], check=False, env=env, timeout=30)
-        check(second.returncode == 0 and proc.poll() is None, "second start hands over to the running PIP")
+        check(second.returncode == 0 and proc.poll() is None, "second start hands over to the running app")
         check((data / "pip.db").exists() and (data / "logs" / "pip.log").exists(), "data + logs in the data folder")
         check(proc.poll() is None, "still running")
     finally:

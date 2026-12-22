@@ -1,13 +1,13 @@
-# PIP API: connect your own app
+# Pipsphere API: connect your own app
 
-PIP runs on your Windows PC and keeps everything there: meetings (audio, transcripts, speakers, summaries,
+Pipsphere runs on your computer (Windows or Mac) and keeps everything there: meetings (audio, transcripts, speakers, summaries,
 action items), tasks, the calendar, reminders and alarms. Anything you build, such as an iPhone or Android app,
 a script or an AI assistant, can use it through this API. You don't need a cloud account: your app talks straight
 to your own PC.
 
 - **On the same PC:** `http://127.0.0.1:18421/api/v1/...`
 - **From a phone or another computer at home:** `https://<your PC>:18424/api/v1/...` (turn on
-  *Settings > Connections > Reachable on my home network*; the page lists the addresses)
+  *Settings > Apps & phones > Reachable on my home network*; the page lists the addresses)
 - **From anywhere:** the same through Tailscale (`tailscale serve`) or another tunnel you trust
 
 Interactive reference (every route, try-it-out): `http://127.0.0.1:18421/api/docs`.
@@ -16,7 +16,7 @@ Interactive reference (every route, try-it-out): `http://127.0.0.1:18421/api/doc
 
 ## 1. Get a key (pairing)
 
-1. In PIP: **Settings > Connections > Your own app** (on another device). PIP shows a code such as `K7QM-2XRA` (valid 10 minutes, one use).
+1. In Pipsphere: **Settings > Apps & phones > Your own app** (on another device). Pipsphere shows a code such as `K7QM-2XRA` (valid 10 minutes, one use).
 2. Your app sends it:
 
 ```http
@@ -33,11 +33,11 @@ Content-Type: application/json
 
    The reply also has `"addresses": {"name": "desktop-ab12.local", "port": 18424, "ips": [...], "urls": [...]}`.
    **Keep all of them.** Home routers often give the PC a new IP after a restart; the `.local` name stays the same, so
-   try the address that worked last, then the `.local` name, then the others. PIP's certificate covers the name too.
+   try the address that worked last, then the `.local` name, then the others. Pipsphere's certificate covers the name too.
 3. Store the key safely (Keychain on iOS, Keystore on Android). Send it on every call:
    `Authorization: Bearer pip_3n8...`. On WebSockets, where browsers can't set headers, use `?key=pip_3n8...`.
 
-You can also make a key directly in *Settings > Connections > Your own app* (on this PC) and paste it into your app. The user can change an
+You can also make a key directly in *Settings > Apps & phones > Your own app* (on this PC) and paste it into your app. The user can change an
 app's permissions or remove it at any time, and a removed key gets `401` from then on.
 
 ### Permissions
@@ -58,12 +58,12 @@ needs gets `403` with the scope's name in `detail`.
 
 ### HTTPS from another device
 
-The home-network address uses a certificate made by PIP's own small certificate authority. The authority is
+The home-network address uses a certificate made by Pipsphere's own small certificate authority. The authority is
 limited to private addresses and `.local` names, so it can't vouch for any web site. To trust it:
 - **Your own app:** pin it. Download `https://<PC>:18424/phone/pip-ca.crt` once while pairing and trust only that
   CA for this host. Or let the user install it as below.
 - **iPhone:** open `/phone/pip-ca.crt` in Safari → *Settings > Profile Downloaded > Install*, then
-  *Settings > General > About > Certificate Trust Settings* → turn on "PIP on …".
+  *Settings > General > About > Certificate Trust Settings* → turn on "Pipsphere on …".
 - **Android:** *Settings > Security > Encryption & credentials > Install a certificate > CA certificate*.
 
 ---
@@ -108,8 +108,8 @@ curl -k -H "Authorization: Bearer $PIP_KEY" --data-binary @call.m4a \
 
 | Call | What it does |
 |---|---|
-| `GET /recording/sources` | microphones on the PC, "this PC's sound", whether PIP or a phone is recording |
-| `PUT /recording/default-mic` | the app's default microphone `{"mic": "pip"}` (PIP when connected, else the PC's default) or a microphone id; `/recording/sources` returns it as `default_mic` and what it means now as `default_now` |
+| `GET /recording/sources` | microphones on the PC, "this PC's sound", whether Pipsphere or a phone is recording |
+| `PUT /recording/default-mic` | the app's default microphone `{"mic": "pip"}` (Pipsphere when connected, else the PC's default) or a microphone id; `/recording/sources` returns it as `default_mic` and what it means now as `default_now` |
 | `POST /recording/start` `{"mic": null, "system_audio": true, "title": ""}` | record on the PC (mic = you, PC sound = the call, on separate tracks) |
 | `POST /recording/pause`, `/recording/resume`, `/recording/stop` | control it |
 | `GET /recording` | what is recording now, elapsed time, input levels |
@@ -122,9 +122,9 @@ Open `wss://<PC>:18424/ws/record?key=pip_…`, then:
 1. Send a JSON text message: `{"type": "start", "title": "Lunch with Sam", "format": "pcm16", "rate": 16000}`.
    `format` is `pcm16` (raw little-endian mono) or `webm` / `ogg` / `mp4` (what `MediaRecorder` or
    `AVAudioRecorder` produce: send the chunks in order).
-2. PIP answers `{"type": "started", "meeting_id": "m_…"}`.
+2. Pipsphere answers `{"type": "started", "meeting_id": "m_…"}`.
 3. Send audio as binary messages. 20–500 ms per message for PCM, or each encoder chunk as it comes.
-4. `{"type": "pause"}` / `{"type": "resume"}` as needed. To finish: `{"type": "stop"}`. PIP replies
+4. `{"type": "pause"}` / `{"type": "resume"}` as needed. To finish: `{"type": "stop"}`. Pipsphere replies
    `{"type": "stopped", "meeting_id": …}`, and the meeting is transcribed and summarised.
 
 If the connection drops, open it again and send `{"type": "resume_meeting", "meeting_id": "m_…"}`. The audio
@@ -136,12 +136,12 @@ transcribed.
 ## 4. Live updates
 
 - **WebSocket** `WS /ws/events?key=…` (scope `events`): `{"event": "meeting_updated", "data": {"id", "status",
-  "progress", "summary_status"}}` and the rest of PIP's events.
+  "progress", "summary_status"}}` and the rest of Pipsphere's events.
 - **Webhooks** for a server of yours: `POST /me/webhooks {"url": "https://…", "events": ["meeting.summarized"]}`.
   The reply holds a `secret`, shown once. Events: `recording.started`, `recording.stopped`, `meeting.transcribed`,
   `meeting.summarized`, `meeting.failed`, `meeting.deleted`. Each delivery is a JSON POST
   `{"event", "delivery", "at", "data": {"meeting_id"}}` with `X-PIP-Signature: sha256=<HMAC-SHA256(body, secret)>`.
-  Check it, then fetch the meeting with your key. PIP tries three times (0 s, 5 s, 30 s).
+  Check it, then fetch the meeting with your key. Pipsphere tries three times (0 s, 5 s, 30 s).
   `GET /me/webhooks` lists yours with the last status, and `DELETE /me/webhooks/{id}` removes one.
 
 ---
@@ -155,14 +155,14 @@ transcribed.
 
 ## 6. MCP (AI assistants)
 
-PIP is also an MCP server, with tools such as `list_meetings`, `get_meeting`, `search_meetings`, `ask_meetings`,
+Pipsphere is also an MCP server, with tools such as `list_meetings`, `get_meeting`, `search_meetings`, `ask_meetings`,
 `list_action_items`, `update_action_item`, `list_summary_templates`, `summarize_meeting`, `import_audio`,
 `recording_sources`, `start_recording`, `pause_recording`, `stop_recording`, `get_today` and `plan_brain_dump`.
 
 - **HTTP:** `http://127.0.0.1:18421/mcp`. Claude Code: `claude mcp add --transport http pip http://127.0.0.1:18421/mcp`.
   From another device use the home-network address with `Authorization: Bearer pip_…`.
-- **stdio** (Claude Desktop and other clients that start a command): *Settings > Connections > An AI assistant*
-  copies the exact config. It runs `PIP.exe --mcp`, or `python tools/pip_mcp.py` from the repository.
+- **stdio** (Claude Desktop and other clients that start a command): *Settings > Apps & phones > An AI assistant*
+  copies the exact config. It runs `Pipsphere.exe --mcp`, or `python tools/pip_mcp.py` from the repository.
   Set `PIP_MCP_KEY` in that config to limit the assistant to one app's permissions.
 
 ---

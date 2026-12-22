@@ -1,6 +1,6 @@
-# Creates "PIP Companion (dev)" shortcuts on the Desktop and in the Start menu that run PIP from this repository.
-# For the packaged app use the installer instead (tools\build_exe.ps1 -> build\app\PIP-Setup-<version>.exe), which
-# owns the plain "PIP Companion" shortcut names.
+# Creates "Pipsphere (dev)" shortcuts on the Desktop and in the Start menu that run Pipsphere from this repository.
+# For the packaged app use the installer instead (tools\build_exe.ps1 -> build\app\Pipsphere-Setup-<version>.exe), which
+# owns the plain "Pipsphere" shortcut names.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools\install_windows.ps1
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")
@@ -17,7 +17,7 @@ foreach ($folder in @([Environment]::GetFolderPath("Desktop"), [Environment]::Ge
     # older versions of this script used the plain name: remove those (only if they point at this venv)
     $old = Join-Path $folder "PIP Companion.lnk"
     if ((Test-Path $old) -and ($shell.CreateShortcut($old).TargetPath -eq $pythonw)) { Remove-Item $old; Write-Host "removed $old" }
-    $lnk = Join-Path $folder "PIP Companion (dev).lnk"
+    $lnk = Join-Path $folder "Pipsphere (dev).lnk"
     $s = $shell.CreateShortcut($lnk)
     $s.TargetPath = $pythonw
     $s.Arguments = "`"$tray`""
@@ -27,4 +27,4 @@ foreach ($folder in @([Environment]::GetFolderPath("Desktop"), [Environment]::Ge
     $s.Save()
     Write-Host "created $lnk"
 }
-Write-Host "Done. Open 'PIP Companion (dev)' from the Desktop or Start menu. Right-click the tray icon for 'Start with Windows'."
+Write-Host "Done. Open 'Pipsphere (dev)' from the Desktop or Start menu. Right-click the tray icon for 'Start with Windows'."

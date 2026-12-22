@@ -1,4 +1,4 @@
-"""The chat list under Recent (service/chats.py): Ask PIP conversations and day readouts in one place on the PC."""
+"""The chat list under Recent (service/chats.py): Ask Pipsphere conversations and day readouts in one place on the PC."""
 from __future__ import annotations
 
 import json

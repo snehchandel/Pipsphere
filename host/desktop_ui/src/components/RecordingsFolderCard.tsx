@@ -6,6 +6,7 @@ import type { MeetingSettings } from "../api/types";
 import { Button } from "./ui/button";
 import { Card, CardTitle, Input, Label } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
+import { FILES } from "../lib/platform";
 
 /* Settings > Meetings: where meeting recordings are kept (a bigger drive, a synced folder...). New recordings go
    there; the ones already made can move along. */
@@ -34,7 +35,7 @@ export function RecordingsFolderCard() {
           const r = await run(() => api.pickFolder(path));
           if (r?.path) setPath(r.path);
         }}>Choose…</Button>}
-        <Button variant="ghost" onClick={() => void run(() => api.openFolder())} title="Show it in Explorer"><FolderOpen size={16} aria-hidden /> Open</Button>
+        <Button variant="ghost" onClick={() => void run(() => api.openFolder())} title={`Show it in ${FILES}`}><FolderOpen size={16} aria-hidden /> Open</Button>
       </div>
       <label className="mt-2 flex items-center gap-2 text-sm">
         <Checkbox label="Also move the recordings I already have" checked={move} onChange={(checked: boolean) => setMove(checked)} />
@@ -44,7 +45,7 @@ export function RecordingsFolderCard() {
         {m.recordings_dir_custom && <Button onClick={() => void save("")}>Back to the default folder</Button>}
       </div>
       {note && <p role="status" className="mt-2 text-sm text-ok">{note}</p>}
-      {!m.recordings_dir_custom && <p className="mt-2 text-xs text-muted">Default: inside PIP's data folder.</p>}
+      {!m.recordings_dir_custom && <p className="mt-2 text-xs text-muted">Default: inside Pipsphere's data folder.</p>}
     </Card>
   );
 }

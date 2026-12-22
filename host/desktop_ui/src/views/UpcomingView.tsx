@@ -379,7 +379,7 @@ export default function UpcomingView() {
           <PipMark size={40} />
           <h2 className="text-lg font-semibold text-ink">A clear road ahead</h2>
           <p className="max-w-md text-sm text-ink-2">Nothing is planned for the next {DAYS} days. Add one small thing, or empty
-            your head into a brain dump and PIP sorts it.</p>
+            your head into a brain dump and Pipsphere sorts it.</p>
           <Button size="sm" variant="ghost" onClick={() => nav("/voice")}>Brain dump</Button>
           {adding && <div className="mt-2 w-full max-w-xl text-left"><QuickAdd day={adding} today={today}
             onClose={() => setAdding(null)} onAdded={(t) => say(`Added “${t}” to today`)} /></div>}

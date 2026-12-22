@@ -3,10 +3,13 @@ preferences edited from the dashboard in data/settings.json (never in .env)."""
 from __future__ import annotations
 
 import json
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from . import paths
@@ -15,10 +18,24 @@ ROOT = paths.REPO_ROOT
 DATA = paths.data_dir()
 KEYRING_SERVICE = "pip-companion"
 KEYRING_USER = "MOONSHOT_API_KEY"
+log = logging.getLogger("pip.config")
+
+
+def system_timezone() -> str:
+    """The computer's time zone as an IANA name ("Europe/Paris"); UTC when it can't be told."""
+    try:
+        import tzlocal
+
+        name = tzlocal.get_localzone_name()
+        ZoneInfo(name)
+        return str(name)
+    except Exception as e:
+        log.warning("this computer's time zone could not be read (%s) - using UTC; set PIP_TIMEZONE to choose one", e)
+        return "UTC"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=str(paths.env_file()), env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=str(paths.env_file()), env_file_encoding="utf-8", extra="ignore", validate_default=True)
 
     moonshot_api_key: str = ""
     moonshot_base_url: str = "https://api.moonshot.ai/v1"
@@ -26,7 +43,7 @@ class Settings(BaseSettings):
 
     pip_host_port: int = 18421
     pip_db_path: str = str(DATA / "pip.db")
-    pip_timezone: str = "America/Toronto"
+    pip_timezone: str = ""  # IANA name; "" = this computer's own time zone
     pip_transport: str = "auto"  # auto (USB board, re-probed) | usb | sim | none
     pip_serial_port: str = ""
     pip_sim_addr: str = "127.0.0.1:18422"
@@ -45,6 +62,18 @@ class Settings(BaseSettings):
     pip_update_url: str = ""  # signed update manifest (ADR-056); "" = the GitHub release feed (updates/manifest.py)
     pip_tutorial: bool = True  # write the Tutorial folder in Notes once (tests disable)
     pip_updates: bool = True  # look for updates in the background (tests and the E2E stack disable)
+
+    @field_validator("pip_timezone", mode="after", check_fields=True)
+    @classmethod
+    def _timezone(cls, v: str) -> str:
+        if not v.strip():
+            return system_timezone()
+        try:
+            ZoneInfo(v.strip())
+            return v.strip()
+        except Exception:
+            log.warning("PIP_TIMEZONE=%r is not a time zone name - using this computer's", v)
+            return system_timezone()
 
     # ---- API key ---------------------------------------------------------------------------
     def api_key(self) -> str:

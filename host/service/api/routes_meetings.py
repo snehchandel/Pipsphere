@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..meetings import models as model_catalog
-from ..meetings.aliases import BUILTIN as BUILTIN_ALIASES
 from ..meetings.graph import build_graph
 from ..meetings.handoff import PROMPT as SUMMARY_PROMPT
 from ..meetings.local_ai import LocalAIError
@@ -666,8 +665,6 @@ def _meeting_settings(req: Request) -> dict[str, Any]:
             "recordings_dir_custom": bool(p.get("recordings_dir")), "can_pick_folder": s.pick_folder is not None,
             "local_ai": s.local_ai.status(),
             "search": {"aliases": list(p.get("search_aliases") or []),
-                       "aliases_builtin": bool(p.get("search_aliases_builtin", True)),
-                       "builtin_groups": [" = ".join(g) for g in BUILTIN_ALIASES],
                        "vectors": s.meetings.vectors.status() if s.meetings.vectors else None},
             "obsidian": {"vault": vault, "folder": str(p.get("obsidian_folder") or DEFAULT_FOLDER),
                          "enabled": s.vault() is not None, "detected": detected_vaults()}}
@@ -692,7 +689,6 @@ class MeetingSettingsIn(BaseModel):
     move_existing: bool = False  # also move the recordings already made into the new folder
     # search (ADR-064): alias groups, one per line ("PO = purchase order"); built-in groups on/off; by meaning
     search_aliases: list[str] | None = Field(default=None, max_length=200)
-    search_aliases_builtin: bool | None = None
     search_vectors: bool | None = None
     embed_model: str | None = Field(default=None, min_length=2, max_length=80, pattern=r"^[\w.:/-]+$")
 
@@ -728,7 +724,7 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
             else:
                 s.meetings.set_recordings_dir(target)
         except OSError as e:
-            raise HTTPException(409, f"PIP can't write to that folder: {e.strerror or e}") from e
+            raise HTTPException(409, f"Pipsphere can't write to that folder: {e.strerror or e}") from e
         s.settings.save_prefs(recordings_dir=body.recordings_dir.strip())
     if body.summary_template is not None:
         if s.meetings.templates.get(body.summary_template).id != body.summary_template:
@@ -743,8 +739,6 @@ def set_meeting_settings(body: MeetingSettingsIn, req: Request) -> dict[str, Any
     if body.search_aliases is not None:
         lines = [" ".join(str(x).split())[:300] for x in body.search_aliases]
         s.settings.save_prefs(search_aliases=[x for x in lines if x])
-    if body.search_aliases_builtin is not None:
-        s.settings.save_prefs(search_aliases_builtin=body.search_aliases_builtin)
     if body.search_vectors is not None or body.embed_model is not None:
         if body.search_vectors is not None:
             s.settings.save_prefs(search_vectors=body.search_vectors)
@@ -810,7 +804,7 @@ def pull_local_model(req: Request, body: PullIn | None = None) -> dict[str, Any]
     s = svc(req)
     model = (body.model if body and body.model else s.local_ai.model).strip()
     if not s.local_ai.status()["running"]:
-        raise HTTPException(409, "Ollama is not running on this PC - install it from ollama.com first")
+        raise HTTPException(409, "Ollama is not running on this computer - install it from ollama.com first")
     use = bool(body and body.use)
 
     def done(m: str) -> None:

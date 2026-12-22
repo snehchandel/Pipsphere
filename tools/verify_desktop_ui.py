@@ -16,6 +16,7 @@ from playwright.sync_api import Page, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from e2e_stack import ROOT, Stack  # noqa: E402
 from e2e_notes import notes_editor  # noqa: E402
+from e2e_setup import setup_and_calendar  # noqa: E402
 from e2e_updates import updates_settings  # noqa: E402
 
 OUT = ROOT / "artifacts/desktop"
@@ -112,7 +113,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     assert page.get_by_role("button", name="Complete step").count() == 0  # the full controls live on Focus only
     assert page.get_by_label("Time remaining").count() == 1
     log.append("today: Now focusing card (dial with time left + Open Focus), one timer per page")
-    page.locator('button[aria-keyshortcuts="/"]').click()  # Ask PIP lives in the dock (bottom right); on Today it holds the day chat
+    page.locator('button[aria-keyshortcuts="/"]').click()  # Ask Pipsphere lives in the dock (bottom right); on Today it holds the day chat
     page.fill("#ask-day-input", "unsaved thought survives")
     rev = stack.state()["revision"]
     step_id = stack.state()["active_step_id"]
@@ -126,7 +127,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
                stack.state()["active_task"]["steps"]}[step_id]["status"] == "COMPLETED", 12, "offline reconcile")
     log.append("sim restarted with queued STEP_COMPLETE -> reconciled, revision incremented")
     page.fill("#ask-day-input", "")
-    page.get_by_role("dialog", name="Ask PIP").get_by_role("button", name="Close").click()
+    page.get_by_role("dialog", name="Ask Pipsphere").get_by_role("button", name="Close").click()
     log += calendar_drag(page, stack, base)
     log += today_drag(page, stack, base)
     log += focus_edit(page, stack, base)
@@ -137,6 +138,7 @@ def flows(page: Page, stack: Stack, base: str) -> list[str]:
     log += review_rituals(page, stack, base)
     log += notes_editor(page, stack, base)  # Notes: blocks, links, mentions, drag, search, voice note (e2e_notes.py)
     log += updates_settings(page, stack, base, OUT / "1440x900")  # Updates & help, error report (e2e_updates.py)
+    log += setup_and_calendar(page, stack, base, OUT / "1440x900")  # first-run setup, calendar by link (e2e_setup.py)
     return log
 
 
@@ -199,7 +201,7 @@ def today_drag(page: Page, stack: Stack, base: str) -> list[str]:
     from datetime import date, timedelta
     today, tomorrow = date.today().isoformat(), (date.today() + timedelta(days=1)).isoformat()
     t = stack.http.post("/api/v1/tasks", json={"title": "Drag across days", "target_date": today,
-                                               "steps": [{"title": "Open the CST report", "duration_min": 5}]}).json()
+                                               "steps": [{"title": "Open the reading report", "duration_min": 5}]}).json()
     # Tomorrow sits under Parked in the Later panel: with a task in focus it is below a 900 px window, and a scripted
     # drag can't scroll the page the way a person's does near the edge. A tall window keeps both in view.
     page.set_viewport_size({"width": 1440, "height": 1500})
@@ -420,7 +422,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
                "summarised on this PC when asked")
     page.get_by_text("Summary by this PC").wait_for()
     # another summary format (Template menu): only the format step reruns, the sections appear, action items stay
-    page.get_by_role("button", name="PIP standard").click()
+    page.get_by_role("button", name="Standard").click()
     page.get_by_role("menuitem", name="Daily stand-up").click()
     page.get_by_text("Per person", exact=True).wait_for(timeout=30000)
     page.get_by_label("Search all meetings or ask a question").fill("Who is sending the Q3 budget?")
@@ -444,7 +446,7 @@ def meeting_review(page: Page, stack: Stack, base: str) -> list[str]:
     assert clip.startswith(chat["lines"][1]["text"]) and "Sources: Launch check" in clip, clip
     ask.get_by_role("button", name="Copy the whole conversation").click()
     clip = page.evaluate("navigator.clipboard.readText()")
-    assert "You: Who is sending the Q3 budget?" in clip and "You: And by when?" in clip and clip.count("PIP: ") == 2, clip
+    assert "You: Who is sending the Q3 budget?" in clip and "You: And by when?" in clip and clip.count("Pipsphere: ") == 2, clip
     page.screenshot(path=str(OUT / "1440x900/meeting_ask.png"), full_page=True)
     # Recent: back to the meetings, then the chat reopens from the sidebar - the conversation only
     ask.get_by_role("button", name="Meetings", exact=True).click()

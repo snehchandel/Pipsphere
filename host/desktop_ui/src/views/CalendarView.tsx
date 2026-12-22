@@ -206,7 +206,7 @@ function EventEditor({ item, date, onDone }: { item: CalItem; date: string; onDo
         <Button size="sm" variant="danger" className="ml-auto" aria-label={`Delete ${item.title}`}
           onClick={async () => { await run(() => api.deleteEvent(item.id)); onDone(); }}><Trash2 size={16} aria-hidden /> Delete</Button>
       </div>
-      <p className="mt-2 text-xs text-muted">Made in PIP. It goes to your phone with the calendar export.</p>
+      <p className="mt-2 text-xs text-muted">Made in Pipsphere. It goes to your phone with the calendar export.</p>
     </section>
   );
 }
@@ -309,7 +309,7 @@ function ItemEditor({ item, date, onDone }: { item: CalItem; date: string; onDon
         {new Date(`${date}T12:00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
         {item.hhmm ? ` · ${formatTime(item.hhmm)}` : " · anytime"}{item.kind !== 2 ? ` · ${item.duration_min} min` : ""}</p>
       {item.kind === 4 ? (
-        <p className="text-sm text-muted">{item.location ? `${item.location}. ` : ""}From your phone calendar. Edit it there. PIP reads it back on the next sync.</p>
+        <p className="text-sm text-muted">{item.location ? `${item.location}. ` : ""}From your phone calendar. Edit it there. Pipsphere reads it back on the next sync.</p>
       ) : item.kind === 2 ? (
         <div className="flex items-center justify-between gap-2 text-sm text-muted">
           <span>{item.recurring ? "Weekly alarm" : "Alarm"} at <span className="tabular">{formatTime(item.hhmm)}</span></span>

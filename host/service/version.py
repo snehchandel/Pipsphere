@@ -1,6 +1,6 @@
 """The app's own version and how versions compare (ADR-056).
 
-Packaged (PIP.exe): `version.txt` next to the bundled resources, written by tools/pip.spec from host/pyproject.toml.
+Packaged (Pipsphere.exe): `version.txt` next to the bundled resources, written by tools/pip.spec from host/pyproject.toml.
 From the repository: host/pyproject.toml itself. Versions are "MAJOR.MINOR.PATCH" with an optional "-pre.release"
 tag (1.4.0-beta.2 comes before 1.4.0); anything else is rejected, so a bad manifest can never look "newer".
 """

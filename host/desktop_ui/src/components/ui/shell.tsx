@@ -20,7 +20,7 @@ export function TopBar({ title, meta, tip, tabs, children, primary }: {
   const slot = useContext(TopBarSlot);
   useEffect(() => {
     const t = typeof title === "string" ? title : "";
-    if (t) document.title = `${t} · PIP`;
+    if (t) document.title = `${t} · Pipsphere`;
   }, [title]);
   return (
     <>

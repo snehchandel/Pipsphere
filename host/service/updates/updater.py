@@ -57,7 +57,7 @@ class QuietState:
 
 REASONS = {"recording": "a meeting is being recorded", "focus_running": "the focus timer is running",
            "transcribing": "a meeting is being transcribed", "summarizing": "a meeting summary is being written",
-           "voice_busy": "PIP is listening", "alarm_ringing": "an alarm is ringing",
+           "voice_busy": "Pipsphere is listening", "alarm_ringing": "an alarm is ringing",
            "firmware_updating": "PIP's board is being updated", "day_summary": "the day summary is being read"}
 
 
@@ -117,13 +117,13 @@ class WindowsInstaller:
 
 class MacInstaller:
     """The signed, notarized .dmg: after PIP quits, a small script mounts it, checks the app inside with codesign and
-    Gatekeeper (spctl), replaces the running PIP.app with it and opens it. Interface for the macOS port: not yet run
+    Gatekeeper (spctl), replaces the running app with it and opens it. Interface for the macOS port: not yet run
     on a Mac (ADR-056)."""
     platform = "macos"
 
     def __init__(self, log_file: Path, app_bundle: Path | None = None) -> None:
         self.log_file = log_file
-        # .../PIP.app/Contents/MacOS/PIP -> .../PIP.app
+        # .../Pipsphere.app/Contents/MacOS/Pipsphere -> .../Pipsphere.app
         self.app_bundle = app_bundle or Path(sys.executable).resolve().parents[2]
 
     def script(self, file: Path, show_window: bool) -> str:
@@ -134,7 +134,7 @@ class MacInstaller:
             f"while kill -0 {os.getpid()} 2>/dev/null; do sleep 0.5; done",
             "MNT=$(mktemp -d)", f"hdiutil attach -nobrowse -readonly -mountpoint \"$MNT\" {dmg}",
             "trap 'hdiutil detach \"$MNT\" -quiet || true' EXIT",
-            'NEW="$MNT/PIP.app"',
+            'NEW="$MNT/Pipsphere.app"; [ -d "$NEW" ] || NEW="$MNT/PIP.app"',
             'codesign --verify --deep --strict "$NEW"', 'spctl --assess --type execute "$NEW"',
             f"rm -rf {app}.old && mv {app} {app}.old && ditto \"$NEW\" {app} && rm -rf {app}.old",
             f"open {'' if show_window else '-g '}{app} --args --updated{'' if show_window else ' --background'}",
@@ -372,7 +372,7 @@ class Updater:
             (self.dir / PENDING).unlink(missing_ok=True)
             self._set("ERROR", f"The installer did not start ({type(e).__name__}).")
             return False
-        log.info("installing PIP %s (from %s); PIP quits now and restarts after it", rel.version, self.current)
+        log.info("installing Pipsphere %s (from %s); Pipsphere quits now and restarts after it", rel.version, self.current)
         if self.quit_app:
             threading.Timer(1.0, self.quit_app).start()
         return True
@@ -403,9 +403,10 @@ class Updater:
             p = {}
         if p.get("to") == self.current:
             self.just_updated = {"from": str(p.get("from") or ""), "to": self.current}
-            log.info("PIP was updated from %s to %s", p.get("from"), self.current)
-            for old in self.dir.glob("PIP*"):  # the installer is not needed any more
-                old.unlink(missing_ok=True)
+            log.info("Pipsphere was updated from %s to %s", p.get("from"), self.current)
+            for pat in ("Pipsphere*", "PIP*"):  # the installer is not needed any more
+                for old in self.dir.glob(pat):
+                    old.unlink(missing_ok=True)
         elif self.clock() - float(p.get("at") or 0) > 600:
             self.error = (f"The update to {p.get('to')} did not finish. Details are in logs/update-install.log; you can "
                           "install it by hand from the release page.")

@@ -8,6 +8,7 @@ import { ModelChooser } from "./ModelChooser";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select, Textarea } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
+import { IS_MAC, KEY_STORE, PC, TRAY } from "../lib/platform";
 
 function ModelPicker() {
   const { run } = useLive();
@@ -41,7 +42,7 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   const save = async () => {
     setBusy(true);
     const r = await run(() => api.saveApiKey(key.trim()));
-    if (r) { onChange(r); setKey(""); setResult({ ok: true, detail: "Saved to Windows Credential Manager." }); }
+    if (r) { onChange(r); setKey(""); setResult({ ok: true, detail: `Saved to ${KEY_STORE}.` }); }
     setBusy(false);
   };
   return (
@@ -49,9 +50,8 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
       <CardTitle aside={k.configured ? <Badge tone="ok">Kimi active · {k.hint}</Badge> : <Badge tone="accent">AI not set up</Badge>}>
         <span className="inline-flex items-center gap-2"><KeyRound size={18} aria-hidden /> Kimi (Moonshot) API key</span></CardTitle>
       <p className="mb-3 text-sm text-muted">
-        PIP uses Kimi to break your brain dumps into steps. Without a working key PIP shows
-        “AI has left the device” and keeps your words as a parked note. The key is stored in Windows Credential
-        Manager — never in files or logs, and this page can't read it back.</p>
+        Pipsphere uses Kimi to break your brain dumps into steps. Without a working key Pipsphere shows
+        “AI has left the device” and keeps your words as a parked note. The key is stored in {KEY_STORE} — never in files or logs, and this page can't read it back.</p>
       {k.configured && <ModelPicker />}
       {k.source === "env" ? (
         <p className="rounded-xl bg-paper-2 p-3 text-sm">The key is set in the <code>.env</code> file, which takes priority.
@@ -81,7 +81,7 @@ export function ApiKeyCard({ s, onChange }: { s: Settings; onChange: (s: Setting
   );
 }
 
-/** Names and acronyms the user says: Whisper gets them as hints, Kimi fixes near-misses ("castle" -> "CASL"). */
+/** Names and acronyms the user says: Whisper gets them as hints, Kimi fixes near-misses ("oh clc" -> "OCLC"). */
 export function VocabularyCard() {
   const { run } = useLive();
   const [text, setText] = useState("");
@@ -94,8 +94,8 @@ export function VocabularyCard() {
     if (r) { const t = r.words.join(", "); setText(t); setSaved(t); }
   };
   return (
-    <Card aria-label="Words PIP should know">
-      <CardTitle>Words PIP should know</CardTitle>
+    <Card aria-label="Words Pipsphere should know">
+      <CardTitle>Words Pipsphere should know</CardTitle>
       <p className="mb-2 text-sm text-muted">Names, acronyms and jargon you say — e.g. <i>OKR, Kubernetes, Priya, Northwind
         Traders</i>. Speech-to-text hears them better and Kimi corrects near-misses.</p>
       <Textarea aria-label="Your words, separated by commas" value={text} placeholder="OKR, Kubernetes, Priya"
@@ -110,7 +110,7 @@ export function VocabularyCard() {
 
 export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Settings) => void }) {
   const { run, health } = useLive();
-  const [text, setText] = useState("Hi, I'm PIP. Let's do one small thing.");
+  const [text, setText] = useState("Hi, this is Pipsphere. Let's do one small thing.");
   const [note, setNote] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   useEffect(() => {  // poll while the speech model loads
@@ -138,13 +138,13 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
           <span className="ml-2 text-xs text-muted">{s.tts}</span></dd>
       </dl>
       {s.voices.length > 0 && (
-        <div className="mb-3"><Label htmlFor="voice-sel">PIP's voice</Label>
+        <div className="mb-3"><Label htmlFor="voice-sel">Pipsphere's voice</Label>
           <Select id="voice-sel" value={s.speech_voice ?? s.piper_voice ?? ""} onChange={async (e) => {
             const r = await run(() => api.setSpeechVoice(e.target.value)); if (r) onChange(r); }}>
             {allVoices.map((v) => <option key={v} value={v}>{voiceLabel(v)}</option>)}</Select>
-          <p className="mt-1 text-xs text-muted">Everything PIP says: nudges, answers, the day summary.
+          <p className="mt-1 text-xs text-muted">Everything Pipsphere says: nudges, answers, the day summary.
             Piper is recommended: it barely touches the local AI models. Kokoro sounds more natural but slows meeting
-            summaries while it speaks; PIP switches to Piper by itself while a meeting is transcribed or summarised.</p></div>
+            summaries while it speaks; Pipsphere switches to Piper by itself while a meeting is transcribed or summarised.</p></div>
       )}
       {s.voices.length > 0 && (
         <div className="mb-3 grid grid-cols-2 gap-3">
@@ -163,7 +163,7 @@ export function SpeechCard({ s, onChange }: { s: Settings; onChange: (s: Setting
       <div className="mt-2 flex flex-wrap gap-2">
         <Button disabled={!s.tts_enabled || !text.trim()} onClick={() => {
           if (audio.current) { audio.current.src = api.sayWavUrl(text); void audio.current.play(); } }}>
-          <Volume2 size={18} aria-hidden /> Play on this PC</Button>
+          <Volume2 size={18} aria-hidden /> Play on this {PC}</Button>
         {pip.known && <Button variant="secondary" disabled={!s.tts_enabled || !linked || !text.trim()} onClick={async () => {
           const r = await run(() => api.sayOnDevice(text));
           setNote(r?.played_on_device ? "Playing on PIP." : "PIP is not connected."); }}>
@@ -212,8 +212,8 @@ export function GpuSpeechCard() {
         {!g.installed && !busy && <Button variant="secondary" onClick={async () => {
           const r = await run(() => api.installGpuPack()); if (r) setG(r); }}>Download GPU speech</Button>}
         {g.restart_needed && g.can_restart && <Button variant="secondary" onClick={() => void run(() => api.restartApp())}>
-          <RefreshCw size={18} aria-hidden /> Restart PIP</Button>}
-        {g.restart_needed && !g.can_restart && <p className="text-sm text-muted">Quit PIP from the tray and open it again.</p>}
+          <RefreshCw size={18} aria-hidden /> Restart Pipsphere</Button>}
+        {g.restart_needed && !g.can_restart && <p className="text-sm text-muted">Quit Pipsphere from the {TRAY} and open it again.</p>}
         {g.installed && <Button variant="outline" onClick={async () => {
           const r = await run(() => api.removeGpuPack()); if (r) setG(r); }}>Remove</Button>}
       </div>
@@ -242,7 +242,7 @@ export function MeetingAiCard() {
       <CardTitle><span className="inline-flex items-center gap-2"><Cpu size={18} aria-hidden /> Meetings</span></CardTitle>
       <p className="text-xs text-muted">No meeting is summarised by itself: press Generate note on a meeting when you want its summary.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div><Label htmlFor="sum-quality">Summary quality (on this PC)</Label>
+        <div><Label htmlFor="sum-quality">Summary quality (on this {PC})</Label>
           <Select id="sum-quality" value={m.summary_quality} onChange={(e) => void save({ summary_quality: e.target.value })}>
             <option value="careful">Careful (~2 min, checks items)</option>
             <option value="fast">Fast (~40 s, one pass)</option>
@@ -252,9 +252,9 @@ export function MeetingAiCard() {
             onBlur={(e) => { if (e.target.value.trim() !== (m.my_name_set ? m.my_name : "")) void save({ my_name: e.target.value.trim() }, "Updated which action items are yours."); }} /></div>
       </div>
       <p className="mt-1 text-xs text-muted">Your own action items are marked "yours", pre-selected and shown on the Calendar.</p>
-      <div className="mt-3"><Label htmlFor="speech-model">Meeting speech-to-text</Label>
+      <div className="mt-3"><Label htmlFor="speech-model">Meeting speech-to-text (English only)</Label>
         <Select id="speech-model" value={m.speech_model} onChange={(e) => void save({ speech_model: e.target.value })}>
-          <option value="auto">Automatic ({m.speech_model === "auto" ? m.speech_model_active : "best for this PC"})</option>
+          <option value="auto">Automatic ({m.speech_model === "auto" ? m.speech_model_active : `best for this ${PC}`})</option>
           <option value="parakeet-tdt-0.6b-v3">NVIDIA Parakeet (most accurate for meetings; CPU)</option>
           <option value="large-v3-turbo">Whisper large-v3-turbo (GPU)</option>
           <option value="medium.en">Whisper medium.en</option>
@@ -262,7 +262,7 @@ export function MeetingAiCard() {
         </Select>
         <p className="mt-1 text-xs text-muted">{m.speech_model_active.startsWith("parakeet")
           ? (m.gpu_speech ? "Parakeet runs on your NVIDIA GPU: an hour of meeting in about 1-2 minutes." : "Parakeet runs on the CPU here: an hour of meeting in about 5-8 minutes.")
-            + " \"Words PIP should know\" (above) helps it spell names. The first meeting downloads it once (2.5 GB)."
+            + " \"Words Pipsphere should know\" (above) helps it spell names. The first meeting downloads it once (2.5 GB)."
           : m.gpu_speech ? "Your NVIDIA GPU is used for speech: an hour of meeting in about 1-2 minutes."
           : "No usable GPU for speech: transcription runs on the CPU."}</p>
         <label className="mt-2 flex items-center gap-2 text-sm">
@@ -286,7 +286,7 @@ export function MeetingAiCard() {
       <div className="mt-3">
         <Label htmlFor="vault"><span className="inline-flex items-center gap-1"><NotebookPen size={15} aria-hidden /> Obsidian vault</span></Label>
         <div className="flex gap-2">
-          <Input id="vault" value={vault} list="vaults" placeholder="C:\Users\you\Documents\MyVault" onChange={(e) => setVault(e.target.value)} />
+          <Input id="vault" value={vault} list="vaults" placeholder={IS_MAC ? "/Users/you/Documents/MyVault" : "C:\\Users\\you\\Documents\\MyVault"} onChange={(e) => setVault(e.target.value)} />
           <datalist id="vaults">{m.obsidian.detected.map((v) => <option key={v} value={v} />)}</datalist>
           <Button size="sm" variant={vault !== m.obsidian.vault ? "primary" : "outline"} disabled={vault === m.obsidian.vault}
             onClick={() => void save({ obsidian_vault: vault.trim() }, vault.trim() ? "Writing your meetings into the vault…" : "Vault turned off.")}>Save</Button>
@@ -316,24 +316,20 @@ function SearchSettings({ m, save, onPulled }: { m: MeetingSettings;
     <div className="mt-3 rounded-xl bg-paper-2 p-3 text-sm">
       <p className="font-semibold">Ask AI search</p>
       <Label htmlFor="aliases" className="mt-2">Words that mean the same thing (one group per line)</Label>
-      <Textarea id="aliases" value={aliases} placeholder={"PO = purchase order\nQBR = quarterly business review"}
+      <p className="mb-1 text-xs text-muted">Optional. Add your own short forms and a question with one also finds the other.</p>
+      <Textarea id="aliases" value={aliases} placeholder={"PO = purchase order\nSOW = statement of work"}
         onChange={(e) => setAliases(e.target.value)} />
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <Button size="sm" variant={changed ? "primary" : "outline"} disabled={!changed}
           onClick={() => void save({ search_aliases: aliases.split("\n").map((x) => x.trim()).filter(Boolean) }, "Search words saved.")}>Save</Button>
-        <label className="flex items-center gap-2">
-          <Checkbox checked={m.search.aliases_builtin} onChange={(checked: boolean) => void save({ search_aliases_builtin: checked })} />
-          Also use the built-in marketing and analytics terms</label>
       </div>
-      {m.search.aliases_builtin && <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Built-in terms</summary>
-        <ul className="mt-1 space-y-0.5">{m.search.builtin_groups.map((g) => <li key={g}>{g}</li>)}</ul></details>}
       {v && <div className="mt-3">
         <label className="flex items-center gap-2">
           <Checkbox checked={v.enabled} onChange={(checked: boolean) => void save({ search_vectors: checked })} />
           Search by meaning too (finds "spend" when people said "budget")</label>
         <p className="mt-1 text-xs text-muted">{!v.enabled ? "Off: questions match words only."
-          : v.ready ? `Ready with ${v.model}: ${v.meetings} meeting(s) indexed (${v.passages} passages). New meetings are indexed when the PC is idle.`
-          : `Needs the small ${v.model} model (about 270 MB) in Ollama. Everything stays on this PC.`}</p>
+          : v.ready ? `Ready with ${v.model}: ${v.meetings} meeting(s) indexed (${v.passages} passages). New meetings are indexed when the ${PC} is idle.`
+          : `Needs the small ${v.model} model (about 270 MB) in Ollama. Everything stays on this ${PC}.`}</p>
         {v.enabled && !v.ready && <Button size="sm" className="mt-1.5" onClick={async () => {
           if (await run(() => api.pullLocalModel(v.model, false))) window.setTimeout(onPulled, 4000); }}>
           Download {v.model}</Button>}

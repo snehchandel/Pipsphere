@@ -31,7 +31,7 @@ MODES = ("local", "off")
 PART_CHARS = 6000  # the local AI tidies ~5 minutes of speech at a time (a long note goes part by part)
 AI_MAX_CHARS = 200_000  # ~3 hours; longer goes in as spoken (cleaned by rules), never cut
 SYSTEM = (
-    "You tidy a voice note that someone dictated to PIP, their desk companion. Rewrite it as a short Markdown note.\n"
+    "You tidy a voice note that someone dictated to Pipsphere, their desk companion. Rewrite it as a short Markdown note.\n"
     "- Remove fillers (um, uh, like, you know, I mean), false starts and repeated words.\n"
     "- Fix punctuation and capital letters. Keep their own words and their order: do not swap in synonyms or "
     "rephrase, and do not shorten what they said.\n"

@@ -198,7 +198,7 @@ class PcRecorder:
         system_audio = system_audio and sink is None and pc_sound_available()
         with self._lock:
             if self.mid is not None:
-                raise RuntimeError("a recording is already running on this PC")
+                raise RuntimeError("a recording is already running on this computer")
             self._sid += 1
             self._stop.clear()
             self._sink, self.kind = (sink, "note") if sink is not None else (self.meetings, "meeting")
@@ -253,7 +253,7 @@ class PcRecorder:
     def _watch_mic(self, mic: np.ndarray, n: int) -> None:
         src = self._sources[0]
         if src.error:
-            self._warning = f"The microphone stopped ({src.error}). PIP keeps trying to reopen it."
+            self._warning = f"The microphone stopped ({src.error}). Pipsphere keeps trying to reopen it."
             return
         quiet = float(np.sqrt(np.mean(mic * mic))) < SILENT_RMS if len(mic) else True
         self._silent_s = self._silent_s + n / SR if quiet else 0.0
@@ -265,7 +265,7 @@ class PcRecorder:
 
     def pause(self, paused: bool = True) -> dict[str, Any]:
         if self.mid is None:
-            raise RuntimeError("nothing is recording on this PC")
+            raise RuntimeError("nothing is recording on this computer")
         self.paused = paused
         self.notify("recording_updated", self.status())
         return self.status()

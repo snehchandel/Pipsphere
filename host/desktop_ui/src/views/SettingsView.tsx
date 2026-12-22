@@ -24,21 +24,22 @@ import { Card, CardTitle } from "../components/ui/primitives";
 import { useTheme } from "../lib/theme";
 import type { ThemePref } from "../lib/theme";
 import { cn } from "../lib/utils";
+import { OS, PC } from "../lib/platform";
 
 /* Settings, one topic at a time: a short list of sections on the left, that section's cards on the right. */
 
 type Sec = "general" | "meetings" | "speech" | "ai" | "connections" | "calendars" | "pip" | "weather" | "updates";
 
 const SECTIONS: { id: Sec; label: string; icon: typeof Users; hint: string }[] = [
-  { id: "general", label: "General", icon: Settings2, hint: "Setup, privacy, this PC" },
+  { id: "general", label: "General", icon: Settings2, hint: `Setup, privacy, this ${PC}` },
   { id: "meetings", label: "Meetings", icon: Users, hint: "Summaries, formats, where recordings go" },
   { id: "speech", label: "Voice & speech", icon: Mic, hint: "Speech-to-text, voices, your words" },
   { id: "ai", label: "AI planning", icon: Bot, hint: "Kimi key, usage and budget" },
   { id: "connections", label: "Apps & phones", icon: Link2, hint: "Record from a phone, connect apps and AI assistants" },
-  { id: "calendars", label: "Calendars", icon: CalendarDays, hint: "Google and iCloud, both ways" },
-  { id: "pip", label: "PIP device", icon: Cpu, hint: "Wi-Fi, away from home, firmware, wake word" },
+  { id: "calendars", label: "Calendars", icon: CalendarDays, hint: "Google, Outlook, iCloud or any calendar link" },
+  { id: "pip", label: "PIP board", icon: Cpu, hint: "Wi-Fi, away from home, firmware, wake word" },
   { id: "weather", label: "Weather", icon: CloudSun, hint: "Your location" },
-  { id: "updates", label: "Updates & help", icon: RefreshCw, hint: "New versions of PIP, error reports" },
+  { id: "updates", label: "Updates & help", icon: RefreshCw, hint: "New versions of Pipsphere, error reports" },
 ];
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
@@ -52,7 +53,7 @@ function Section({ title, hint, children }: { title: string; hint: string; child
 }
 
 const THEMES: { id: ThemePref; label: string; icon: typeof Users }[] = [
-  { id: "system", label: "Like Windows", icon: Monitor },
+  { id: "system", label: `Like ${OS}`, icon: Monitor },
   { id: "light", label: "Light", icon: Sun },
   { id: "dark", label: "Dark", icon: Moon },
 ];
@@ -106,7 +107,7 @@ export default function SettingsView() {
       <nav aria-label="Settings sections" className="md:sticky md:top-5 md:self-start">
         <p className="mb-2 px-3 text-xs font-semibold text-muted">Settings</p>
         <ul className="flex gap-1 overflow-x-auto md:flex-col">
-          {SECTIONS.map((x) => (
+          {SECTIONS.filter((x) => x.id !== "pip" || pip.known || sec === "pip").map((x) => (
             <li key={x.id}><button type="button" aria-current={x.id === sec ? "page" : undefined}
               onClick={() => setParams(x.id === "general" ? {} : { section: x.id }, { replace: true })}
               className={cn("flex w-full shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold",
@@ -119,11 +120,11 @@ export default function SettingsView() {
         <Section title={cur.label} hint={cur.hint}>
           {sec === "general" && <>
             <Card aria-label="System">
-              <CardTitle>This PC</CardTitle>
+              <CardTitle>This {PC}</CardTitle>
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                 <dt className="text-muted">Timezone</dt><dd>{s.timezone}</dd>
                 <dt className="text-muted">App address</dt><dd className="tabular">http://127.0.0.1:{s.host_port}</dd>
-                {pip.known && <><dt className="text-muted">PIP</dt><dd>{health?.device_transport === "USB_HARDWARE" ? "Connected by USB"
+                {pip.known && <><dt className="text-muted">PIP board</dt><dd>{health?.device_transport === "USB_HARDWARE" ? "Connected by USB"
                   : health?.device_transport === "SIMULATOR" ? "Simulator" : health?.link_state === "TETHERED" ? "Connected over Wi-Fi" : "Not connected right now"}</dd></>}
               </dl>
               <div className="mt-4 flex items-start gap-2 rounded-xl bg-paper-2 p-3 text-sm">
@@ -136,6 +137,12 @@ export default function SettingsView() {
                 Run the setup again</Button>
             </Card>
             <AppearanceCard />
+            {!pip.known && <Card aria-label="PIP board">
+              <CardTitle>Have a PIP board?</CardTitle>
+              <p className="text-sm text-muted">Optional: a small desk display and room microphone you build yourself from an ESP32-S3 board.
+                Everything in Pipsphere works without it.</p>
+              <Button size="sm" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={16} aria-hidden /> Connect a PIP board</Button>
+            </Card>}
             <Card aria-label="Help">
               <CardTitle>Getting help</CardTitle>
               <p className="text-sm text-muted">Something not working? Export a report and send it with a description of what happened.
@@ -166,8 +173,8 @@ export default function SettingsView() {
           </> : (
             <Card aria-label="Connect a PIP" className="xl:col-span-2">
               <CardTitle>No PIP connected yet</CardTitle>
-              <p className="text-sm text-muted">PIP is an optional desk companion: one focus step at a time on its screen, a room microphone for
-                meetings, alarms that ring even when the PC is off. Everything else in this app works without it.</p>
+              <p className="text-sm text-muted">PIP is an optional desk companion you build yourself from an ESP32-S3 board: one focus step at a time on its screen, a room microphone for
+                meetings, alarms that ring even when the {PC} is off. Everything else in this app works without it.</p>
               <Button variant="secondary" className="mt-3" onClick={() => setWiz("pip")}><Cpu size={16} aria-hidden /> Connect a PIP</Button>
             </Card>))}
           {sec === "weather" && <WeatherCard />}

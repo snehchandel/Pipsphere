@@ -1,4 +1,4 @@
-# PIP Companion: UX audit (29 Nov 2026)
+# Pipsphere: UX audit (29 Nov 2026)
 
 Reviewed: every view of the desktop app at 1440×900 and 900×700, the phone page, and the first-run wizard, from two
 points of view: someone who doesn't own a PIP board, and someone who isn't technical. Meetings puts the transcript and the note side

@@ -36,7 +36,7 @@ LAUNCH = [  # (speaker, seconds, line) - a made-up product meeting
     ("S1", 15, "Great. Any blockers on the onboarding screens?"),
     ("S3", 21, "The illustrations are a bit late. I'll have them by Thursday."),
     ("S2", 28, "I can mock them in the meantime so QA isn't blocked."),
-    ("S1", 35, "Good. Then we keep the launch on the 12th. Priya, can you book the review with marketing?"),
+    ("S1", 35, "Good. Then we keep the launch on the 12th. Priya, can you book the review with finance?"),
     ("S3", 44, "Yes, I'll book it for Wednesday afternoon."),
     ("S1", 51, "Last thing: the ad budget. Let's hold it until the beta feedback is in."),
     ("S2", 59, "Agreed. I'll summarise the feedback by Friday."),
@@ -53,9 +53,9 @@ SUMMARY = {
     "topics": ["Launch plan", "Beta testing", "Ad budget"],
     "action_items": [
         {"task": "Deliver the onboarding illustrations", "owner": "Priya", "due": "Thursday", "said_at": "00:21"},
-        {"task": "Book the review with marketing", "owner": "Priya", "due": "Wednesday afternoon", "said_at": "00:44"},
+        {"task": "Book the review with finance", "owner": "Priya", "due": "Wednesday afternoon", "said_at": "00:44"},
         {"task": "Summarise the beta feedback", "owner": "Sam", "due": "Friday", "said_at": "00:59"}],
-    "template": "pip", "template_name": "PIP standard",
+    "template": "pip", "template_name": "Standard",
 }
 OTHERS = [  # (title, minutes ago, minutes long, source, people)
     ("Weekly 1:1 with Jordan", 60 * 21 + 17, 28, "PC", ["Jordan", "Alex"]),
@@ -72,6 +72,23 @@ def wav(path: Path, seconds: int) -> None:
         w.setsampwidth(2)
         w.setframerate(16000)
         w.writeframes(x.tobytes())
+
+NOTE = """## Aim
+The class can explain **why** a volcano erupts, in their own words.
+
+- [x] Print the cross-section worksheet
+- [ ] Borrow the model from the science room
+- [ ] Find a two-minute eruption clip
+
+> [!tip] Start with the baking-soda demo. Questions come by themselves.
+
+## Timing
+1. Demo and guesses: 10 minutes
+2. Worksheet in pairs: 20 minutes
+3. One sentence each to finish: 5 minutes
+
+See also [[Reading group]].
+"""
 
 
 def seed(svc) -> dict[str, str]:  # type: ignore[no-untyped-def]
@@ -104,6 +121,19 @@ def seed(svc) -> dict[str, str]:  # type: ignore[no-untyped-def]
     pending = ms.repo.create("Team retro", now.strftime("%Y-%m-%dT%H:%M:%SZ"), svc.manager.tz.key, "", source="PHONE", status="TRANSCRIBING")
     ms.repo.update(pending, duration_s=1860.0, progress=0.62)
     ids["pending"] = pending
+    svc.chats.put("demo-ask", "meeting", "Who is doing the illustrations?", [
+        {"who": "you", "text": "Who is doing the illustrations?"},
+        {"who": "pip", "engine": "local/gemma4:e4b", "text": "Priya delivers the onboarding illustrations by Thursday "
+         "[Launch plan sync @ 00:21]. Until then Sam mocks them, so testing isn't blocked [Launch plan sync @ 00:28].",
+         "sources": [{"meeting_id": mid, "title": "Launch plan sync", "date": start.strftime("%Y-%m-%d"), "start_s": 21.0, "at": "00:21"},
+                     {"meeting_id": mid, "title": "Launch plan sync", "date": start.strftime("%Y-%m-%d"), "start_s": 28.0, "at": "00:28"}]},
+        {"who": "you", "text": "And what did we decide about the ad budget?"},
+        {"who": "pip", "engine": "local/gemma4:e4b", "text": "It stays on hold until the beta feedback is in [Launch plan sync @ 00:51].",
+         "sources": [{"meeting_id": mid, "title": "Launch plan sync", "date": start.strftime("%Y-%m-%d"), "start_s": 51.0, "at": "00:51"}]}])
+    ids["ask"] = "demo-ask"
+    ids["note"] = svc.notes.create("Lesson plan: volcanoes", None, "note", "none", body_md=NOTE)["id"]
+    svc.notes.create("Reading group", None, "note", "none", body_md="Chapter 4 by Tuesday.")
+    svc.notes.create("Contract questions", None, "note", "none", body_md="- Notice period\n- Who signs")
     return ids
 
 
@@ -112,7 +142,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="pip-shots-"))
     (tmp / "settings.json").write_text(json.dumps({"onboarding_done": True, "my_name": "Alex"}), encoding="utf-8")
     s = Settings(pip_db_path=str(tmp / "pip.db"), pip_transport="none", pip_use_keyring=False, pip_stt_preload=False,
-                 pip_weather=False, pip_prefs_path=str(tmp / "settings.json"), pip_host_port=PORT, pip_speaker_model="",
+                 pip_weather=False, pip_prefs_path=str(tmp / "settings.json"), pip_host_port=PORT, pip_speaker_model="", pip_tutorial=False,
                  pip_local_ai_url="http://127.0.0.1:9")
     app = create_app(s)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="warning"))
@@ -146,8 +176,14 @@ def main() -> int:
             {"id": "demo-1", "name": "Built-in microphone", "default": True, "bluetooth": False},
             {"id": "demo-2", "name": "USB conference speaker", "default": False, "bluetooth": False}],
             "pc_sound": {"available": True, "name": "Speakers", "bluetooth": False},
-            "pip": {"connected": False, "how": ""}, "recording": {"pc": {"active": False}, "streams": [], "pip": []}}
+            "pip": {"connected": False, "how": ""}, "default_mic": "",
+            "default_now": {"kind": "pc", "id": "demo-1", "name": "Built-in microphone"}, "recording": {"pc": {"active": False}, "streams": [], "pip": []}}
         page.route("**/api/v1/recording/sources", lambda r: r.fulfill(json=demo_mics))
+
+        def demo_note_mic(route) -> None:  # type: ignore[no-untyped-def]
+            route.fulfill(json={**route.fetch().json(), "mic": {"kind": "pc", "id": "demo-1", "name": "Built-in microphone"}})
+
+        page.route("**/api/v1/notes/record", demo_note_mic)
 
         def shot(name: str, wait: float = 0.8) -> Path:
             time.sleep(wait)
@@ -168,9 +204,20 @@ def main() -> int:
         page.get_by_text("Transcribing…", exact=False).first.wait_for()
         frames.insert(1, shot("transcribing"))
         page.get_by_role("button", name="Launch plan sync").first.click()
-        page.get_by_role("button", name="PIP standard").click()
+        page.get_by_role("button", name="Standard").click()
         frames.append(shot("templates"))
         page.keyboard.press("Escape")
+        page.goto(f"{BASE}/meetings/ask/{ids['ask']}")
+        page.get_by_text("by Thursday", exact=False).first.wait_for()
+        frames.append(shot("ask"))
+        page.goto(f"{BASE}/settings?section=calendars")
+        page.get_by_role("button", name="Connect a calendar").click()
+        page.get_by_text("Which calendar do you use?").wait_for()
+        frames.append(shot("calendar-setup"))
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/notes/{ids['note']}")
+        page.get_by_text("Lesson plan: volcanoes").first.wait_for()
+        shot("notes", 1.2)
         page.goto(f"{BASE}/settings?section=connections")
         frames.append(shot("connections"))
         page.get_by_role("button", name="An AI assistant").click()
@@ -180,7 +227,7 @@ def main() -> int:
         shot("settings-meetings")
         later = datetime.now() + timedelta(hours=3)
         if later.date() == date.today():  # a one-time alarm later today, so Today shows its card
-            page.request.post(f"{BASE}/api/v1/alarms", data={"title": "Pick up the kids", "local_hhmm": later.strftime("%H:%M"),
+            page.request.post(f"{BASE}/api/v1/alarms", data={"title": "Water the plants", "local_hhmm": later.strftime("%H:%M"),
                                                              "fire_date": today})
         page.goto(f"{BASE}/")
         shot("today")
@@ -190,6 +237,11 @@ def main() -> int:
         page.evaluate("localStorage.removeItem('pip-theme')")
         page.goto(f"{BASE}/meetings?view=graph")
         shot("graph", 2.5)
+        s.save_prefs(onboarding_done=False)  # a new user's first screen
+        page.goto(f"{BASE}/")
+        page.get_by_role("dialog").wait_for()
+        shot("setup")
+        s.save_prefs(onboarding_done=True)
         key = svc.apps.create("Demo phone", ["meetings:read", "meetings:write", "record"], kind="phone")[1]
         m = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)
         m.goto(f"{BASE}/phone/")
@@ -206,7 +258,6 @@ def main() -> int:
     pal[0].save(OUT / "demo.gif", save_all=True, append_images=pal[1:], duration=2600, loop=0, optimize=True)
     print("saved docs/images/app/demo.gif", round((OUT / "demo.gif").stat().st_size / 1e6, 2), "MB")
     server.should_exit = True
-    del ids
     return 0
 
 

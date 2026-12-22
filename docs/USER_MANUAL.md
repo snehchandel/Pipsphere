@@ -1,84 +1,94 @@
-# PIP — User Manual
+# Pipsphere user manual
 
-PIP is a small desk companion that helps you focus on **one thing at a time**. It has a reflective screen,
-two buttons (**KEY** on the side, **BOOT** next to it), a microphone and a speaker. It works with the
-**PIP Companion** app on your PC, and keeps working on its own when unplugged.
+Pipsphere is an app for Windows and Mac. It records meetings and voice notes, writes them down and summarises them on
+your own computer, and helps you focus on **one thing at a time**. It is for anyone who sits in meetings or has a lot
+on their mind: a teacher, a lawyer, a student, a team lead.
+
+**PIP** is the small desk robot in the app, and an optional ESP32 board you can add (sections marked *PIP board*).
+You don't need the board: until one is connected, the app hides everything about it.
+
+**Speech is English only.** Transcripts, voice notes and voice commands understand English. Other languages come out
+as wrong English words, so don't rely on them.
 
 ## 1. Getting started
-1. Plug PIP into your PC with the USB-C cable.
-2. Double-click **PIP Companion** on your Desktop (or Start menu). The app opens and a PIP icon appears in the
-   system tray (bottom-right). PIP's screen shows **LINKED** at the top within a few seconds.
-3. Optional: right-click the tray icon → **Start with Windows** so PIP is ready every time you log in.
-4. To close PIP completely: right-click the tray icon → **Quit PIP**. Closing the window only hides it: PIP keeps
-   running in the tray (alarms, the link to PIP). Opening **PIP Companion** again brings the window back.
-5. With an NVIDIA graphics card: **Settings → GPU speech → Download GPU speech** (one-time, ~1.3 GB), then
-   **Restart PIP**. Speech-to-text and meeting transcripts become much faster.
+1. Download the installer from the [latest release](https://github.com/snehchandel/Pipsphere/releases/latest):
+   **Pipsphere-Setup-<version>.exe** for Windows, **Pipsphere-<version>.dmg** for a Mac (see **1a**).
+2. Open **Pipsphere**. A short setup asks for your name, checks your microphone and offers local AI for summaries.
+   Every step can be skipped; run it again from **Settings → System → Run the setup again**.
+3. Open **Meetings → New recording** and press Record. That's all you need.
 
-PIP Companion is installed with **PIP-Setup-<version>.exe**. Your tasks, settings, voices and meetings are kept
-in `%LOCALAPPDATA%\PIP` and survive uninstalling and updating (to update, install the new version over the old).
+When you want more, add it from the last setup screen or later in Settings:
+- **Your calendar:** see **1b**. **Your phone as a recorder:** **Settings → Apps & phones → A phone**.
+- **A PIP board:** **Settings → General → Have a PIP board?** Then plug it in with a USB-C cable; its screen shows
+  the link within a few seconds.
+- **Faster transcripts** with an NVIDIA graphics card (Windows): **Settings → Voice & speech → GPU speech** (one
+  download, about 1.3 GB), then restart Pipsphere.
 
-The first time it opens, PIP Companion walks you through a short **setup** (about 3 minutes, every step can be
-skipped): how you'll record meetings, your name, a microphone check, the AI on this PC, PIP and your phone. Run it
-again any time from **Settings → System → Run the setup again**.
+Closing the window only hides it: alarms and recordings go on, and the icon stays in the tray (Windows) or the menu
+bar (Mac). Its menu has **Open Pipsphere**, **Record a meeting**, a start-with-the-computer switch and **Quit
+Pipsphere**. Your tasks, settings, voices and meetings survive updating and uninstalling. On Windows they are in
+`%LOCALAPPDATA%\PIP`.
 
-Starting from a terminal, restarting, and checking that it runs: see **9. Starting, restarting and checking the
-host**.
+**Updating from PIP Companion (1.4 or older):** it is the same app under its proper name. Your data, keys and *Start with
+Windows* carry over; the shortcuts are renamed.
 
-## 1a. PIP on a Mac
-PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows app, with these differences.
+Terminal commands, restarting and checking that it runs: see **9. Starting, restarting and checking the host**.
+
+## 1a. On a Mac
+Pipsphere needs macOS 14 or newer. The download is for Apple-silicon Macs (M1 and newer); for an Intel Mac, build it
+with `tools/build_mac.sh`.
 
 **Install**
-1. Download **PIP-<version>.dmg** from the
-   [latest release](https://github.com/snehchandel/Pipsphere/releases/latest), open it and drag **PIP** onto **Applications**, then eject the disk image. Always open PIP
-   from **Applications**, not from the disk image or Downloads (macOS runs it from a temporary copy there, and
-   **Start at login** refuses until it is in Applications).
-   The download is for Apple-silicon Macs (M1 and newer); an Intel Mac needs its own build, made with
-   `tools/build_mac.sh` (`PIP-<version>-x86_64.dmg`, see the README).
-2. Open **PIP** from Launchpad, Spotlight or the Applications folder. The app isn't signed with an Apple
-   Developer ID yet, so macOS blocks it the first time: go to **System Settings → Privacy & Security** and click
-   **Open Anyway**. After that it opens normally.
-3. The **setup** runs as on Windows (see 1).
-4. macOS asks for permission twice, each time only once:
-   - **Microphone** - the first time you record. Click **Allow**. Changed your mind? **System Settings → Privacy &
-     Security → Microphone → PIP**.
-   - **Local network** - the first time PIP looks for your PIP board on Wi-Fi. Click **Allow** if you use the board
-     over Wi-Fi. To change it later: **System Settings → Privacy & Security → Local Network**.
+1. Open the **.dmg**, drag **Pipsphere** onto **Applications** and eject the disk image. Always open it from
+   **Applications**: from the disk image or Downloads, macOS runs a temporary copy.
+2. The app isn't signed with an Apple Developer ID yet, so macOS blocks it the first time: go to **System Settings →
+   Privacy & Security** and click **Open Anyway**. After that it opens normally.
+3. The first time you record, macOS asks for the **Microphone**: click **Allow**. It may also ask about the **Local
+   Network**, for a phone or a PIP board on your Wi-Fi. Change either in **System Settings → Privacy & Security**.
+   (Coming from the app called *PIP*? macOS asks again, because the name changed. Delete the old **PIP** from
+   Applications.)
 
 **Every day**
-- PIP lives in the **menu bar** (top right) instead of the tray. Its menu has **Open PIP**, **Record a meeting on
-  this PC**, **Start at login** and **Quit PIP**.
-- Closing the window only hides it; PIP keeps running (alarms, meetings, the link to PIP). Click PIP in the **Dock**
-  or **Open PIP** in the menu bar to bring the window back.
-- **Cmd+Q** (or **Quit PIP** in the menu bar) closes PIP completely.
-- **Start at login** (menu bar) starts PIP in the background every time you log in.
+- Pipsphere sits in the **menu bar**. Click it in the **Dock** to bring the window back; **Cmd+Q** quits.
+- **Start at login** (menu bar) opens it in the background every time you log in.
 - To update, drag the new version onto **Applications** and replace the old one. Your data is kept.
 
-**What is different on a Mac**
-- Your tasks, settings, voices and meetings are kept in `~/Library/Application Support/PIP` (in Finder: **Go → Go to
-  Folder…** and paste the path). Logs are in its `logs` folder.
-- The Kimi API key is kept in the macOS **Keychain** instead of Windows Credential Manager. A PIP you built yourself
-  without a Developer ID may ask once after each new build whether it may use its Keychain item: click
-  **Always Allow**.
-- Speech-to-text runs on the processor; there is no GPU speech add-on on a Mac. On an Apple-silicon Mac a minute of
-  speech takes about 6 seconds.
-- **Meeting summaries on this Mac** use Ollama for Mac, which runs on the Mac's graphics (Metal). The model list in
-  **Settings → Meetings** shows your chip and how much memory the graphics may use (about two thirds of the Mac's
-  memory). For the long meeting context, set Ollama's two options once in Terminal, then quit and reopen Ollama:
+**Good to know**
+- Your data is in `~/Library/Application Support/PIP` (Finder: **Go → Go to Folder…**), logs in its `logs` folder.
+  API keys are kept in the **Keychain**. An app you built yourself may ask once per build whether it may use its
+  Keychain item: click **Always Allow**.
+- Speech-to-text runs on the processor: a minute of speech takes about 6 seconds on Apple silicon.
+- **Summaries** use Ollama for Mac, on the Mac's graphics (Metal). **Settings → Meetings** shows which models fit your
+  memory. For long meetings, set Ollama's two options once in Terminal, then quit and reopen Ollama:
   ```bash
   launchctl setenv OLLAMA_FLASH_ATTENTION 1
   launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0
   ```
-  (They last until you restart the Mac; to keep them, add the same two lines to a login script, or run Ollama from
-  Terminal with them set.)
-- **Recording what the Mac plays (the other side of a call):** macOS doesn't let apps record the Mac's sound
-  directly. Install a free virtual audio device such as **BlackHole 2ch**, then in **Audio MIDI Setup** make a
-  *Multi-Output Device* (your speakers or headphones + BlackHole) and choose it as the Mac's sound output. PIP
-  finds BlackHole by itself: *what this PC plays* is then no longer greyed out, and a recording on this Mac keeps
-  your microphone and the call on separate tracks, as on Windows. Without BlackHole, PIP records microphones only:
-  play the call through the speakers (not headphones) so the microphone hears everyone - or record on PIP or a phone.
-- Some labels still say *Windows* (*Windows default* next to a microphone, *Like Windows* for the theme): on a Mac
-  they mean the Mac's default microphone and the Mac's light/dark setting.
-- The PIP board connected to a Mac (USB or Wi-Fi) has not been tested yet.
+  (They last until you restart the Mac.)
+- **Recording the other side of a call:** macOS doesn't let apps record the Mac's sound directly. Install a free
+  virtual audio device such as **BlackHole 2ch**, then in **Audio MIDI Setup** make a *Multi-Output Device* (your
+  speakers or headphones + BlackHole) and choose it as the sound output. Pipsphere finds BlackHole by itself and keeps
+  your microphone and the call on separate tracks. Without it, play the call through the speakers so the microphone
+  hears everyone.
+- A PIP board connected to a Mac has not been tested yet.
+
+## 1b. Your calendar
+**Settings → Calendars → Connect a calendar** (also on the last setup screen). Its events then show on Today,
+Upcoming and Calendar next to your tasks.
+
+- **Google:** open Google Calendar's settings on the web (the wizard has the link), click your calendar's name, scroll to
+  **Integrate calendar** and copy **Secret address in iCal format**. Paste it. There is no Google Cloud project to make
+  and no sign-in.
+- **Outlook:** in Outlook on the web, **Publish a calendar** with *Can view all details* and paste the **ICS** link. A work
+  or school account may not allow this.
+- **iCloud:** your Apple Account email and an *app-specific password* from account.apple.com. Pipsphere can also add your
+  tasks to iCloud.
+- **Another calendar:** any iCal (.ics) link.
+
+A link is read-only and read again every 10 minutes while the app is open (Google itself can take a few hours to put a
+new event into it). Anyone who has the link can read that calendar, so treat it like a password; Pipsphere keeps it in the
+computer's credential store. To have your tasks written into Google too, choose **Set up two-way sync** in the
+wizard: that needs your own Google Cloud client.
 
 ## 2. Reading the screen
 - **Top bar:** a big clock · 🔔 next alarm · 🏠 inside temperature and humidity (PIP's own sensor) · outside
@@ -163,7 +173,7 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
      key is under the blue pot"*.
 2. Kimi breaks the task into 3–6 concrete steps in your own situation (the first is a 2-minute starter), gives it a
    short name that fits PIP's screen, parks side thoughts for later, and sets alarms. Planning takes ~20–40 s.
-   Steps name the real places and things you mentioned ("Drive to Old Navy", "Find kids' winter pants"), and each
+   Steps name the real places and things you mentioned ("Drive to Greenhill Nursery", "Find small tomato plants"), and each
    step says what you'll be doing (errand, computer, call...) so PIP acts out the right thing — one task can mix
    them (pull the numbers on the computer, then call Priya). Say when you'll start ("starting in 10 minutes",
    "at 2") and the task goes on the calendar at that time; PIP chimes and says **"Time to start: …"** then.
@@ -172,7 +182,7 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
    next break (step done, pause): **"Next: … (09:29)"** — then switch, or drag it to Tomorrow or Parked. A task you
    have already begun gets no start nudge. If you add a task while another is in progress, PIP says
    **"Added to today: …"** and keeps you on the current one.
-   Add the names and acronyms you use under **Settings → Words PIP should know** (e.g. OKR, Kubernetes, Priya): speech
+   Add the names and acronyms you use under **Settings → Words Pipsphere should know** (e.g. OKR, Kubernetes, Priya): speech
    recognition hears them better and Kimi fixes near-misses ("cuban eighties" → "Kubernetes").
 3. **Time you can feel.** While a step runs, a disc in the top-left corner shrinks like a kitchen timer, with the
    minutes left under it. At **5 minutes left** (steps of 8+ min) PIP chimes softly and turns to you; at **1 minute**
@@ -192,7 +202,7 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
   to tomorrow or park),
   parked tangents and tomorrow. Parked items from a meeting show the meeting's name; hover one for **Move to today**.
   The step list and the step tools are on **Focus**. The link status (**Linked**) sits under the menu in the dark-blue sidebar; the narrow **Tools** strip next to it
-  holds **PIP device**, **Settings** and the light/dark switch. **Drag** any task,
+  holds **Settings** (and **PIP device** once a board was connected) and the light/dark switch. **Drag** any task,
   reminder or one-time alarm between **Today** and **Tomorrow**, or onto **Parked tangents**; drag a parked item onto
   Today to start it (the row buttons do the same without a mouse). Moving the task in progress sets it down with its
   time left. **Park for later** on the
@@ -229,12 +239,12 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
   scrolls. The sort menu beside **Pages** orders the list by name (A-Z or Z-A), last edited, last opened, newest or
   oldest; pages inside a page follow the same order, and the choice is remembered. Tags sit on their own row (three shown, **+N more** for the rest). The **Tutorial** folder explains every
   tab, one page each - edit it or delete it. **Search notes** finds words anywhere in your pages. Folders
-  and tags are the same as for tasks; PIP **suggests tags** (your own tags you mentioned, meeting topics, tags of
+  and tags are the same as for tasks; Pipsphere **suggests tags** (your own tags you mentioned, meeting topics, tags of
   similar notes) - click one to add it. Notes are stored as plain Markdown, so the Obsidian folder can read them.
   **Voice notes** from PIP (picker → **Note**) show a **from PIP** pill and keep what you actually said under
   *What you said, word for word* (**Record 7 seconds into this page** adds speech to the page you have open). The local AI on this PC tidies them (fillers out, punctuation,
-  headings and bullets) but may not add anything: if its version has numbers or words you never said, PIP keeps
-  your own words, cleaned up, instead. With local AI off (**Voice notes from PIP** on the Notes page) you always get
+  headings and bullets) but may not add anything: if its version has numbers or words you never said, Pipsphere keeps
+  your own words, cleaned up, instead. With local AI off (the voice-notes switch on the Notes page) you always get
   your words, split into paragraphs. Voice notes never go to Kimi.
   **Record on PIP** (top of the Notes page) records a long note with PIP's own microphone - no time limit, pauses
   don't end it. PIP shows the recording screen with "Note"; click **Stop** in the app (or hold KEY on PIP) when you're
@@ -255,15 +265,15 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
   Ticked a step off too soon? **Redo** beside a done step (or **Not done yet** right after finishing one) makes it
   the current step again with its full time; the step you were on keeps its time left and comes next.
 - **Meetings:** every recorded (or imported) meeting with its date, time, length and speakers. Play the audio and
-  click a line's time to jump there. Speakers PIP doesn't know are **Speaker 01, Speaker 02...**: type a name and
-  Save — with **Remember this voice** ticked, PIP names that person automatically in later meetings. Fix a line's
+  click a line's time to jump there. Speakers Pipsphere doesn't know are **Speaker 01, Speaker 02...**: type a name and
+  Save — with **Remember this voice** ticked, Pipsphere names that person automatically in later meetings. Fix a line's
   speaker from its drop-down, edit a mis-heard word, merge two speakers who are the same person ("Same person as…"),
-  add a missed speaker, or tell PIP how many people were there and **Detect again**. Right after transcription the
+  add a missed speaker, or tell Pipsphere how many people were there and **Detect again**. Right after transcription the
   PC writes a **summary**, decisions, action items and topics itself (local AI, free, nothing leaves the PC; see
   *Meetings: summaries, Obsidian and questions* below). **Redo on this PC** makes it again; **Kimi** asks Kimi
   instead (uses your AI budget). The summary starts with the **Outcome** (how the meeting ended) and has **Key
   points** with times you can click. **Action items:** each shows whose it is (*yours* when the owner is you —
-  Settings → Meetings → *Your name in meetings*), the deadline as said and the date PIP worked out from the meeting's
+  Settings → Meetings → *Your name in meetings*), the deadline as said and the date Pipsphere worked out from the meeting's
   date (change it if it's wrong). Tick items (yours are pre-ticked) and choose **Make tasks** (on that date),
   **Reminders** (a ping at that date and time), **Park**, or **Not for me**. Something that isn't an action item at all: the **bin** on its row deletes it (Undo for a few seconds); it leaves every list and *Generate again* doesn't bring it back. A green note under the buttons (and PIP's screen) confirms what was made and when it is due; a reminder with no date goes to the next 9:00. Items with a date also appear on the
   **Calendar** as dashed "from meeting" blocks until you decide — click one to decide there, or drag it to another
@@ -272,21 +282,21 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
   **Ask your meetings** (top of the page) answers questions across every meeting — *"Who is sending the Q3 budget?"*,
   *"What did we decide yesterday?"*, *"What were last week's takeaways?"* — with links to where it was said; **Find**
   just lists the matching lines (no AI at all). Asking opens a **conversation** on its own page: type follow-ups at
-  the bottom (*"and who owns that?"*) - PIP remembers the last few questions. Every answer names the meetings and
+  the bottom (*"and who owns that?"*) - Pipsphere remembers the last few questions. Every answer names the meetings and
   times it used: the **Sources** under it open the meeting at that moment. **Copy** under an answer copies it with
   its sources; **Copy conversation** at the top copies every question and answer. The conversation is kept under
   **Recent** in the sidebar (a people icon marks questions about meetings): click it any time to reopen just the
   conversation and carry on; **New conversation** starts another one, and the × under Recent deletes it.
   *Ask* answers on this PC: it reads the closest meetings one at a time (the two closest whole, the others by the passages
   that match your question), notes what helps, and answers from those notes. *Kimi* reads the relevant meetings whole (uses your AI budget).
-  Questions find more than exact words: short forms and full names count as one (*"DE"* finds *"data extension"*,
-  *"JB"* finds *"Journey Builder"*; add your own in **Settings → Meetings → Ask AI search**), and once the small
+  Questions find more than exact words: you can teach it your short forms (*"PO = purchase
+  order"*, in **Settings → Meetings → Ask AI search**; the list starts empty), and once the small
   *nomic-embed-text* model is downloaded there, questions also match by meaning (*"spend"* finds talk about the
-  *budget*). If nothing matches at all, PIP reads your newest meetings' notes instead of giving up. It also reads the
+  *budget*). If nothing matches at all, Pipsphere reads your newest meetings' notes instead of giving up. It also reads the
   other meetings of the same series or topic, and when a later meeting changed a decision it says so - the newest
-  meeting counts as the current state. Name the meeting and PIP reads only that one: *"in the last meeting"*,
+  meeting counts as the current state. Name the meeting and Pipsphere reads only that one: *"in the last meeting"*,
   *"my latest 1:1"*, *"the last 3 meetings"*, *"the last Orbit meeting"*, a title (*"in the Orbit Weekly Sync"*) or a
-  date (*"on Dec 10th"*, *"12/10"*, *"2026-12-10"*). Name a person (*"what did Sam say about..."*) and PIP reads
+  date (*"on Dec 10th"*, *"12/10"*, *"2026-12-10"*). Name a person (*"what did Sam say about..."*) and Pipsphere reads
   their own lines first - with *"last meeting"*, the last meeting they spoke in. A misspelled word (*"vermnot"*)
   is matched to the nearest word your meetings hold. To be exact, type **@**: a list of people, meeting series and
   meetings opens and narrows as you type (*"@orb"* shows Orbit Weekly Sync); arrow keys move, **Enter** or **Tab**
@@ -312,16 +322,16 @@ PIP Companion also runs on a Mac (macOS 14 or newer). It works like the Windows 
   meetings keep the speakers you set; press **Detect again** to re-run detection on one.
 - **Alarms:** one-time or weekly alarms. Sound is either **Chime** or **Spoken wake-up, then chimes**: pick a voice,
   type a script or press **Write with Kimi** for a ~30-second (70-90 word) wake-up message, and **Preview on this
-  PC**. When it rings, PIP speaks the script, then chimes every few seconds for **1 minute** unless you dismiss it.
+  PC**. When it rings, Pipsphere speaks the script, then chimes every few seconds for **1 minute** unless you dismiss it.
   Any button on PIP (or Dismiss in the app) stops the voice and chimes immediately. **Test on device** rings PIP
   right away; a test closes by itself after **30 seconds** and never uses up the real alarm.
 - **Voice alarms by voice:** in the Alarms activity say e.g. *"wake me up at 5 for the gym with a lady's voice"*:
   Kimi writes the script, the default female wake-up voice is used (change it under Settings: Wake-up voice).
-- **Confirmation:** whenever PIP schedules something it shows a toast such as **"Alarm set: Wed 05:00"** on the
+- **Confirmation:** whenever Pipsphere schedules something it shows a toast such as **"Alarm set: Wed 05:00"** on the
   screen and in the app, plays a confirm chime and says it out loud.
 - **Device:** a live copy of PIP's screen and battery/health info.
 - **Settings:** Kimi API key (see below), speech status, voice picker and "Play on PIP" voice test.
-  **Settings → General → Appearance:** Light, Dark or *Like Windows* (the default); the moon/sun tile under
+  **Settings → General → Appearance:** Light, Dark or *Like Windows* (*Like the Mac* on a Mac; the default); the moon/sun tile under
   **Tools** switches between light and dark in one click.
 - Keyboard: **Space** start/pause · **N** brain dump · **S** cut in half · **1–8** switch views.
 
@@ -333,21 +343,21 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
   the other people on a Teams, Zoom or Meet call. *Microphone & options* picks another microphone (a headset, a USB
   or conference microphone) and has a **Test** button that listens for a moment and says whether it sounds good.
   While recording you see the time and a level bar for *You* and *The call*; **Pause** leaves that stretch out,
-  **Stop** sends the meeting off to be transcribed. The two sounds are kept apart, so PIP can tell the people in the
+  **Stop** sends the meeting off to be transcribed. The two sounds are kept apart, so Pipsphere can tell the people in the
   room from the people on the call (and names the one voice on your microphone after you). The tray icon also has
   **Record a meeting on this PC / Pause / Stop recording**. Headphones give the cleanest result; with a Bluetooth
-  headset's microphone PIP warns you that it records at phone-call quality.
+  headset's microphone Pipsphere warns you that it records at phone-call quality.
   **On a Mac** *what this PC plays* needs the free BlackHole audio device (greyed out without it); see **1a**.
 - **On PIP**: hold KEY, pick **Meeting**, hold KEY again to start; hold KEY once more to stop.
 - **With a phone** (iPhone or Android, on the same Wi-Fi; no app to install): **Connect a phone** shows a QR code.
-  Scan it with the phone's camera; a PIP page opens and connects by itself. The first time, the phone's browser warns
-  that the connection isn't trusted: the page has a button to install PIP's certificate once (it is only valid for
+  Scan it with the phone's camera; a Pipsphere page opens and connects by itself. The first time, the phone's browser warns
+  that the connection isn't trusted: the page has a button to install Pipsphere's certificate once (it is only valid for
   your own network, never for web sites). Then tap **Start recording** — keep the page open with the screen on. Or
   **Send a recording** you made with Voice Memos / Recorder. On Android you can add the page to the home screen; it
   then appears in the **Share** menu. On iPhone the page explains a one-time *Send to PIP* shortcut for the Share
   menu. Connected phones are listed in **Settings → Apps & phones**, where you can remove them.
   - **Meeting or voice note:** the switch at the top of the phone page decides where a recording goes. A voice note
-    is recorded on the phone and sent when you stop; PIP tidies and summarises it into a page in **Notes**. If sending
+    is recorded on the phone and sent when you stop; Pipsphere tidies and summarises it into a page in **Notes**. If sending
     fails, the page keeps it with **Send again** and **Save to phone**.
   - **Away from home:** put Tailscale on this PC and the phone (same account) and use the Tailscale address (100.x).
     The wizard's first step asks where you'll use the phone and picks the address for you.
@@ -355,8 +365,8 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
     phone says "the server stopped responding"), and the certificate with **full trust** (Settings → General → About →
     Certificate Trust Settings). Safari can skip the warning, Shortcuts and live recording can't.
   - **Home Screen icon:** it keeps its own connection, apart from Safari. Connect once from inside the icon.
-  - **Shortcuts** (record and send with no page): the phone page lists a *PIP note* and a *PIP meeting* recipe with
-    **Copy** buttons. Paste, don't type: a stray space makes PIP answer "Invalid HTTP request received".
+  - **Shortcuts** (record and send with no page): the phone page lists a *Pipsphere note* and a *Pipsphere meeting* recipe with
+    **Copy** buttons. Paste, don't type: a stray space makes Pipsphere answer "Invalid HTTP request received".
   - **Share does nothing** (or iPhone says "XPC error received on message"): the share menu for Shortcuts got stuck;
     restart the iPhone and share again.
   - Something wrong? The wizard's last step, **If something goes wrong**, lists each message and its fix.
@@ -365,13 +375,13 @@ anywhere on the page), and a search box that finds words or, with **Ask**, answe
 **Reviewing a meeting.** Pick it in the list. The **transcript** is on the left with the player (speed, **Follow**:
 the transcript scrolls with the audio); click a time to listen, change a line's speaker, or fix a word with the
 pencil. Its toolbar has **Copy**, **Recording** (show the file in its folder, download it, transcribe again) and
-**Speakers** (name a voice once and PIP recognises it later). The box under the transcript is for **context**: who
-was there and what it was for. PIP uses it when it writes the note, and keeps it as your notes. The **note** is on
+**Speakers** (name a voice once and Pipsphere recognises it later). The box under the transcript is for **context**: who
+was there and what it was for. Pipsphere uses it when it writes the note, and keeps it as your notes. The **note** is on
 the right: **Generate note** writes it with the AI chosen next to it (*On this PC*, *Kimi* or *Another AI*);
 **Template** picks the format; **Copy** and **Export** share it. Action items are a table; **Plan these…** turns
 them into tasks or reminders. Keys: **Space** play/pause, **J / L** back / ahead 5 s, **/** search, **N** next match.
 Archive, delete and the graph are under **⋯**.
-- **Template** shows the summary as *PIP standard* or as a stand-up, 1:1, project sync, retrospective,
+- **Template** shows the summary as *Standard* or as a stand-up, 1:1, project sync, retrospective,
   client call, brainstorm, webinar or lecture — or your own format (**Settings → Summary formats → New format**: name the
   sections and say what goes in each). Switching only rewrites the summary's sections (under a minute on this PC);
   action items and the calendar stay as they are. **Make again** makes the whole summary again, on this PC or with
@@ -393,39 +403,39 @@ Archive, delete and the graph are under **⋯**.
 - **Local AI.** Summaries and questions use a model running on your PC through **Ollama** (free, from ollama.com).
   Install it once, then open **Settings → Meetings** and choose a model from the list. Each one shows what it is
   good for, its download size, a quality rating (●●●●○) and whether it fits your PC: *Fits your GPU* (fast),
-  *GPU + RAM, slower*, *CPU only, slow* or *Too big* (hidden unless you ask). PIP marks one as **Recommended** for
+  *GPU + RAM, slower*, *CPU only, slow* or *Too big* (hidden unless you ask). Pipsphere marks one as **Recommended** for
   your PC (an 8 GB laptop GPU: `gemma4:e4b`, a 6 GB download that uses about 5 GB of the GPU). **Download & use** fetches it and switches to it when the
   download finishes; **Use** switches between downloaded models; the bin removes one from disk (not the one in
   use). Any other model from ollama.com/library can be typed in below the list. Until then summaries show *"local AI not running"* and
   you can still use **Kimi** per meeting. A meeting is never summarised by itself: when its transcript is ready,
   open it and press **Generate note** (on this PC by default; the menu next to it offers Kimi or another AI).
-  PIP never switches to Kimi by itself. **Summary quality:**
+  Pipsphere never switches to Kimi by itself. **Summary quality:**
   *Careful* (default, about 2 minutes per meeting: it double-checks every action item against what was said) or
   *Fast* (one pass, about 40 seconds). **Meeting speech-to-text:** *Automatic* uses NVIDIA Parakeet, the most
   accurate model for meetings recorded across a room (on an NVIDIA graphics card about 1-2 minutes per hour of
-  meeting, on the processor about 5-8; it downloads once, 2.5 GB). Names and terms in **Words PIP should know**
+  meeting, on the processor about 5-8; it downloads once, 2.5 GB). Names and terms in **Words Pipsphere should know**
   come out spelled the way you wrote them more often. The Whisper models are still there; *large-v3-turbo* uses an
   NVIDIA card. **Remove filler words** (on by default) takes out "um", "uh",
   stutters ("the the") and comma-wrapped ", you know," from transcripts and voice commands; the original words are
   kept, and **Clean up existing transcripts** applies it to meetings recorded earlier.
 - **Several things at once.** Transcriptions always go first: a summary waits for them, and a long meeting is
-  summarised in parts so it can pause between parts and continue later without redoing work. While PIP is
+  summarised in parts so it can pause between parts and continue later without redoing work. While Pipsphere is
   listening to or transcribing a voice command, summaries wait too. A one-hour meeting takes about a minute on a
   laptop GPU.
-- **Obsidian.** In **Settings → Meetings → Obsidian vault**, pick your vault (PIP suggests the ones Obsidian knows)
+- **Obsidian.** In **Settings → Meetings → Obsidian vault**, pick your vault (Pipsphere suggests the ones Obsidian knows)
   and Save. Every finished meeting is written into the folder **PIP Meetings**: one note per meeting (date, people
   as `[[links]]`, topics, summary, decisions, action items as checkboxes, a link to the full transcript), the
   transcript in `Transcripts/`, a **Meetings index** and a list of all **Action items**. Write your own thoughts
-  under **My notes** in a meeting's note — PIP keeps them when it updates the note, and an action item you tick in
-  Obsidian shows as done in PIP. Deleting a meeting in PIP leaves its note in the vault. Each topic gets a hub note
+  under **My notes** in a meeting's note — Pipsphere keeps them when it updates the note, and an action item you tick in
+  Obsidian shows as done in Pipsphere. Deleting a meeting in Pipsphere leaves its note in the vault. Each topic gets a hub note
   in `Topics/` and each recurring meeting series one in `Series/` (meetings whose titles differ only by a date or a
   number): the current decisions and changes first, newest first, then the ones a later meeting replaced (struck
   through, tagged `#superseded`, with a link to the newer meeting), open action items and every meeting. A meeting
-  note's frontmatter also has `series`, `projects` (your own words from **Words PIP should know** that came up),
+  note's frontmatter also has `series`, `projects` (your own words from **Words Pipsphere should know** that came up),
   `status` (open, done, archived) and `changes`.
-- **Change log.** Careful summaries (and long meetings) list **Data, tracking and report changes** separately from
-  decisions: a field added to a data extension, a suppression or exclusion rule, a filter, a schedule that moved, a
-  tracking tag, how a metric is counted - each with the moment it was said. Only changes the transcript shows as
+- **Change log.** Careful summaries (and long meetings) list **Changes agreed** separately from decisions: a
+  date that moved, an amount, a clause or a rule, who is included, how something is worked out - each with the moment
+  it was said. Only changes the transcript shows as
   agreed or made are kept. The next meeting of a series is summarised with the previous one's decisions and open
   items as background, so it can tell what changed.
 - **Folders.** Keep work and personal meetings apart: on **Meetings**, the button beside the folder list (**Move meetings
@@ -443,7 +453,7 @@ Archive, delete and the graph are under **⋯**.
   with the ordinary **Markdown** export. (3) Paste the AI's reply into the box, or **Choose file…** if it gave you a
   `.md` file, optionally type which AI it was, and press **Use this summary**. It replaces the meeting's summary:
   action items, due dates, the calendar and the Obsidian note update as usual, and action items you already decided
-  on keep your choice. If PIP says the text doesn't look like a summary, ask the AI to answer in the format from the
+  on keep your choice. If Pipsphere says the text doesn't look like a summary, ask the AI to answer in the format from the
   prompt (headings such as *## Summary* and *## Action items*).
 - **Asking with other AI tools.** The vault is laid out so any AI assistant can read it cheaply: the index first,
   then the meeting notes, and a transcript only for exact wording (see `_About these notes.md` in the folder).
@@ -451,7 +461,7 @@ Archive, delete and the graph are under **⋯**.
 ## 5d. Your day, read out loud
 - **Start it** from **Today → Your day** (*Read on PIP* or *Read on this PC*), by saying "Hi ESP, summarize my day",
   or every day at a time you pick in **Settings → Speech → Day summary**.
-- **What PIP says:** what you finished and what is still open today, open reminders and parked ideas, each of
+- **What you hear:** what you finished and what is still open today, open reminders and parked ideas, each of
   today's meetings with its outcome, then **what's coming up tomorrow** (times first). Nothing is made up: it is read
   straight from your tasks, calendar and meeting summaries.
 - **Action items:** for each action item today's meetings left without a decision (yours first), PIP reads it and
@@ -460,31 +470,31 @@ Archive, delete and the graph are under **⋯**.
   and microphone**: after each question PIP chimes and listens - just answer (KEY sends at once). With firmware older
   than 1.10, say **"Hi ESP"** and your answer instead. Read on this PC, it listens on the PC's microphone. The app shows every question
   with buttons and a date picker too. Skipped items stay in **Meetings → Action items** and on the calendar.
-- **Voice:** PIP's own voice by default (**Settings → Voice → PIP's voice**). *Piper* is recommended: it barely
-  touches the local AI models. *Kokoro* (more natural, a one-time ~355 MB download) slows meeting summaries a little
-  while it speaks, so PIP uses Piper by itself while a meeting is transcribed or summarised. Both run on this PC;
+- **Voice:** Pipsphere's voice by default (**Settings → Voice & speech**). *Piper* is recommended: it barely
+  touches the local AI models. *Kokoro* (more natural, a one-time ~355 MB download; only when you run Pipsphere from its source) slows meeting summaries a little
+  while it speaks, so Pipsphere uses Piper by itself while a meeting is transcribed or summarised. Both run on this PC;
   nothing is sent anywhere.
 - Changed your mind? Delete the reminder (or task, or parked note) and the action item is undecided again - in
   **Meetings** and in the next day summary.
 
 ## 5c. Connecting your own app or AI assistant
-Settings is split into sections in a list on the left. **Settings → Connections** lets other software use PIP on this PC — each with its own key and only for
+Settings is split into sections in a list on the left. **Settings → Apps & phones** lets other software use Pipsphere on this PC — each with its own key and only for
 what you allow (read meetings, add recordings, record, tasks). Each kind has a short step-by-step wizard: **A phone**, **An AI assistant**, **Your own app** (a code for an app on
-another device, a key for a script on this PC) and **A webhook**. **Reachable on my home network** opens PIP to your home network over
+another device, a key for a script on this PC) and **A webhook**. **Reachable on my home network** opens Pipsphere to your home network over
 HTTPS (every call still needs a key; the desktop app itself stays private). **AI assistants (MCP)** copies the setup
 for Claude Desktop, Claude Code and others, so an assistant can search your meetings, read summaries and start a
 recording. **Webhooks** tell your own server when a meeting is recorded, transcribed or summarised. Developers: see
 `docs/API.md`.
 
 ## 6. Kimi AI (required for planning)
-PIP uses Kimi to break tasks into steps. Set it up once: **Settings → Kimi API key → paste → Test this key →
+Pipsphere uses Kimi to break tasks into steps. Set it up once: **Settings → Kimi API key → paste → Test this key →
 Save key**. The key is kept in Windows Credential Manager (on a Mac: the Keychain); the app shows only its last 4
 characters. The model is
 picked automatically: the newest *standard* Kimi model (never the pricier "highspeed"/turbo variants); you
 can pin one under **Kimi model**. Your brain-dump text is sent to
 Moonshot for planning.
 
-If Kimi can't be reached, PIP flashes **"AI has left the device"** and waits. Press any button to dismiss — your
+If Kimi can't be reached, Pipsphere flashes **"AI has left the device"** and waits. Press any button to dismiss — your
 words are not lost: they're saved as a parked note you can promote later.
 
 ## 6a. Wi-Fi, firmware updates, wake word, AI costs
@@ -512,28 +522,28 @@ words are not lost: they're saved as a parked note you can promote later.
   say the wake word **again** and talk hands-free; PIP stops listening after a 3.5 s pause (or when you click KEY).
   The microphone audio stays on PIP until it hears the word. *Test* checks the detector with a synthetic voice.
 - **AI costs:** **Settings → AI usage & budget** shows Kimi tokens and dollars per day and this month. Set a
-  monthly cap: at 80 % you get a warning, at 100 % PIP stops planning (screen: *AI budget reached*) and parks your
+  monthly cap: at 80 % you get a warning, at 100 % Pipsphere stops planning (screen: *AI budget reached*) and parks your
   words until you raise the cap or the month ends. Prices per model are editable if Moonshot changes them.
 
 ## 6a2. Updates and error reports
 - **Updates:** **Settings → Updates & help** shows your version and the newest one with what's new. *Check for
-  updates* is on (PIP looks every few hours; *Check now* looks at once). *Install updates automatically* is your
-  choice - PIP asks once, in the setup wizard or on that card. With it on, PIP downloads the new version, checks
-  that it really comes from PIP's makers (signature and checksum), and installs it when nothing is going on: never
-  during a recording, a focus session, a transcription or a ringing alarm. PIP closes for about half a minute and
+  updates* is on (Pipsphere looks every few hours; *Check now* looks at once). *Install updates automatically* is your
+  choice (the last setup screen offers it too). With it on, Pipsphere downloads the new version, checks
+  that it really comes from Pipsphere's makers (signature and checksum), and installs it when nothing is going on: never
+  during a recording, a focus session, a transcription or a ringing alarm. Pipsphere closes for about half a minute and
   opens again; your data stays. With it off, press **Update now** when it suits you. After an update the card says
   so and, if the new app brings newer firmware for PIP, offers **Update PIP** (one click, ~25 s over USB).
 - **Error reports:** press **Send error report** (Settings → Updates & help or General → Getting help, or on an
   error message). Write what you were doing and press **Show what will be sent**: you see every file of the report
-  exactly as it would be shared. Before you see it PIP removes keys and passwords, names, your tasks, notes and
+  exactly as it would be shared. Before you see it Pipsphere removes keys and passwords, names, your tasks, notes and
   meetings, transcripts, Wi-Fi names, IP and MAC addresses and your user name in folder paths. **Save and open a
   GitHub issue** saves the zip on this PC and opens a prefilled issue page; drag the zip in and press *Submit new
   issue*. Nothing is sent until you do that (GitHub issues are public). **Save the report only** just keeps the zip.
-- **Keep a list of problems** (off by default): PIP notes what went wrong, on this PC only, and shows the count on
+- **Keep a list of problems** (off by default): Pipsphere notes what went wrong, on this PC only, and shows the count on
   the Error reports card so you can review and send them together - or forget them.
 
 ## 6b. Error screens
-If anything goes wrong or gets stuck (for example "Planning…" never finishes), PIP shows a ⚠ error screen with a
+If anything goes wrong or gets stuck (for example "Planning…" never finishes), Pipsphere shows a ⚠ error screen with a
 short explanation instead of freezing, flashing briefly to get your attention. **Press any button to dismiss.**
 The same message appears in the app with a Dismiss button and **Send error report** (see 6a2). Details are written
 to `data/logs/errors.log`.
@@ -546,7 +556,7 @@ PC cannot see PIP, so **PIP calls the PC over the internet** instead. You set th
 2. Make this PC reachable from the internet (**B**, **C** or **C2**).
 3. Turn on **Away from home** in the app (**D**).
 
-**This PC must stay on, with PIP Companion running and connected to the internet.** PIP only calls *this* PC (the
+**This PC must stay on, with Pipsphere running and connected to the internet.** PIP only calls *this* PC (the
 one it was paired with over USB).
 
 ### A. Save the networks PIP will use
@@ -599,7 +609,7 @@ Use this only if you cannot use Tailscale and you know your way around your rout
    PC's address, port **18423**.
 3. Find your **public address**: the WAN or internet IP shown in the router. Most home connections get a new public
    IP from time to time, so a free **dynamic DNS** name (many routers have this built in) is better than the bare IP.
-4. When Windows asks whether PIP Companion may communicate on networks, allow **Private networks**.
+4. When Windows asks whether Pipsphere may communicate on networks, allow **Private networks**.
 
 > If the WAN address shown in your router differs from the address a "what is my IP" website shows, your provider
 > shares one public address among many customers (CGNAT) and a port forward **cannot** work. Use Tailscale (**B**).
@@ -666,7 +676,7 @@ for a minute; the spoken script needs the PC). The top bar says
 After 15 idle minutes offline PIP rests (sleep screen); press any button to wake it.
 
 ## 8. Troubleshooting
-- **Screen says OFFLINE while plugged in:** open PIP Companion (tray icon must be running); see section 9 to
+- **Screen says OFFLINE while plugged in:** open Pipsphere (tray icon must be running); see section 9 to
   check it and restart it.
 - **"Connect PC for Voice":** voice needs the app running and the cable connected.
 - **Voice not understood:** speak after the Listening screen appears; check Settings → Speech-to-text = Ready.
@@ -680,7 +690,7 @@ After 15 idle minutes offline PIP rests (sleep screen); press any button to wake
   2. Tailscale: run `tailscale funnel status` — it must list port 10000 (or yours) forwarding to
      `tcp://localhost:18423`. If not, run the command in **6c B** again. Check that the address in the app matches.
   3. Port forward: the router rule must point to this PC's current address; your public IP may have changed (use a
-     dynamic-DNS name); and Windows Firewall must allow PIP Companion on private networks.
+     dynamic-DNS name); and Windows Firewall must allow Pipsphere on private networks.
   4. *This PC: cannot listen on port 18423* in the card: another program uses that port. Pick another **Local port**
      in the app and use the same number in the Funnel command or port forward.
   5. The Away card's *PIP* line says *Off*: PIP never received the address (it only learns it while connected).
@@ -692,27 +702,27 @@ After 15 idle minutes offline PIP rests (sleep screen); press any button to wake
 - **Logs:** `data/logs/pip.log` (everything) and `data/logs/errors.log` (only problems). Installed app: the `logs`
   folder in `%LOCALAPPDATA%\PIP` (Windows) or `~/Library/Application Support/PIP` (Mac).
   **Restore Waveshare demo firmware:** see README.
-- **Mac: "PIP can't be opened because Apple cannot check it":** try to open PIP once, then click
+- **Mac: "Pipsphere can't be opened because Apple cannot check it":** try to open it once, then click
   **Open Anyway** in **System Settings → Privacy & Security** (needed once, the app isn't signed yet).
-- **Mac: recordings are silent:** PIP has no microphone permission. **System Settings → Privacy & Security →
-  Microphone** → turn **PIP** on, then quit PIP (Cmd+Q) and open it again.
+- **Mac: recordings are silent:** Pipsphere has no microphone permission. **System Settings → Privacy & Security →
+  Microphone** → turn **Pipsphere** on, then quit it (Cmd+Q) and open it again.
 
 ## 9. Starting, restarting and checking the host
-The **host** is the part of PIP that runs on your PC: it talks to PIP over USB or Wi-Fi, runs Kimi planning, speech
+The **host** is the part of Pipsphere that runs on your PC: it talks to PIP over USB or Wi-Fi, runs Kimi planning, speech
 recognition, meetings and alarms, and serves the Companion app at **http://127.0.0.1:18421**. It runs inside the
-**PIP Companion** tray app. PIP keeps working on its own while the host is off (see 7), but voice, planning,
+**Pipsphere** tray app. Pipsphere keeps working on its own while the host is off (see 7), but voice, planning,
 meetings and spoken alarms need it.
 
-Terminal commands below are for **PowerShell**, run from the PIP folder (where you cloned or unpacked it). On a Mac,
+Terminal commands below are for **PowerShell**, run from the Pipsphere folder (where you cloned or unpacked it). On a Mac,
 see **On a Mac** at the end of this section.
 
 ### Start it
-- **Normal:** double-click **PIP Companion** (Desktop or Start menu). The app window opens and the PIP icon appears
+- **Normal:** double-click **Pipsphere** (Desktop or Start menu). The app window opens and the Pipsphere icon appears
   in the tray. Right-click the icon → **Start with Windows** to have it start every time you log in.
-- **Installed app (PIP.exe):** that is all - the commands below are only for running PIP from its source folder
-  (shortcut **PIP Companion (dev)**). From a terminal: `& "$env:LOCALAPPDATA\Programs\PIP Companion\PIP.exe"`
-  (add `--background` for tray only); stop it with `Stop-Process -Name PIP`. Its logs are in
-  `%LOCALAPPDATA%\PIP\logs`. Only one PIP can run at a time: quit the other one first.
+- **Installed app (Pipsphere.exe):** that is all - the commands below are only for running Pipsphere from its source folder
+  (shortcut **Pipsphere (dev)**). From a terminal: `& "$env:LOCALAPPDATA\Programs\Pipsphere\Pipsphere.exe"`
+  (add `--background` for tray only); stop it with `Stop-Process -Name Pipsphere`. Its logs are in
+  `%LOCALAPPDATA%\PIP\logs`. Only one Pipsphere can run at a time: quit the other one first.
 - **Shortcuts missing (source folder)?** Recreate them once:
   ```powershell
   .\tools\install_windows.ps1
@@ -722,13 +732,13 @@ see **On a Mac** at the end of this section.
   Start-Process .venv\Scripts\pythonw.exe -ArgumentList '"tools\pip_tray.pyw"'
   ```
 - **From a terminal, tray only (no window):** add `--background`. Open the window later from the tray icon
-  (**Open PIP**) or by browsing to http://127.0.0.1:18421.
+  (**Open Pipsphere**) or by browsing to http://127.0.0.1:18421.
   ```powershell
   Start-Process .venv\Scripts\pythonw.exe -ArgumentList '"tools\pip_tray.pyw"','--background'
   ```
 
 ### Stop or restart it
-- **Normal:** right-click the tray icon → **Quit PIP**, then open **PIP Companion** again.
+- **Normal:** right-click the tray icon → **Quit Pipsphere**, then open **Pipsphere** again.
 - **From a terminal** (e.g. the tray icon is gone but the host still runs):
   ```powershell
   Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | ? CommandLine -match pip_tray | % { Stop-Process -Id $_.ProcessId }
@@ -737,10 +747,10 @@ see **On a Mac** at the end of this section.
 - Restarting **pauses a running focus timer** (it keeps the time left) — press KEY or Start to carry on.
 - **Don't restart during a meeting recording:** what was recorded before the restart is kept and transcribed, but
   audio after it is not captured. If it happens, hold KEY on PIP to end the meeting and start a new one.
-- After updating PIP's software, restart once so the new version is used.
+- After updating Pipsphere's software, restart once so the new version is used.
 
 ### Check that it runs
-- Open **http://127.0.0.1:18421** — the Companion app should load. Under the menu in the sidebar it says **Linked · PIP device** when PIP
+- Open **http://127.0.0.1:18421** — the Companion app should load. Under the menu in the sidebar it says **Linked · PIP device** when Pipsphere
   is connected (over USB or Wi-Fi).
 - PIP's bottom bar shows the link symbol instead of **OFFLINE**.
 - **Settings** shows Speech-to-text **Ready** and the Kimi key **active**.
@@ -752,18 +762,18 @@ PIP's USB port:
 ```powershell
 .venv\Scripts\python -m uvicorn service.main:create_app --factory --app-dir host --port 18421
 ```
-Press **Ctrl+C** to stop it, then start PIP Companion normally again.
+Press **Ctrl+C** to stop it, then start Pipsphere normally again.
 
 ### On a Mac
-Commands for **Terminal**, run from the PIP folder.
-- **Installed app:** open **PIP** (Launchpad, Spotlight or `open -a PIP`); **Start at login** in its menu bar
-  menu starts it at every login. Quit with **Cmd+Q** or **Quit PIP** in the menu bar. From Terminal:
+Commands for **Terminal**, run from the Pipsphere folder.
+- **Installed app:** open **Pipsphere** (Launchpad, Spotlight or `open -a Pipsphere`); **Start at login** in its menu bar
+  menu starts it at every login. Quit with **Cmd+Q** or **Quit Pipsphere** in the menu bar. From Terminal:
   ```bash
-  open -a PIP                      # start (add: --args --background  for the menu bar icon only)
-  osascript -e 'quit app "PIP"'    # quit
+  open -a Pipsphere                      # start (add: --args --background  for the menu bar icon only)
+  osascript -e 'quit app "Pipsphere"'    # quit
   ```
-  The quit command may print *User cancelled (-128)*: PIP still quits (it closes down itself, a second later).
-  Logs: `~/Library/Application Support/PIP/logs`. Only one PIP can run at a time.
+  The quit command may print *User cancelled (-128)*: Pipsphere still quits (it closes down itself, a second later).
+  Logs: `~/Library/Application Support/PIP/logs`. Only one Pipsphere can run at a time.
 - **From the source folder, with the app window:**
   ```bash
   .venv/bin/python tools/pip_tray.pyw
@@ -772,9 +782,9 @@ Commands for **Terminal**, run from the PIP folder.
 - **Stop it from Terminal** (the menu bar icon is gone but the host still runs):
   ```bash
   pkill -f pip_tray.pyw            # source folder
-  pkill -x PIP                     # installed app
+  pkill -x Pipsphere                     # installed app
   ```
-- **In a console (for troubleshooting):** quit PIP first, then
+- **In a console (for troubleshooting):** quit Pipsphere first, then
   ```bash
   .venv/bin/python -m uvicorn service.main:create_app --factory --app-dir host --port 18421
   ```
@@ -782,10 +792,10 @@ Commands for **Terminal**, run from the PIP folder.
   **Ready**.
 - **Build the app yourself** (Xcode command line tools, Python 3.11+ in `.venv`, Node.js 20.19+):
   ```bash
-  tools/build_mac.sh               # -> build/app/dist/PIP.app and build/app/PIP-<version>.dmg
+  tools/build_mac.sh               # -> build/app/dist/Pipsphere.app and build/app/Pipsphere-<version>.dmg
   ```
   Unsigned (ad-hoc) unless `PIP_SIGN_IDENTITY` names your *Developer ID Application* certificate; notarized when
   `PIP_NOTARY_PROFILE` names a profile made with `xcrun notarytool store-credentials`. `--release` stops with an
   error unless both are set (what a published download needs).
-- **Is the board seen over USB?** `ls /dev/cu.usbmodem*` should list it while it is plugged in; PIP finds it by
+- **Is the board seen over USB?** `ls /dev/cu.usbmodem*` should list it while it is plugged in; Pipsphere finds it by
   itself (only Espressif's USB ID, as on Windows).

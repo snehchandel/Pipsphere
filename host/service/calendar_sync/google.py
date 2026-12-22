@@ -14,6 +14,7 @@ AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 API = "https://www.googleapis.com/calendar/v3"
 SCOPE = "https://www.googleapis.com/auth/calendar"
+OWN_NAMES = ("Pipsphere", "PIP")  # the calendar the app writes to; "PIP" before 1.5
 
 
 def pkce() -> tuple[str, str]:
@@ -87,10 +88,10 @@ class GoogleCalendar:
 
     def ensure_pip(self, access: str) -> str:
         for cal in self.calendars(access):
-            if cal["name"] == "PIP":
+            if cal["name"] in OWN_NAMES:
                 return cal["id"]
         r = self.client.post(API + "/calendars", headers={"Authorization": f"Bearer {access}"},
-                             json={"summary": "PIP", "description": "Tasks and reminders from PIP"})
+                             json={"summary": OWN_NAMES[0], "description": "Tasks and reminders from Pipsphere"})
         r.raise_for_status()
         return str(r.json()["id"])
 

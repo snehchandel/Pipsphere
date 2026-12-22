@@ -67,7 +67,7 @@ class LocalCA:
             ca = x509.load_pem_x509_certificate(self.ca_crt.read_bytes())
         else:
             ca_key = ec.generate_private_key(ec.SECP256R1())
-            name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"PIP on {hostname()[:42]} (this PC only)")])  # max 64
+            name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"Pipsphere on {hostname()[:30]} (this computer only)")])
             permitted: list[x509.GeneralName] = [x509.IPAddress(ipaddress.ip_network(n)) for n in PRIVATE_NETS]
             permitted += [x509.DNSName("local"), x509.DNSName(hostname())]
             ca = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(ca_key.public_key())

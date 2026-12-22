@@ -40,8 +40,10 @@ ISSUES_URL = "https://github.com/snehchandel/Pipsphere/issues/new"
 TRUSTED_KEYS: dict[str, str] = {
     "fd75acb9": "QNNS+kbgjRFJuQd3uJ9onxIWUP0cmxDMJewPOBBj2xc=",
 }
-# platform -> the file name its asset must have
-ASSET_NAMES = {"windows-x64": "PIP-Setup-{version}.exe", "macos": "PIP-{version}.dmg"}
+# platform -> the file names its asset may have
+# (the PIP names are the ones 1.4 accepts: until those copies have updated, a release's manifest uses them, ADR-077)
+ASSET_NAMES = {"windows-x64": ("Pipsphere-Setup-{version}.exe", "PIP-Setup-{version}.exe"),
+               "macos": ("Pipsphere-{version}.dmg", "PIP-{version}.dmg")}
 MAX_ASSET = 1_500_000_000
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -111,7 +113,8 @@ def _asset(platform: str, version: str, raw: Any) -> Asset:
         raise ManifestError(f"the {platform} file entry is malformed")
     name, url = str(raw.get("name") or ""), str(raw.get("url") or "")
     size, sha = raw.get("size"), str(raw.get("sha256") or "").lower()
-    if name != ASSET_NAMES[platform].format(version=version) or not url.startswith("https://") or not url.endswith("/" + name):
+    names = [n.format(version=version) for n in ASSET_NAMES[platform]]
+    if name not in names or not url.startswith("https://") or not url.endswith("/" + name):
         raise ManifestError(f"the {platform} file's name or address is wrong")
     if not isinstance(size, int) or isinstance(size, bool) or not 0 < size <= MAX_ASSET or not _SHA256.match(sha):
         raise ManifestError(f"the {platform} file's size or checksum is missing")
@@ -129,17 +132,17 @@ def verify_manifest(data: bytes | str | dict[str, Any], keys: dict[str, str] | N
         raise ManifestError("unknown update information format")
     kid = str(doc.get("key_id") or "")
     if kid not in keys:
-        raise ManifestError("the update is signed with a key this PIP does not trust")
+        raise ManifestError("the update is signed with a key this Pipsphere does not trust")
     try:
         pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(keys[kid], validate=True))
         sig = base64.b64decode(str(doc.get("signature") or ""), validate=True)
         pub.verify(sig, canonical(doc["signed"]))
     except (InvalidSignature, ValueError) as e:
-        raise ManifestError("the update's signature does not match - it was not made by PIP's release key") from e
+        raise ManifestError("the update's signature does not match - it was not made by Pipsphere's release key") from e
     s = doc["signed"]
     raw_assets = s.get("assets")
     if s.get("app") != APP or not isinstance(raw_assets, dict) or not raw_assets:
-        raise ManifestError("this update is not for PIP Companion")
+        raise ManifestError("this update is not for Pipsphere")
     version = str(s.get("version") or "")
     try:
         parse_version(version)
@@ -148,6 +151,6 @@ def verify_manifest(data: bytes | str | dict[str, Any], keys: dict[str, str] | N
     # platforms this build does not know are skipped (a newer manifest may list more); known ones must be valid
     assets = {p: _asset(p, version, raw) for p, raw in raw_assets.items() if p in ASSET_NAMES}
     if not assets:
-        raise ManifestError("this update has no installer PIP knows")
+        raise ManifestError("this update has no installer Pipsphere knows")
     return Release(version=version, notes=str(s.get("notes") or "")[:20000], published=str(s.get("published") or ""),
                    firmware=str(s.get("firmware") or ""), assets=assets)

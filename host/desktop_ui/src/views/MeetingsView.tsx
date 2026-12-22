@@ -3,7 +3,7 @@ import type { DragEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import type { Folder, MeetingHit, MeetingList, MeetingListItem } from "../api/types";
 import type { AskEngine } from "../components/AskPanel";
 import { FileMeetingsDialog, MeetingFolderPicker } from "../components/MeetingFolders";
@@ -20,6 +20,7 @@ import { folderName, inMeetingFolder, NO_FOLDER, setMeetingFolder, useMeetingFol
 import { clock } from "../lib/meetingFormat";
 import { cn } from "../lib/utils";
 import { formatTime } from "../lib/format";
+import { PC } from "../lib/platform";
 
 /* Meetings: a sidebar to start a recording, find a meeting (words in any transcript, or a question) and pick one;
    the meeting itself on the right (MeetingReview). Everything is transcribed and summarised on this PC. */
@@ -76,7 +77,7 @@ function FindBox({ folder, where, onOpen, onAsk }: {
       {ok && <div className="flex flex-wrap gap-1">
         <Button size="sm" disabled={busy} onClick={() => void find()}>
           {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />} Find</Button>
-        <Button size="sm" variant="secondary" disabled={q.trim().length < 3} onClick={() => ask("local")} title={`Answer it from ${where ? `the meetings in ${where} only` : "all your meetings"}, on this PC`}>
+        <Button size="sm" variant="secondary" disabled={q.trim().length < 3} onClick={() => ask("local")} title={`Answer it from ${where ? `the meetings in ${where} only` : "all your meetings"}, on this ${PC}`}>
           <Cpu size={14} aria-hidden /> Ask</Button>
         <Button size="sm" variant="ghost" disabled={q.trim().length < 3} onClick={() => ask("kimi")} title="Ask Kimi instead (uses your AI budget)">
           <Sparkles size={14} aria-hidden /> Kimi</Button>
@@ -115,6 +116,7 @@ function MeetingRow({ m, selected, onPick }: { m: MeetingListItem; selected: boo
 }
 
 export default function MeetingsView() {
+  const pip = usePip();
   const { meetingEvt, run, streamsN, pcRec } = useLive();
   const [list, setList] = useState<MeetingList | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -213,7 +215,7 @@ export default function MeetingsView() {
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(false); }} onDrop={onDrop}
       className="relative grid gap-3 lg:h-[calc(100vh-64px)] lg:grid-cols-[272px_minmax(0,1fr)]">
       <TopBar title="Meetings" meta={`${items.length}${list && list.status.queued > 0 ? ` · ${list.status.queued} waiting` : ""}`}
-        tip="Everything is transcribed and summarised on this PC. Drop an audio file on this page to transcribe it."
+        tip={`Everything is transcribed and summarised on this ${PC}. Drop an audio file on this page to transcribe it.`}
         tabs={<Tabs label="Meetings view" value={tab} onChange={setTab}
           tabs={[{ value: "list", label: "List", icon: <LayoutList size={16} aria-hidden /> }, { value: "graph", label: "Graph", icon: <Waypoints size={16} aria-hidden /> }]} />}
         primary={!pcRec.active && <Button variant="primary" onClick={() => setRec(true)}><Plus size={16} aria-hidden /> New recording</Button>}>
@@ -244,7 +246,7 @@ export default function MeetingsView() {
         </nav>
         <div className="flex items-center justify-between border-t border-line pt-2 text-xs text-muted">
           <span>{list && list.status.queued > 0 ? `${list.status.queued} waiting to be transcribed` : `${items.length} meeting${items.length === 1 ? "" : "s"}`}</span>
-          <button className="underline" onClick={() => setVoicesOpen(true)}>Voices PIP knows ({voices.length})</button>
+          <button className="underline" onClick={() => setVoicesOpen(true)}>Voices Pipsphere knows ({voices.length})</button>
         </div>
       </aside>
 
@@ -261,8 +263,8 @@ export default function MeetingsView() {
               onShowInGraph={() => { setNode(`meeting:${sel}`); setTab("graph"); }} />
               : <div className="flex h-[60vh] flex-col items-center justify-center gap-2 rounded-panel bg-surface text-center shadow-card">
                 <p className="text-lg font-semibold">Record your first meeting</p>
-                <p className="max-w-md text-sm text-muted">Press New recording: this PC's microphone (and the sound of a call), a phone or PIP.
-                  It's transcribed and summarised on this PC. Nothing leaves it.</p>
+                <p className="max-w-md text-sm text-muted">Press New recording: this {PC}'s microphone (and the sound of a call), or a phone{pip.known && ", or your PIP board"}. Speak English: it's the only language for now.
+                  It's transcribed and summarised on this {PC}. Nothing leaves it.</p>
               </div>}
           </div>
         )}
@@ -271,8 +273,8 @@ export default function MeetingsView() {
       <NewRecordingDialog open={rec} onOpenChange={setRec} onStarted={(id) => void file(id)}
         into={folder !== NO_FOLDER ? where : ""} />
       <FileMeetingsDialog open={filing} onOpenChange={setFiling} meetings={active} folders={folders} folder={folder} onDone={load} />
-      <Dialog open={voicesOpen} onOpenChange={setVoicesOpen} title="Voices PIP knows"
-        description="Name a speaker in a meeting and PIP recognises that voice next time. Forget one to stop that.">
+      <Dialog open={voicesOpen} onOpenChange={setVoicesOpen} title="Voices Pipsphere knows"
+        description="Name a speaker in a meeting and Pipsphere recognises that voice next time. Forget one to stop that.">
         {voices.length === 0 ? <p className="text-sm text-muted">None yet.</p> : (
           <ul className="space-y-1">{voices.map((v) => (
             <li key={v.id} className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{v.name}</span>

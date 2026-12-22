@@ -1,4 +1,4 @@
-/* PIP phone page service worker: only for Android's share sheet (manifest share_target). A shared file is parked
+/* Pipsphere phone page service worker: only for Android's share sheet (manifest share_target). A shared file is parked
    in a cache and the page uploads it with the phone's key - the worker never sees the key. */
 const SHELL = "pip-shell-v2";
 const FILES = ["/phone/", "/phone/phone.js", "/phone/manifest.webmanifest", "/phone/icon.svg", "/phone/figtree.woff2"];

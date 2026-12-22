@@ -148,8 +148,8 @@ def test_wake_word_then_alarms_plans_with_the_alarms_activity(manager, tmp_path)
 
 
 def test_name_said_without_a_pause_still_counts(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    # seen on hardware: "Focus I want to work on..." - Whisper's first look only had "Focus", no pause after it
-    voice, link, _ = _rig(manager, tmp_path, PhasedSTT("Focus", "Focus. I want to work on the rep ID question."))
+    # seen on hardware: "Focus I want to..." - Whisper's first look only had "Focus", no pause after it
+    voice, link, _ = _rig(manager, tmp_path, PhasedSTT("Focus", "Focus. I want to finish the seating chart."))
     _send(link, 25, _speech(4.0))
     _until(lambda: voice.activity.get(25) == "FOCUS")
     assert manager.snapshot()["voice_activity"] == "FOCUS"

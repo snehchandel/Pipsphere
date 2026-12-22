@@ -34,7 +34,7 @@ export default function ChatView() {
         <MessagesSquare size={20} aria-hidden className="shrink-0 text-muted" />
         <div className="min-w-0">
           <h1 className="page-title truncate" title={chat.title}>{chat.title}</h1>
-          <p className="text-xs text-muted">{chat.kind === "day" ? "Your day, as PIP read it" : "Ask PIP"} · kept under Recent · questions continue it</p>
+          <p className="text-xs text-muted">{chat.kind === "day" ? "Your day, as Pipsphere read it" : "Ask Pipsphere"} · kept under Recent · questions continue it</p>
         </div>
       </header>
       <AskChat key={chat.id} chatId={chat.id} initial={chat.lines} big />

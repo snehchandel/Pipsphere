@@ -113,6 +113,10 @@ class GoogleStart(BaseModel):
     client_secret: str = ""
 
 
+class CalendarLinkIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+
+
 class ICloudIn(BaseModel):
     email: str = Field(min_length=5, max_length=120)
     app_password: str = Field(min_length=8, max_length=64)
@@ -248,8 +252,8 @@ def note_record_status(req: Request) -> dict[str, Any]:
     mic, pip_why = _note_mic(s)
     busy = s.pc_recorder.active and s.pc_recorder.kind != "note"
     ok = mic["kind"] != "none" and not (mic["kind"] == "pc" and busy)
-    why = ("No microphone found. Plug one in or connect PIP." if mic["kind"] == "none"
-           else "A meeting is recording on this PC." if not ok else "")
+    why = ("No microphone found. Plug one in and try again." if mic["kind"] == "none"
+           else "A meeting is recording on this computer." if not ok else "")
     return {**s.note_recorder.recording(), "can_start": ok, "why": why, "mic": mic, "pip_why": pip_why,
             "firmware": s.link.telemetry.get("fw_ver") if s.link.linked else None}
 
@@ -264,7 +268,7 @@ async def note_record_start(req: Request, into: str | None = None) -> dict[str, 
         raise HTTPException(404, "note not found")
     mic, _ = await asyncio.to_thread(_note_mic, s)
     if mic["kind"] == "none":
-        raise HTTPException(409, "No microphone found. Plug one in or connect PIP.")
+        raise HTTPException(409, "No microphone found. Plug one in and try again.")
     if s.note_recorder.recording().get("state") == "recording":
         raise HTTPException(409, "A voice note is already recording. Stop it first.")
     s.note_recorder.into(into)
@@ -273,7 +277,7 @@ async def note_record_start(req: Request, into: str | None = None) -> dict[str, 
             try:
                 await asyncio.to_thread(s.pc_recorder.start, mic["id"], False, "", s.note_recorder)
             except RuntimeError as e:
-                raise HTTPException(409, "A meeting is recording on this PC. Stop it first.") from e
+                raise HTTPException(409, "A meeting is recording on this computer. Stop it first.") from e
             except Exception as e:  # no microphone, audio service down
                 raise HTTPException(503, f"Couldn't open the microphone: {e}") from e
             return s.note_recorder.recording()
@@ -803,6 +807,15 @@ def icloud_connect(body: ICloudIn, req: Request) -> dict[str, Any]:
         raise HTTPException(502, "Couldn't reach iCloud. Check the app-specific password and try again.") from exc
 
 
+@router.post("/sync/calendars/link")
+def link_connect(body: CalendarLinkIn, req: Request) -> dict[str, Any]:
+    """A calendar by its private address (Google: "Secret address in iCal format"). Read only (ADR-077)."""
+    try:
+        return svc(req).calendar.connect_link(body.url)
+    except ValueError as exc:  # LinkError: says what to do, never the address
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.put("/sync/calendars/{aid}")
 def sync_choose(aid: str, body: ChooseIn, req: Request) -> dict[str, Any]:
     return svc(req).calendar.choose(aid, body.selected, body.export_enabled)
@@ -817,7 +830,7 @@ def sync_disconnect(aid: str, req: Request) -> dict[str, bool]:
 
 @router.post("/sync/calendars/run")
 async def sync_now(req: Request) -> dict[str, Any]:
-    return await asyncio.to_thread(svc(req).calendar.sync_all)
+    return await asyncio.to_thread(svc(req).calendar.sync_all, now=True)
 
 
 # ---- events made in the app (calendar/events.py) -------------------------------------------------------------

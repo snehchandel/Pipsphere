@@ -3,7 +3,7 @@ import { ArrowUpDown, BookOpen, Briefcase, Calendar, ChevronDown, ChevronRight, 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import { useLive } from "../api/live";
+import { useLive, usePip } from "../api/live";
 import { type NoteList, notesApi } from "../api/notes";
 import type { NoteBrief, NoteHit, NotePage } from "../api/types";
 import { BlockEditor, type EditorHandle } from "../components/notes/BlockEditor";
@@ -18,6 +18,7 @@ import { cn, todayIso } from "../lib/utils";
 import { Select } from "../components/ui/controls";
 import { TopBar } from "../components/ui/shell";
 import { deleteWithUndo, toast, usePendingDeletes } from "../lib/toast";
+import { MOD, PC } from "../lib/platform";
 
 /* Notes (ADR-054): Markdown pages in a tree (pages inside pages), with folders shared with tasks and reminders,
    favourites, recently viewed, full-text search, [[links]] with backlinks, @mentions and voice notes from PIP. */
@@ -162,7 +163,7 @@ function Page({ note, list, onSaved, onOpen, onDeleted }: {
         </nav>
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted" aria-live="polite">
           <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", saved === "error" ? "bg-danger" : saved === "saving" ? "bg-line-strong" : "bg-ok")} />
-          {saved === "saving" ? "Saving…" : saved === "error" ? "Not saved. Check PIP is running." : "Saved"}</span>
+          {saved === "saving" ? "Saving…" : saved === "error" ? "Not saved. Check Pipsphere is running." : "Saved"}</span>
         <button type="button" aria-pressed={note.starred === 1} aria-label={note.starred ? "Remove from favourites" : "Add to favourites"}
           title={note.starred ? "Favourite" : "Add to favourites"} onClick={() => void patch({ starred: !note.starred })}
           className={cn("grid h-7 w-7 cursor-pointer place-items-center rounded-control hover:bg-paper-2", note.starred ? "text-ink" : "text-muted")}>
@@ -374,6 +375,7 @@ function ShortList({ title, notes, current, onOpen, label }: {
 }
 
 export default function NotesView() {
+  const pip = usePip();
   const { id } = useParams();
   const nav = useNavigate();
   const where = useLocation();
@@ -475,7 +477,7 @@ export default function NotesView() {
     <div className="grid gap-3 lg:h-[calc(100vh-64px)] lg:grid-cols-[272px_minmax(0,1fr)]">
       <TopBar title="Notes" meta={`${list.notes.length} page${list.notes.length === 1 ? "" : "s"}`}
         tip="In the text: / for blocks, [[ to link a page, @ for a task or reminder."
-        primary={<Button variant="primary" aria-keyshortcuts="Control+N" title={newPageFolder ? `A new page in ${folderNames.get(newPageFolder) ?? "this folder"} (Ctrl+N)` : "A new page (Ctrl+N)"}
+        primary={<Button variant="primary" aria-keyshortcuts="Control+N" title={newPageFolder ? `A new page in ${folderNames.get(newPageFolder) ?? "this folder"} (${MOD}+N)` : `A new page (${MOD}+N)`}
           onClick={newPage}><Plus size={16} aria-hidden />New page</Button>} />
       {/* two panels: making and finding pages on the left (its lists scroll on their own), the page on the right */}
       <aside aria-label="Pages and folders" className="flex min-h-0 flex-col rounded-panel bg-surface shadow-card">
@@ -565,13 +567,13 @@ export default function NotesView() {
         <details className="group shrink-0 border-t border-line px-4 py-3 text-xs text-muted">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-1 hover:text-ink [&::-webkit-details-marker]:hidden">
               <Mic size={16} aria-hidden />
-              <span className="flex-1">{voiceAi === "local" ? "Voice notes tidied on this PC" : "Voice notes kept as spoken"}</span>
+              <span className="flex-1">{voiceAi === "local" ? `Voice notes tidied on this ${PC}` : "Voice notes kept as spoken"}</span>
               <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />
             </summary>
             <div className="mt-2 space-y-3">
-              <Select aria-label="Voice notes from PIP" value={voiceAi} className="w-full rounded-row bg-paper-2 px-2 py-1 text-ink-2"
+              <Select aria-label="Voice notes" value={voiceAi} className="w-full rounded-row bg-paper-2 px-2 py-1 text-ink-2"
                 onChange={(e) => { const v = e.target.value as "local" | "off"; setVoiceAi(v); void notesApi.saveSettings(v); }}>
-                <option value="local">Tidy with the local AI on this PC</option>
+                <option value="local">Tidy with the local AI on this {PC}</option>
                 <option value="off">Keep the words as spoken</option>
               </Select>
           </div>
@@ -588,7 +590,7 @@ export default function NotesView() {
         ) : (
           <p className="px-6 py-24 text-center text-sm text-muted">
             {id && missingId === id ? "That page is gone. Pick another, or start a new one."
-              : "Pick a page, or start one. Hold KEY on PIP and pick Note, or say “Note” after the wake word, for a voice note."}</p>
+              : `Pick a page, or start one.${pip.known ? " Hold KEY on PIP and pick Note, or say “Note” after the wake word, for a voice note." : ""}`}</p>
         )}
       </section>
     </div>

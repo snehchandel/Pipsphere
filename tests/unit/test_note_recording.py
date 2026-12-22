@@ -398,7 +398,7 @@ def test_without_pip_a_note_records_on_this_pcs_microphone(tmp_path, monkeypatch
         monkeypatch.setattr(services.pc_recorder, "stop", lambda: calls.append(("stop",)) or "x")
         assert c.post("/api/v1/notes/record/stop").status_code == 200 and calls[-1] == ("stop",)
         services.pc_recorder.kind = "meeting"  # a meeting holds this PC's microphone
-        assert c.get("/api/v1/notes/record").json()["why"] == "A meeting is recording on this PC."
+        assert c.get("/api/v1/notes/record").json()["why"] == "A meeting is recording on this computer."
         assert c.put("/api/v1/recording/default-mic", json={"mic": "usb-1"}).status_code == 200
         assert services.settings.prefs()["default_mic"] == "usb-1"
 

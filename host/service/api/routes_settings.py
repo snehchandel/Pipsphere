@@ -39,7 +39,7 @@ def settings(req: Request) -> dict[str, Any]:
             "timezone": s.settings.pip_timezone, "transport_setting": s.settings.pip_transport,
             "host_port": s.settings.pip_host_port,
             "privacy": ("Typed and spoken brain dumps are sent to Moonshot (Kimi) for planning."
-                        if key else "Planning runs fully on this computer (Local Rule Engine). Nothing leaves your PC."),
+                        if key else "Planning runs fully on this computer (Local Rule Engine). Nothing leaves it."),
             "missed_alarms": s.alarm_scheduler.missed[-10:]}
 
 
@@ -204,10 +204,10 @@ def remove_gpu_pack(req: Request) -> dict[str, Any]:
 
 @router.post("/app/restart")
 def restart_app(req: Request) -> dict[str, bool]:
-    """Restart the packaged app (PIP.exe), e.g. after the GPU speech pack is installed."""
+    """Restart the packaged app (Pipsphere.exe), e.g. after the GPU speech pack is installed."""
     s = svc(req)
     if s.restart_app is None:
-        raise HTTPException(409, "PIP was not started as the desktop app - restart it yourself")
+        raise HTTPException(409, "Pipsphere was not started as the desktop app - restart it yourself")
     s.restart_app()
     return {"restarting": True}
 

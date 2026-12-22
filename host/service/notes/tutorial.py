@@ -3,19 +3,21 @@ a "Start here" page that links them. Written once, the first time the app starts
 `tutorial_v1` in app_flags), so deleting the folder or a page is final. Plain Markdown, like every note."""
 from __future__ import annotations
 
+import sys
+
 from ..storage.db import Database, utcnow
 from .store import NoteStore
 
 FLAG = "tutorial_v1"
 FOLDER = "Tutorial"
 
-TIP = ("> [!tip] These pages explain each tab of the PIP app. Edit them, add your own notes, or delete the folder "
+TIP = ("> [!tip] These pages explain each tab of the Pipsphere app. Edit them, add your own notes, or delete the folder "
        "when you know your way around.")
 START = TIP + """
 
-## How PIP works
+## How Pipsphere works
 - **Brain dump** whatever is on your mind. Kimi turns it into one task of small steps, plus reminders and alarms.
-- **Focus** on one step at a time with a timer. PIP's screen shows the same step.
+- **Focus** on one step at a time with a timer.
 - **Today** keeps the day in view, **Review** closes it.
 
 ## The tabs
@@ -30,7 +32,6 @@ START = TIP + """
 - [[Review]] - close the day, look over the week
 - [[Meetings]] - recordings, transcripts and summaries
 - [[Alarms]] - one-time and weekly alarms, spoken wake-ups
-- [[PIP device]] - PIP's screen, health and firmware
 - [[Settings]] - keys, voices, appearance
 
 ## Keys that work everywhere
@@ -71,7 +72,7 @@ The next 30 days as one calm list, grouped into days, so nothing sneaks up on yo
 - **+** beside a day - add something on that day.
 - **Done** - tick an item off.
 - **Brain dump** - plan something new.
-- **Connect a calendar** - bring in Google or iCloud events.
+- **Connect a calendar** - show your Google, Outlook or iCloud events.
 """),
     ("Calendar", "calendar", """## What it is for
 Your time laid out: Month, Week or Day, with tasks, reminders, alarms and synced events.
@@ -98,7 +99,7 @@ Pages you write like a document, stored as plain Markdown. Pages can hold pages,
 
 ## Buttons
 - **New page** - in the folder you have open.
-- **Record on PIP** - a long voice note with PIP's microphone.
+- **Record** - a voice note: talk as long as you like, it is written down as a page.
 - **Folders** - pick one to see its pages; its newest page opens. **...** beside a folder gives it a colour.
 - **Add to favourites**, **Folder**, **Tags** - under the page title.
 - **...** (page options) - icon, colour (shown in the sidebar too) and delete.
@@ -119,7 +120,7 @@ Every task, open and done, in one place: as a list, a board (To do, In progress,
 - **List / Board / Table** - change the layout.
 """),
     ("Reminders", "flag", """## What it is for
-Things to be pinged about at a time. PIP shows a toast, chimes and says it out loud.
+Things to be pinged about at a time. Pipsphere shows a toast, chimes and says it out loud.
 
 ## What you can do
 - See reminders as Overdue, Today and Later, done ones folded away.
@@ -135,7 +136,7 @@ Empty your head. Say or type everything; Kimi turns it into one focus task of sm
 reminders and alarms.
 
 ## What you can do
-- Type here, or hold KEY on PIP and speak.
+- Type here, or press the microphone and speak.
 - Pick what it is about: brain dump, calendar, focus, alarms.
 - Review the plan and change anything before it is saved.
 
@@ -175,7 +176,8 @@ Close the day, look over the week, and see how far you have come. Short and kind
 - **Progress**: what you finished, without streaks to break.
 """),
     ("Meetings", "people", """## What it is for
-Record or import meetings; PIP writes them down, tells the speakers apart and summarises them on this PC.
+Record or import meetings; Pipsphere writes them down, tells the speakers apart and summarises them on this computer.
+Transcription understands English only for now.
 
 ## What you can do
 - Play the audio and click a line's time to jump there.
@@ -185,50 +187,37 @@ Record or import meetings; PIP writes them down, tells the speakers apart and su
 - **Graph** draws meetings, people and topics and how they connect.
 
 ## Buttons
-- **Record** - on PIP, this PC or your phone.
+- **Record** - on this computer or your phone.
 - **Import audio** - transcribe a recording from elsewhere.
 - **Detect again** - re-run speaker detection.
-- **Redo on this PC / Kimi** - make the summary again.
+- **Generate note** - write the summary, or make it again.
 - **Make tasks / Reminders / Park / Not for me** - decide action items.
 - **Export** - Markdown, TXT, SRT or JSON.
 - **Archive / Restore** - keep a meeting out of search and questions.
 """),
     ("Alarms", "calendar", """## What it is for
-One-time or weekly alarms. They ring on PIP, with chimes or a spoken wake-up message.
+One-time or weekly alarms. They ring with chimes or a spoken wake-up message while Pipsphere is open.
 
 ## What you can do
 - Pick **Chime** or **Spoken wake-up, then chimes**, a voice and a script.
-- Any button on PIP stops the alarm.
 
 ## Buttons
 - **New alarm** - time, days and sound.
 - **Write with Kimi** - a 30-second wake-up message.
-- **Preview on this PC** - hear the voice.
-- **Test** - ring PIP now (ends by itself after 30 seconds).
-"""),
-    ("PIP device", "work", """## What it is for
-PIP itself: a live mirror of its screen, battery and health, Wi-Fi, the wake word and firmware updates.
-
-## What you can do
-- Watch PIP's screen pixel for pixel.
-- Set up Wi-Fi networks and the wake word.
-- Check battery, uptime and connection.
-
-## Buttons
-- **Update PIP** (Firmware) - install new firmware over the cable or Wi-Fi.
-- **Pair a PC** - connect a PC to PIP over Wi-Fi, without a cable.
+- **Preview** - hear the voice.
+- **Test** - ring Pipsphere now (ends by itself after 30 seconds).
 """),
     ("Settings", "work", """## What it is for
 Everything you set once: the Kimi key and budget, voices, meetings, calendars, appearance and updates.
 
 ## What you can do
 - Add your Kimi API key and a monthly AI budget.
-- Pick PIP's voice and the wake-up voice.
-- Choose Light, Dark or Like Windows.
+- Pick Pipsphere's voice and the wake-up voice.
+- Choose light or dark, or follow the system.
 - Connect apps and AI assistants, connect calendars, choose an Obsidian folder.
+- Built your own PIP board (ESP32-S3)? Connect it under **General**.
 
 ## Buttons
-- **Play on PIP** - hear a voice on the device.
 - **Check now** (Updates) - look for a new version of the app.
 """),
 ]
@@ -244,10 +233,14 @@ def seed_tutorial(db: Database, store: NoteStore) -> bool:
     folder = store.add_folder(FOLDER)
     with db.tx() as c:
         c.execute("UPDATE note_folders SET color='blue' WHERE id=?", (folder["id"],))
-    start = store.create("Start here", folder["id"], "pin", "sky", body_md=START)
+    # the keys as they are on this computer: Command on a Mac
+    def keys(body: str) -> str:
+        return body.replace("Ctrl+", "⌘").replace("Alt+", "⌥") if sys.platform == "darwin" else body
+
+    start = store.create("Start here", folder["id"], "pin", "sky", body_md=keys(START))
     store.update(start["id"], starred=1)
     for title, icon, body in PAGES:
-        store.create(title, folder["id"], icon, body_md=body)
+        store.create(title, folder["id"], icon, body_md=keys(body))
     with db.tx() as c:
         c.execute("INSERT OR IGNORE INTO app_flags(key, value, set_at) VALUES (?,?,?)", (FLAG, "1", utcnow()))
     return True

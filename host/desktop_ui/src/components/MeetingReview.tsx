@@ -21,17 +21,18 @@ import { KindIcon } from "./ui/pill";
 import { Badge, Empty, Input, Label, Select, Textarea } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
 import { AudioPlayer, RowAction } from "./ui/listrow";
+import { PC } from "../lib/platform";
 
 /* One meeting, laid out like a document editor: the transcript on the left (its own toolbar, the recording, and a box
    for context the AI should know), the summary on the right as a page (toolbar: Generate note, AI model, Template,
    Copy, Export). The divider can be dragged. Keyboard: Space play/pause, J / L back / ahead 5 s, / search the
    transcript, N / Shift+N next / previous match. */
 
-const SOURCE: Record<string, string> = { DEVICE: "recorded on PIP", IMPORT: "imported", PC: "recorded on this PC",
+const SOURCE: Record<string, string> = { DEVICE: "recorded on PIP", IMPORT: "imported", PC: `recorded on this ${PC}`,
   PHONE: "recorded on a phone", APP: "recorded by an app" };
 const RATIO_KEY = "pip.review.ratio";
 type Engine = "local" | "kimi" | "other";
-const ENGINES: Record<Engine, string> = { local: "On this PC", kimi: "Kimi", other: "Another AI" };
+const ENGINES: Record<Engine, string> = { local: `On this ${PC}`, kimi: "Kimi", other: "Another AI" };
 
 export function StatusBadge({ m }: { m: { status: string; progress: number; trimming?: boolean } }) {
   if (m.trimming) return <Badge tone="accent"><Loader2 size={13} className="animate-spin" aria-hidden />Trimming</Badge>;
@@ -66,7 +67,7 @@ function SpeakerRow({ m, sp, others, reload }: { m: MeetingDetail; sp: Speaker; 
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs text-muted">
         <span className="tabular">{sp.segments} lines · {clock(sp.talk_s)}</span>
-        {sp.auto && <Badge tone="ok" title="Named from a voice PIP remembers">recognised</Badge>}
+        {sp.auto && <Badge tone="ok" title="Named from a voice Pipsphere remembers">recognised</Badge>}
         {dirty && <label className="flex items-center gap-1"><Checkbox label="Remember this voice" checked={remember}
           onChange={(checked: boolean) => setRemember(checked)} /> Remember this voice</label>}
         {others.length > 0 && (
@@ -330,7 +331,7 @@ function SpeakersDialog({ m, open, onOpenChange, reload }: { m: MeetingDetail; o
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Speakers"
-      description="Name a speaker once and PIP recognises that voice in later meetings. Wrong line? Change its speaker in the transcript.">
+      description="Name a speaker once and Pipsphere recognises that voice in later meetings. Wrong line? Change its speaker in the transcript.">
       <ul className="max-h-[50vh] space-y-2 overflow-y-auto">{m.speakers.map((sp) => <SpeakerRow key={`${sp.key}:${sp.name}`} m={m} sp={sp} reload={reload}
         others={m.speakers.filter((o) => o.key !== sp.key)} />)}</ul>
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -387,7 +388,7 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
           <ul className="list-disc space-y-1 pl-5">{s.key_points?.map((k, i) => <li key={i}>{stamp(k, seek)}</li>)}</ul></section>}
       <H>Key decisions</H>
       {s.decisions.length ? <ul className="list-disc space-y-0.5 pl-5">{s.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul> : <p className="text-muted">None recorded.</p>}
-      {(s.changes?.length ?? 0) > 0 && <section><H>Data, tracking and report changes</H>
+      {(s.changes?.length ?? 0) > 0 && <section><H>Changes agreed</H>
         <ul className="list-disc space-y-0.5 pl-5">{s.changes!.map((c, i) => <li key={i}>
           <span className="font-semibold">{c.area}</span>: {c.said_at ? stamp(`[${c.said_at}] ${c.change}`, seek) : c.change}</li>)}</ul></section>}
       <div className="mt-5 flex items-center gap-2"><h3 className="text-base font-bold">Action items</h3>
@@ -420,7 +421,7 @@ function SummaryDoc({ m, seek, reload }: { m: MeetingDetail; seek: (t: number) =
           </table></div>}
       {(s.topics?.length ?? 0) > 0 && <div className="mt-5 flex flex-wrap gap-1.5">{s.topics?.map((t) => <Badge key={t}>{t}</Badge>)}</div>}
       {s.template_error && <p className="mt-3 text-xs text-danger">The "{s.template_name}" format failed, so the standard one is shown: {s.template_error}</p>}
-      <p className="mt-5 text-xs text-muted">Summary by {m.summary_engine?.startsWith("local/") ? `this PC (${m.summary_engine.slice(6)})`
+      <p className="mt-5 text-xs text-muted">Summary by {m.summary_engine?.startsWith("local/") ? `this ${PC} (${m.summary_engine.slice(6)})`
         : m.summary_engine?.startsWith("upload") ? "another AI (uploaded)" : m.summary_engine ?? "AI"}
         {m.vault_note && <> · in Obsidian: <span className="break-all">{m.vault_note}</span></>}</p>
     </article>
@@ -590,7 +591,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jum
           {busy === "local" || busy === "kimi" ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Sparkles size={15} aria-hidden />}
           {m.summary ? "Generate again" : "Generate note"}</Button>
         <Menu label={<>{engine === "local" ? <Cpu size={15} aria-hidden /> : <Bot size={15} aria-hidden />}<span className="sr-only whitespace-nowrap @min-[30rem]:not-sr-only @min-[30rem]:whitespace-nowrap">{ENGINES[engine]}</span></>} items={[
-          { label: <span className="flex items-center gap-1.5">{engine === "local" && <Check size={14} />}On this PC</span>, hint: "Free and private (default)", onSelect: () => setEngine("local") },
+          { label: <span className="flex items-center gap-1.5">{engine === "local" && <Check size={14} />}On this {PC}</span>, hint: "Free and private (default)", onSelect: () => setEngine("local") },
           { label: <span className="flex items-center gap-1.5">{engine === "kimi" && <Check size={14} />}Kimi</span>, hint: "Uses your AI budget", onSelect: () => setEngine("kimi") },
           { label: <span className="flex items-center gap-1.5">{engine === "other" && <Check size={14} />}Another AI</span>, hint: "Give it the transcript, paste its summary", onSelect: () => setEngine("other") }]} />
         <Menu label={<><LayoutTemplate size={15} aria-hidden /><span className="max-w-[9rem] truncate">{templates.find((t) => t.id === tpl)?.name ?? "Template"}</span></>} items={templates.map((t) => ({
@@ -608,11 +609,11 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jum
       <div className="min-h-0 flex-1 overflow-y-auto px-1 py-4">
         {summarizing && <p role="status" className="mb-3 flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden />
           {m.summary_status === "QUEUED" ? "Waiting its turn (transcriptions and voice commands go first)…"
-            : part ? `Writing the note on this PC — step ${Math.min(part.part + 1, part.parts)} of ${part.parts}…` : "Writing the note…"}</p>}
+            : part ? `Writing the note on this ${PC} — step ${Math.min(part.part + 1, part.parts)} of ${part.parts}…` : "Writing the note…"}</p>}
         {busy === "kimi" && <p role="status" className="mb-3 text-sm text-muted">Asking Kimi…</p>}
         {m.summary_status === "FAILED" && m.summary_error && <p className="mb-3 text-sm text-danger">The note couldn't be made: {m.summary_error}</p>}
         {m.summary ? <SummaryDoc m={m} seek={seek} reload={reload} /> : !summarizing && <Empty>{ready
-          ? "No note yet. Press Generate note - it's written on this PC (pick another AI in the menu next to it)."
+          ? `No note yet. Press Generate note - it's written on this ${PC} (pick another AI in the menu next to it).`
           : "Once the transcript is ready, press Generate note to write the summary."}</Empty>}
       </div>
     </section>
@@ -673,7 +674,7 @@ export function MeetingReview({ id, onDeleted, onShowInGraph, onOpenMeeting, jum
       {dlg === "trim" && <TrimDialog m={m} at={now} seek={seek} onOpenChange={(o) => setDlg(o ? "trim" : "")} onDone={reload} />}
       <SpeakersDialog m={m} open={dlg === "speakers"} onOpenChange={(o) => setDlg(o ? "speakers" : "")} reload={reload} />
       <Dialog open={dlg === "delete"} onOpenChange={(o) => setDlg(o ? "delete" : "")} title="Delete this meeting?"
-        description="The recording and its transcript are removed from this PC. This can't be undone.">
+        description={`The recording and its transcript are removed from this ${PC}. This can't be undone.`}>
         <div className="flex justify-end gap-2">
           <Button onClick={() => setDlg("")}>Keep it</Button>
           <Button variant="danger" onClick={async () => { setDlg(""); await run(() => api.deleteMeeting(m.id)); onDeleted(); }}>

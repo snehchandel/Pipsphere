@@ -43,7 +43,7 @@ export default function DeviceView() {
       <>
         <PageHeader title="PIP device" />
         <Card><CardTitle>No PIP connected yet</CardTitle>
-          <p className="text-sm text-muted">PIP is an optional desk companion. Everything else in this app works without it.</p>
+          <p className="text-sm text-muted">PIP is an optional desk companion you build yourself from an ESP32-S3 board. Everything else in this app works without it.</p>
           <Button variant="primary" className="mt-3" onClick={() => setWiz(true)}>Connect a PIP</Button></Card>
         {wiz && <PipWizard open onOpenChange={setWiz} />}
       </>

@@ -10,6 +10,7 @@ import { PipMark } from "./PipMark";
 import { Button } from "./ui/button";
 import { Input } from "./ui/primitives";
 import { DateInput, TimeInput } from "./ui/controls";
+import { PC } from "../lib/platform";
 
 /* Ask and the spoken day summary share one panel: PIP in the middle, a few prompts, and the question
    field along the bottom. Asking does not plan a task. "Read your day" is the spoken summary. */
@@ -34,7 +35,7 @@ function Question({ q, n, total, mic }: { q: DayQuestion; n: number; total: numb
       <p className="text-base text-ink-2">{total > 1 ? `${n} of ${total} · ` : ""}from {q.meeting}{q.owner && !q.mine ? ` · ${q.owner}'s` : ""}</p>
       <p className="mt-1 text-lg font-semibold text-ink">{q.task}</p>
       <p className="mt-1 flex items-center gap-1.5 text-base text-muted"><Mic size={18} aria-hidden />
-        {mic === "pc" ? "Listening on this PC's microphone. Say a day, task, not mine, or skip."
+        {mic === "pc" ? `Listening on this ${PC}'s microphone. Say a day, task, not mine, or skip.`
           : mic === "pip" ? "PIP is listening. Say a day, task, not mine, or skip."
           : "Say the wake word and a day, or hold KEY, or answer here."}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -161,7 +162,7 @@ export function AskDay() {
   return (
     <section aria-label="Ask about your day" className="flex min-h-[32rem] flex-1 flex-col">
       <div className="relative z-20 mb-4 flex shrink-0 items-center justify-between gap-3">
-        <h2 className="min-w-0 truncate text-lg font-bold text-ink" title={title}>{title ?? "Ask PIP"}</h2>
+        <h2 className="min-w-0 truncate text-lg font-bold text-ink" title={title}>{title ?? "Ask Pipsphere"}</h2>
         <button type="button" onClick={fresh}
           className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-paper-2">
           New chat</button>
@@ -176,13 +177,13 @@ export function AskDay() {
               ) : (
                 <li key={i}>
                   <p className="whitespace-pre-line text-lg leading-relaxed text-ink">{l.text}</p>
-                  {l.engine && <p className="mt-1 text-sm text-muted">{l.engine === "kimi" ? "Answered by Kimi" : "Answered on this PC"}</p>}
+                  {l.engine && <p className="mt-1 text-sm text-muted">{l.engine === "kimi" ? "Answered by Kimi" : `Answered on this ${PC}`}</p>}
                 </li>))}
             </ol>
           )}
           {pending && <p className="ml-8 text-right text-lg font-semibold text-ink">{pending}</p>}
           {busy && <p className="flex items-center gap-2 text-base text-muted"><Loader2 size={18} className="animate-spin" aria-hidden />
-            {answeredBy === "kimi" ? "Kimi is answering…" : "Answering on this PC…"}</p>}
+            {answeredBy === "kimi" ? "Kimi is answering…" : `Answering on this ${PC}…`}</p>}
           {err && <p role="alert" className="text-base text-danger">{err}</p>}
           <div ref={talkEnd} />
           {!current && (showLog || (liveOpen && (running || spoken))) && (
@@ -210,7 +211,7 @@ export function AskDay() {
         <div className="flex flex-1 flex-col items-center justify-center px-2 py-6 text-center">
           <span className="mb-4 grid h-24 w-24 place-items-center rounded-full bg-paper-2">
             <PipMark size={68} /></span>
-          <p className="text-lg font-bold text-ink">Ask PIP</p>
+          <p className="text-lg font-bold text-ink">Ask Pipsphere</p>
           {facts && <p className="mt-2 max-w-sm text-base leading-relaxed text-muted">{facts}</p>}
           <div className="mt-5 flex w-full max-w-sm flex-col gap-2">
             {PROMPTS.map((prompt) => (
@@ -241,7 +242,7 @@ export function AskDay() {
       <div className="mt-2 flex items-center gap-2 text-sm text-muted">
         <span>Answered by</span>
         <div role="group" aria-label="Who answers" className="flex rounded-control bg-paper-2 p-0.5">
-          {([["local", "this PC"], ["kimi", "Kimi"]] as const).map(([id, label]) => (
+          {([["local", `this ${PC}`], ["kimi", "Kimi"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={engine === id} onClick={() => setEngine(id)}
               className={engine === id
                 ? "rounded-row bg-surface px-2.5 py-0.5 text-sm font-semibold text-ink"

@@ -87,7 +87,7 @@ Firmware itself needs ESP-IDF 5.5.5; see [docs/DEVICE.md](docs/DEVICE.md).
 |---|---|
 | `.venv\Scripts\python -m pytest tests -q` | host service, meetings, API, MCP, planner (uses local fakes, never the real Kimi or Ollama) |
 | `.venv\Scripts\python -m ruff check host/service tests` | Python style |
-| `cd host/desktop_ui; npx tsc --noEmit -p .; npx eslint src` | TypeScript and React rules |
+| `cd host/desktop_ui; npx tsc --noEmit -p tsconfig.app.json; npx eslint src` | TypeScript and React rules |
 | `.venv\Scripts\python tools\verify_desktop_ui.py` | Playwright end-to-end run through every view |
 | `.venv\Scripts\python tools\check_guardrails.py --skip-builds` | no mocks in production code, no secrets, protocol tests |
 | `ctest --test-dir build/host` | the portable C core (only if you touched `firmware/`) |
@@ -97,6 +97,10 @@ It uses made-up demo data on a throw-away folder.
 
 ## 3. Pull requests
 
+- **Licence:** Pipsphere is under the [PolyForm Noncommercial License 1.0.0](LICENSE). By opening a pull request you agree that
+  your change is offered under the same licence.
+- Keep it generic: prompts, defaults and examples must suit a teacher or a lawyer as well as an office team. No built-in
+  jargon of one trade; users add their own words in Settings.
 - One topic per pull request, with a short description of *what* and *why*, and how you tested it.
 - Tests for new behaviour. Test doubles belong in `tests/support/`, never in `host/service/`.
 - Keep user-facing text short and plain; the app is written for people who are easily overwhelmed.

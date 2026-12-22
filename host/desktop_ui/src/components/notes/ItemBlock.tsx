@@ -126,7 +126,7 @@ export function ItemBlock({ block, item, text, subtasks, onToggle, onSave, onOpe
           ) : !block.ref ? (
             <span className={cn(chip, "bg-paper-2 font-medium")}>
               {saving ? "Saving…" : block.body.trim() ? "Press Enter to add it" : kind === "subtask" ? "A step of the task above"
-                : kind === "event" ? "An event on your calendar" : kind === "reminder" ? "PIP reminds you" : "A task for Today and PIP"}</span>
+                : kind === "event" ? "An event on your calendar" : kind === "reminder" ? "Pipsphere reminds you" : "A task for Today and Pipsphere"}</span>
           ) : item && (
             <>
               {kind !== "subtask" && (

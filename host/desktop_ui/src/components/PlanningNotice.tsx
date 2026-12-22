@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useLive } from "../api/live";
 import { dismissPlanJob, usePlanJob } from "../lib/planning";
+import { PC } from "../lib/platform";
 
 /** "PIP is planning" while Kimi works (typed dumps, Move to today, or a voice dump from the board), then what it did;
  *  "Tidying your note" while the local AI cleans a voice note. Sticky at the top of every view, so it is seen even when the request came from further down the page. */
@@ -33,10 +34,10 @@ export function PlanningNotice() {
   const transcribing = !job && state?.ui_state === "TRANSCRIBING";
   // a voice note is tidied by the local AI on this PC, never planned by Kimi (host stage "Tidying your note...")
   const note = !job && !transcribing && /\bnote\b/i.test(state?.thinking_stage ?? "");
-  const label = job?.label ?? (transcribing ? "PIP heard you: transcribing…"
+  const label = job?.label ?? (transcribing ? "Pipsphere heard you: transcribing…"
     : note ? "Tidying your note…" : "Planning what you told PIP…");
-  const detail = transcribing ? "Turning your words into text on this PC."
-    : note ? "The AI on this PC is cleaning up your words. It goes into Notes when it's done; you can carry on meanwhile."
+  const detail = transcribing ? `Turning your words into text on this ${PC}.`
+    : note ? `The AI on this ${PC} is cleaning up your words. It goes into Notes when it's done; you can carry on meanwhile.`
     : "Kimi is breaking it into small steps. It usually takes 20–40 seconds; you can carry on meanwhile.";
   // keyed: a new request starts its own clock at 0 s
   return <Running key={job?.id ?? (transcribing ? "stt" : note ? "note" : "host")} label={label} detail={detail} />;

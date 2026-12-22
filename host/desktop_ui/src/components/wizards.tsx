@@ -13,6 +13,7 @@ import { Input, Label } from "./ui/primitives";
 import { Choice, Steps, Wizard } from "./ui/wizard";
 import type { WizardStep } from "./ui/wizard";
 import { Checkbox } from "./ui/controls";
+import { IS_MAC, PC } from "../lib/platform";
 
 /* One wizard per way of connecting something to PIP. Each is opened from Settings > Connections (and from the
    Meetings record panel, the PIP device page and the first-run setup). Mount them only while open
@@ -64,35 +65,35 @@ function Tip({ children }: { children: ReactNode }) {
 
 const PHONE_PROBLEMS: [string, ReactNode][] = [
   ["Safari: \"can't open the page\" or \"the server stopped responding\"",
-    <>Windows Firewall is blocking the phone (step 2), Tailscale is off on the phone, or this PC is asleep.</>],
+    <>{IS_MAC ? "The Mac's firewall" : "Windows Firewall"} is blocking the phone (step 2), Tailscale is off on the phone, or this {PC} is asleep.</>],
   ["\"This connection is not private\"",
-    <>Expected until the phone trusts this PC (step 4). Install the certificate and turn on full trust.</>],
+    <>Expected until the phone trusts this {PC} (step 4). Install the certificate and turn on full trust.</>],
   ["\"An access key is needed\"",
-    <>You opened another page of PIP. The phone's page is the address ending in <code>/phone/</code> (the plain address goes there too).</>],
+    <>You opened another page of Pipsphere. The phone's page is the address ending in <code>/phone/</code> (the plain address goes there too).</>],
   ["It asks for the code again",
     <>A Home Screen icon keeps its own connection, apart from Safari: connect once from inside the icon. Or the connection was
       removed in Settings › Apps &amp; phones: remove only the ones you no longer use.</>],
   ["The code doesn't work",
     <>Each code works once, for 10 minutes. Go back to step 2 and press <b>Show the QR code</b> for a new one.</>],
   ["Shortcut: \"the certificate is invalid\"",
-    <>Shortcuts needs full trust: Settings › General › About › Certificate Trust Settings › turn on <b>PIP on …</b>.</>],
+    <>Shortcuts needs full trust: Settings › General › About › Certificate Trust Settings › turn on <b>Pipsphere on …</b>.</>],
   ["Shortcut: \"Invalid HTTP request received\"",
     <>A space or line break slipped into the URL or the header. Delete them and paste again with the <b>Copy</b> buttons on the phone page.</>],
-  ["Share › a PIP Shortcut does nothing, or \"XPC error received on message\"",
-    <>The iPhone's share menu for Shortcuts got stuck: the Shortcut hangs before its first step and nothing reaches this PC.
+  ["Share › a Pipsphere Shortcut does nothing, or \"XPC error received on message\"",
+    <>The iPhone's share menu for Shortcuts got stuck: the Shortcut hangs before its first step and nothing reaches this {PC}.
       <b>Restart the iPhone</b>, then share again. If it still hangs, set the Shortcut's <b>If there's no input</b> to
       <b>Ask For › Files</b> and run it from the Home Screen, or use <b>Choose a file</b> on the phone page.</>],
   ["A voice note was saved as a meeting",
     <>On the phone page pick <b>Voice note</b> before recording. A Shortcut's URL must end in <code>/notes/import</code>, not <code>/meetings/import</code>.</>],
   ["The connection dropped while sending",
-    <>Nothing half-made is saved on this PC, so just send it again. The phone page keeps an unsent note with <b>Send again</b> and
+    <>Nothing half-made is saved on this {PC}, so just send it again. The phone page keeps an unsent note with <b>Send again</b> and
       <b>Save to phone</b>. In a Shortcut, add <b>Save File</b> before sending so a copy stays on the phone. Live meetings
       reconnect by themselves and send what was recorded while offline (up to 10 minutes).</>],
   ["Recording stopped when the phone locked",
     <>A web page and a Shortcut's <b>Record Audio</b> only record while the screen is on: locking the phone stops the
       microphone. The phone page notices, keeps what it had and records again when you unlock, but the locked part is lost.
       To record with the phone locked or in a pocket, use <b>Voice Memos</b> (it keeps recording; the Action Button can start
-      it), then <b>Share › PIP voice note</b> or <b>PIP meeting</b> (the phone page shows how to make both).</>],
+      it), then <b>Share › Pipsphere voice note</b> or <b>Pipsphere meeting</b> (the phone page shows how to make both).</>],
   ["Works at home, not away",
     <>Use the Tailscale address (100.x), not the home one (192.168.x). Only one VPN runs on an iPhone at a time: another VPN or
       ad-blocker app can switch Tailscale off. Turn on <b>VPN On Demand</b> in the Tailscale app.</>],
@@ -124,36 +125,37 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
   const base = (where === "anywhere" ? tsUrl : homeUrl) ?? urls[0] ?? "";
   const link = code?.links.find((l) => base && l.startsWith(base)) ?? code?.links[0];
   const port = code?.lan.port ?? info?.lan.port ?? 18424;
-  const windows = navigator.userAgent.includes("Windows");
-  const rule = `PIP phones (${port})`;
+  const windows = !IS_MAC;
+  const rule = `Pipsphere phones (${port})`;
   const firewall = `Remove-NetFirewallRule -DisplayName "${rule}" -ErrorAction SilentlyContinue; New-NetFirewallRule -DisplayName "${rule}" `
     + `-Direction Inbound -Protocol TCP -LocalPort ${port} -RemoteAddress ${where === "anywhere" ? "LocalSubnet,100.64.0.0/10" : "LocalSubnet"} `
     + "-Action Allow -Profile Any";
 
   const steps: WizardStep[] = [
-    { title: "Where will you use your phone?", why: "Your phone records or sends recordings; this PC transcribes and summarises them. Nothing goes to the cloud.",
+    { title: "Where will you use your phone?", why: `Your phone records or sends recordings; this ${PC} transcribes and summarises them. Nothing goes to the cloud.`,
       body: <div className="space-y-3">
         <div role="radiogroup" className="space-y-2">
           <Choice selected={where === "anywhere"} onClick={() => setWhere("anywhere")} icon={<Globe size={22} />} title="Anywhere"
-            hint="At home, at work, on mobile data. Needs Tailscale (free) on this PC and on the phone, signed in to the same account."
+            hint={`At home, at work, on mobile data. Needs Tailscale (free) on this ${PC} and on the phone, signed in to the same account.`}
             badge={tsUrl ? "Tailscale is on" : undefined} />
           <Choice selected={where === "home"} onClick={() => setWhere("home")} icon={<Wifi size={22} />} title="Only at home"
-            hint="The phone must be on the same Wi-Fi as this PC." />
+            hint={`The phone must be on the same Wi-Fi as this ${PC}.`} />
         </div>
-        {where === "anywhere" && !tsUrl && <Watch title="This PC isn't on Tailscale yet.">Install Tailscale from tailscale.com, sign in,
+        {where === "anywhere" && !tsUrl && <Watch title={`This ${PC} isn't on Tailscale yet.`}>Install Tailscale from tailscale.com, sign in,
           then sign in to the Tailscale app on the phone with the same account. Open this wizard again afterwards.</Watch>}
-        <Tip>This PC must be on, awake and running PIP whenever the phone sends something. Check Windows' sleep settings.</Tip>
+        <Tip>This {PC} must be on, awake and running Pipsphere whenever the phone sends something. Check its sleep settings.</Tip>
         <div><Label htmlFor="pw-name">Call this phone</Label><Input id="pw-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
       </div> },
-    { title: windows ? "Let the phone through Windows Firewall" : "Let the phone reach this PC",
-      why: "Windows blocks connections from other devices until a rule allows them. One time only.",
+    { title: windows ? "Let the phone through Windows Firewall" : `Let the phone reach this ${PC}`,
+      why: windows ? "Windows blocks connections from other devices until a rule allows them. One time only."
+        : "Your Mac may ask once before it accepts connections from other devices.",
       body: windows ? <div className="space-y-3">
         <Steps items={[<>Click <b>Start</b>, type <b>PowerShell</b>, right-click it and choose <b>Run as administrator</b>.</>,
           "Copy this command, paste it there and press Enter:"]} />
         <CopyBox label="Firewall rule (only your home network and your Tailscale devices)" value={firewall} />
         <Watch title="Skipped this?">The phone then says "can't open the page" or "the server stopped responding", even though
           everything else is right. Running the command again is harmless: it replaces the rule.</Watch>
-      </div> : <Tip>If macOS asks whether PIP may accept incoming connections, choose <b>Allow</b>.</Tip>,
+      </div> : <Tip>If macOS asks whether Pipsphere may accept incoming connections, choose <b>Allow</b>.</Tip>,
       nextLabel: "Show the QR code",
       next: async () => {
         const a = await run(() => api.apps());
@@ -171,25 +173,25 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
         {code.lan.error && <p className="text-danger">{code.lan.error}</p>}
         {where === "anywhere" && <Watch title="Tailscale must be on on the phone.">Open the Tailscale app and check it says Connected.
           Turn on VPN On Demand so it stays on; another VPN or ad-blocker app can switch it off.</Watch>}
-        <Watch title="Want PIP on the Home Screen?">Add it from Safari after connecting, then open the icon and connect once
+        <Watch title="Want Pipsphere on the Home Screen?">Add it from Safari after connecting, then open the icon and connect once
           more inside it with a new code. The icon keeps its own connection, apart from Safari.</Watch>
       </div> : <Loader2 className="animate-spin" aria-hidden /> },
-    { title: "Trust this PC (one time)", why: "Live recording and Shortcuts only work over a connection the phone fully trusts. PIP's certificate only covers your own devices.",
+    { title: `Trust this ${PC} (one time)`, why: "Live recording and Shortcuts only work over a connection the phone fully trusts. Pipsphere's certificate only covers your own devices.",
       body: <div className="space-y-3"><Tabs tabs={[["iphone", "iPhone"], ["android", "Android"]]} value={os} onChange={setOs} />
         {os === "iphone" ? <Steps items={[
-          <>In Safari open <code>{base ? `${base}/phone/pip-ca.crt` : "the PIP page › Download the certificate"}</code> and tap <b>Allow</b>.</>,
-          <>Open <b>Settings › General › VPN &amp; Device Management</b>, tap <b>PIP on …</b>, then <b>Install</b>.</>,
-          <>Open <b>Settings › General › About › Certificate Trust Settings</b> (at the bottom) and turn on <b>PIP on …</b>.</>,
-          "Go back to the PIP page and reload it: no more warning."]} />
-          : <Steps items={["On the PIP page, tap Download the certificate.",
+          <>In Safari open <code>{base ? `${base}/phone/pip-ca.crt` : "the Pipsphere page › Download the certificate"}</code> and tap <b>Allow</b>.</>,
+          <>Open <b>Settings › General › VPN &amp; Device Management</b>, tap <b>Pipsphere on …</b>, then <b>Install</b>.</>,
+          <>Open <b>Settings › General › About › Certificate Trust Settings</b> (at the bottom) and turn on <b>Pipsphere on …</b>.</>,
+          "Go back to the Pipsphere page and reload it: no more warning."]} />
+          : <Steps items={["On the Pipsphere page, tap Download the certificate.",
             <>Open <b>Settings › Security › Encryption &amp; credentials › Install a certificate › CA certificate</b>, pick the file.</>,
-            "Go back to the PIP page and reload it."]} />}
+            "Go back to the Pipsphere page and reload it."]} />}
         <Watch title="Don't stop at installing.">Safari's "visit this website anyway" only hides the warning. Without full trust
           (step 3) Shortcuts says "the certificate is invalid" and live recording can't start.</Watch>
         <Tip>The certificate only works for your home network and Tailscale addresses, so it can't be used to impersonate other sites.</Tip>
       </div> },
     { title: paired ? "Your phone is connected" : "Waiting for your phone…",
-      why: paired ? undefined : "The phone connects by itself once the code is entered on the PIP page.",
+      why: paired ? undefined : "The phone connects by itself once the code is entered on the Pipsphere page.",
       body: <div className="space-y-3">
         {paired ? <Done><b>{paired}</b> is connected. On the phone page choose <b>Meeting</b> or <b>Voice note</b>, then record or send a file.</Done>
           : <p className="flex items-center gap-2 text-muted"><Loader2 size={18} className="animate-spin" aria-hidden />
@@ -197,11 +199,11 @@ export function PhoneWizard({ open, onOpenChange, onDone }: Open) {
         <p className="font-semibold">Send straight from the phone with Shortcuts (no page, no code)</p>
         <Steps items={[
           <>On the phone page open <b>Send from other apps › iPhone</b>.</>,
-          <><b>PIP note</b>: Record Audio, then Get Contents of URL to the <code>…/notes/import</code> address. Saved in Notes.</>,
-          <><b>PIP meeting</b>: share a Voice Memos recording to the <code>…/meetings/import</code> address. Saved in Meetings.</>,
+          <><b>Pipsphere note</b>: Record Audio, then Get Contents of URL to the <code>…/notes/import</code> address. Saved in Notes.</>,
+          <><b>Pipsphere meeting</b>: share a Voice Memos recording to the <code>…/meetings/import</code> address. Saved in Meetings.</>,
           <>Paste the URL, the header name <code>Authorization</code> and its value with the page's <b>Copy</b> buttons, never by typing.</>]} />
         <Watch title="Locking the phone stops the recording.">The phone page and a Shortcut's Record Audio only record with the
-          screen on. To lock the phone or put it away, record in <b>Voice Memos</b> and share it to PIP afterwards.</Watch>
+          screen on. To lock the phone or put it away, record in <b>Voice Memos</b> and share it to Pipsphere afterwards.</Watch>
         <Tip>Recording a meeting? Record it in Voice Memos and share it: it records with the screen locked, and the recording stays on the phone even if sending fails.</Tip>
       </div>,
       nextLabel: "Next" },
@@ -227,11 +229,11 @@ export function AppWizard({ open, onOpenChange, onDone }: Open) {
   useEffect(() => { void api.apps().then(setInfo).catch(() => undefined); }, []);
   const toggle = (s: string) => setScopes((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]));
   const steps: WizardStep[] = [
-    { title: "Where does the app run?", why: "Phone and tablet apps pair with a short code; a script on this PC gets a key.",
+    { title: "Where does the app run?", why: `Phone and tablet apps pair with a short code; a script on this ${PC} gets a key.`,
       body: <div role="radiogroup" className="space-y-2">
         <Choice selected={where === "device"} onClick={() => setWhere("device")} icon={<Smartphone size={22} />} title="On a phone, tablet or another computer"
           hint="Your app asks for a code once and gets its own key." />
-        <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={22} />} title="On this PC"
+        <Choice selected={where === "pc"} onClick={() => setWhere("pc")} icon={<Laptop size={22} />} title={`On this ${PC}`}
           hint="A script or tool: copy a key into it." />
         <div className="pt-2"><Label htmlFor="aw-name">Name</Label><Input id="aw-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
       </div> },
@@ -252,16 +254,16 @@ export function AppWizard({ open, onOpenChange, onDone }: Open) {
         }
       } },
     where === "pc"
-      ? { title: "Copy the key", why: "PIP shows it only now - it keeps just a fingerprint.", hideBack: true,
+      ? { title: "Copy the key", why: "Pipsphere shows it only now - it keeps just a fingerprint.", hideBack: true,
         body: <div><CopyBox label="Access key" value={key} />
           <CopyBox label="Try it" value={`curl -H "Authorization: Bearer ${key}" http://127.0.0.1:18421/api/v1/meetings`} />
           <p className="mt-3 text-xs text-muted">The full API: <a className="underline" href="/api/docs" target="_blank" rel="noreferrer">API reference</a> · docs/API.md</p></div> }
-      : { title: "Enter this in your app", why: "Your app sends the code to PIP once and gets its own key back.", hideBack: true,
+      : { title: "Enter this in your app", why: "Your app sends the code to Pipsphere once and gets its own key back.", hideBack: true,
         body: code ? <div className="space-y-2">
           <p className="text-center"><span className="tabular rounded-xl bg-paper-2 px-4 py-2 text-2xl font-extrabold tracking-[0.2em]">{code.code}</span></p>
           <p className="text-center text-xs text-muted">Works once, for 10 minutes.</p>
           {code.lan.urls.map((u) => <CopyBox key={u} label={lanUrlLabel(u)} value={u} />)}
-          <p className="text-xs text-muted">The app calls <code>POST /api/v1/pair</code> with the code (docs/API.md). From outside your home: use Tailscale on the PC and the phone.</p>
+          <p className="text-xs text-muted">The app calls <code>POST /api/v1/pair</code> with the code (docs/API.md). From outside your home: use Tailscale on the {PC} and the phone.</p>
         </div> : <Loader2 className="animate-spin" aria-hidden /> },
   ];
   return <Wizard open={open} onOpenChange={onOpenChange} title="Connect your own app" steps={steps} step={i} onStep={setI} onFinish={onDone} />;
@@ -278,16 +280,16 @@ export function AssistantWizard({ open, onOpenChange, onDone }: Open) {
   useEffect(() => { void api.mcpConfig().then(setCfg).catch(() => undefined); }, []);
   const stdio = cfg ? { mcpServers: { pip: { ...cfg.stdio, ...(key ? { env: { PIP_MCP_KEY: key } } : {}) } } } : null;
   const steps: WizardStep[] = [
-    { title: "Which assistant?", why: "PIP lets an AI assistant search your meetings, read summaries and start a recording - on this PC.",
+    { title: "Which assistant?", why: `Pipsphere lets an AI assistant search your meetings, read summaries and start a recording - on this ${PC}.`,
       body: <div role="radiogroup" className="space-y-2">
-        <Choice selected={client === "desktop"} onClick={() => setClient("desktop")} icon={<Bot size={22} />} title="Claude Desktop" hint="The Claude app on this PC." />
+        <Choice selected={client === "desktop"} onClick={() => setClient("desktop")} icon={<Bot size={22} />} title="Claude Desktop" hint={`The Claude app on this ${PC}.`} />
         <Choice selected={client === "code"} onClick={() => setClient("code")} icon={<Bot size={22} />} title="Claude Code" hint="Claude in a terminal or your code editor." />
         <Choice selected={client === "other"} onClick={() => setClient("other")} icon={<Bot size={22} />} title="Another assistant" hint="Anything that speaks MCP over HTTP." />
       </div> },
     { title: "How much may it do?", why: "By default the assistant can do what this app can. You can limit it to reading meetings.",
       body: <div role="radiogroup" className="space-y-2">
         <Choice selected={!limit} onClick={() => setLimit(false)} icon={<Check size={22} />} title="Everything" hint="Meetings, recording, tasks and the calendar." />
-        <Choice selected={limit} onClick={() => setLimit(true)} icon={<KeyRound size={22} />} title="Only read my meetings" hint="PIP makes a key that can only read." />
+        <Choice selected={limit} onClick={() => setLimit(true)} icon={<KeyRound size={22} />} title="Only read my meetings" hint="Pipsphere makes a key that can only read." />
       </div>,
       next: async () => {
         if (limit && !key) {
@@ -296,7 +298,7 @@ export function AssistantWizard({ open, onOpenChange, onDone }: Open) {
           setKey(r.key);
         }
       } },
-    { title: "Add PIP to the assistant", why: "Copy, paste, restart the assistant. That's it.",
+    { title: "Add Pipsphere to the assistant", why: "Copy, paste, restart the assistant. That's it.",
       body: !cfg ? <Loader2 className="animate-spin" aria-hidden /> : client === "desktop" ? <div>
         <Steps items={[<>In Claude Desktop: <b>Settings › Developer › Edit Config</b>.</>, "Paste this into the file (keep any servers already there), save.", "Quit Claude Desktop and open it again."]} />
         <CopyBox label="claude_desktop_config.json" value={JSON.stringify(stdio, null, 1)} /></div>
@@ -304,8 +306,8 @@ export function AssistantWizard({ open, onOpenChange, onDone }: Open) {
           <CopyBox label="Command" value={key ? `${cfg.claude_code} --header "Authorization: Bearer ${key}"` : cfg.claude_code} /></div>
           : <div><Steps items={["In your assistant's MCP settings, add a server of type HTTP.", "Use this address" + (key ? " and send the key as a Bearer token." : ".")]} />
             <CopyBox label="MCP address" value={cfg.url} />{key && <CopyBox label="Key" value={key} />}</div> },
-    { title: "Try it", hideBack: true, body: <Done>Ask your assistant: <i>"What did we decide in my last meeting?"</i> or <i>"Start recording a meeting on my PC."</i>
-      PIP has to be running. Remove access any time in Settings › Connections.</Done> },
+    { title: "Try it", hideBack: true, body: <Done>Ask your assistant: <i>"What did we decide in my last meeting?"</i> or <i>"Start recording a meeting on my {PC}."</i>
+      Pipsphere has to be running. Remove access any time in Settings › Connections.</Done> },
   ];
   return <Wizard open={open} onOpenChange={onOpenChange} title="Connect an AI assistant" steps={steps} step={i} onStep={setI} onFinish={onDone} />;
 }
@@ -321,7 +323,7 @@ export function WebhookWizard({ open, onOpenChange, onDone }: Open) {
   useEffect(() => { void api.apps().then((a) => { setInfo(a); setEvents(Object.keys(a.events)); }).catch(() => undefined); }, []);
   const toggle = (e: string) => setEvents((x) => (x.includes(e) ? x.filter((y) => y !== e) : [...x, e]));
   const steps: WizardStep[] = [
-    { title: "Where should PIP send updates?", why: "Your own server gets a short message when something happens to a meeting (no meeting content).",
+    { title: "Where should Pipsphere send updates?", why: "Your own server gets a short message when something happens to a meeting (no meeting content).",
       body: <div><Label htmlFor="wh-url">Address (https://…)</Label><Input id="wh-url" value={url} placeholder="https://example.com/pip" onChange={(e) => setUrl(e.target.value)} /></div>,
       canNext: /^https?:\/\/./.test(url.trim()) },
     { title: "Which events?", body: <div className="space-y-2">{Object.entries(info?.events ?? {}).map(([e, what]) => (
@@ -347,7 +349,7 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
   const [paired, setPaired] = useState(false);
   const linked = health?.link_state === "TETHERED";
   const onPip = (lines: ReactNode[]) => <Steps items={lines} />;
-  const pairStep: WizardStep = { title: "Pair this PC", why: "PIP is on your Wi-Fi now. Let this PC use it.",
+  const pairStep: WizardStep = { title: `Pair this ${PC}`, why: `PIP is on your Wi-Fi now. Let this ${PC} use it.`,
     body: paired ? <Done>Paired. PIP and this app now find each other on your Wi-Fi.</Done> : <div>
       {onPip([<>On PIP: hold <b>BOOT</b> for a second on the home screen.</>, <>Click <b>KEY</b> until <b>Pair a PC</b> is highlighted, then hold <b>KEY</b>.</>,
         "Type the code and the address PIP shows:"])}
@@ -356,13 +358,13 @@ export function PipWizard({ open, onOpenChange, onDone }: Open) {
     { title: "How do you want to connect PIP?", why: "Pick one. You can add another way later.",
       body: <div role="radiogroup" className="space-y-2">
         <Choice selected={how === "usb"} onClick={() => setHow("usb")} icon={<Cable size={22} />} title="USB cable" badge="Easiest"
-          hint="Plug PIP into this PC. Then you can give it your Wi-Fi from here." />
+          hint={`Plug PIP into this ${PC}. Then you can give it your Wi-Fi from here.`} />
         <Choice selected={how === "phone"} onClick={() => setHow("phone")} icon={<Smartphone size={22} />} title="Wi-Fi with my phone"
           hint="No cable: PIP shows a QR code, your phone tells it your home Wi-Fi. (Not for the phone's own hotspot: add that from this app.)" />
         <Choice selected={how === "wps"} onClick={() => setHow("wps")} icon={<Router size={22} />} title="My router's WPS button"
           hint="If your router has a WPS button." />
         <Choice selected={how === "pair"} onClick={() => setHow("pair")} icon={<Wifi size={22} />} title="PIP is already on my Wi-Fi"
-          hint="Just pair this PC with the code PIP shows." />
+          hint={`Just pair this ${PC} with the code PIP shows.`} />
       </div> },
     ...(how === "usb" ? [
       { title: linked ? "PIP is connected" : "Plug PIP in", why: "Use a USB-C cable that carries data (not a charge-only cable).",
@@ -393,14 +395,14 @@ export function AwayWizard({ open, onOpenChange, onDone }: Open) {
   const [i, setI] = useState(0);
   const [how, setHow] = useState<"tailscale" | "router" | "relay">("tailscale");
   const steps: WizardStep[] = [
-    { title: "Use PIP on another Wi-Fi", why: "At the office or on your phone's hotspot, PIP calls this PC over the internet - encrypted end to end. This PC has to be on.",
+    { title: "Use PIP on another Wi-Fi", why: `At the office or on your phone's hotspot, PIP calls this ${PC} over the internet - encrypted end to end. This ${PC} has to be on.`,
       body: <div role="radiogroup" className="space-y-2">
         <Choice selected={how === "tailscale"} onClick={() => setHow("tailscale")} icon={<Globe size={22} />} title="Tailscale Funnel" badge="Recommended"
-          hint="A free app gives this PC a secure public address. No router settings." />
+          hint={`A free app gives this ${PC} a secure public address. No router settings.`} />
         <Choice selected={how === "router"} onClick={() => setHow("router")} icon={<Router size={22} />} title="A port on my router"
           hint="For people who manage their router." />
         <Choice selected={how === "relay"} onClick={() => setHow("relay")} icon={<Server size={22} />} title="My home server"
-          hint="An always-on server runs the PIP relay. This PC can be anywhere too." />
+          hint={`An always-on server runs the PIP relay. This ${PC} can be anywhere too.`} />
       </div> },
     { title: how === "tailscale" ? "Set up Tailscale" : how === "relay" ? "Set up the relay" : "Open a port on your router",
       body: how === "tailscale" ? <Steps items={[<>Install Tailscale from <a className="underline" href="https://tailscale.com/download" target="_blank" rel="noreferrer">tailscale.com/download</a> and sign in.</>,
@@ -409,9 +411,9 @@ export function AwayWizard({ open, onOpenChange, onDone }: Open) {
         : how === "relay" ? <Steps items={[<>On the server, run <code>tools/pip_relay.py</code> as a service (it needs a key file of 64 hex characters).</>,
           "In your router's settings, forward an outside port (e.g. 18423) to the server, port 18423.",
           "Give the server a public name (dynamic DNS), then choose \"A PIP relay on my home server\" in the next step and paste the key."]} />
-        : <Steps items={["In your router's settings, forward an outside port (e.g. 18423) to this PC, port 18423.",
+        : <Steps items={[`In your router's settings, forward an outside port (e.g. 18423) to this ${PC}, port 18423.`,
           "Find your public address (search 'what is my IP').", "Use port 18423 and turn TLS off in the next step."]} /> },
-    { title: "Tell PIP the address", why: "PIP learns it the next time it's linked to this PC.", body: <AwayCard /> },
+    { title: "Tell PIP the address", why: `PIP learns it the next time it's linked to this ${PC}.`, body: <AwayCard /> },
   ];
   return <Wizard open={open} onOpenChange={onOpenChange} title="Away from home" steps={steps} step={i} onStep={setI} onFinish={onDone} />;
 }

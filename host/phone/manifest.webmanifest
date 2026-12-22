@@ -1,7 +1,7 @@
 {
-  "name": "PIP",
-  "short_name": "PIP",
-  "description": "Record meetings on your phone; your PC transcribes and summarises them.",
+  "name": "Pipsphere",
+  "short_name": "Pipsphere",
+  "description": "Record meetings on your phone; your computer transcribes and summarises them.",
   "start_url": "/phone/",
   "scope": "/phone/",
   "display": "standalone",

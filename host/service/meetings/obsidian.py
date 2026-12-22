@@ -115,7 +115,8 @@ def _replaced_md(later: dict[str, str] | None, links: Links | None) -> str:
     return f" → replaced {later['date']} in {ref}: {later['text']}"
 
 
-STATUS_NOTE = {"task": "task in PIP", "reminder": "reminder in PIP", "parked": "parked in PIP", "dismissed": "dismissed"}
+STATUS_NOTE = {"task": "task in Pipsphere", "reminder": "reminder in Pipsphere", "parked": "parked in Pipsphere",
+               "dismissed": "dismissed"}
 
 
 def _action_line(a: dict[str, Any], done: bool) -> str:
@@ -198,14 +199,14 @@ def render_note(meeting: dict[str, Any], segments: list[dict[str, Any]], vocabul
                                                                  if links else None, links)
                                          for d in summary["decisions"]], ""]
         if changes:
-            md += ["## Data, tracking and report changes", "",
+            md += ["## Changes agreed", "",
                    *[f"- **{c.get('area') or 'other'}**: {c['change']}" + (f" ({c['said_at']})" if c.get("said_at") else "")
                      + _replaced_md(links.superseded_by(meeting["id"], str(c["change"])) if links else None, links)
                      for c in changes], ""]
         if actions:
             md += ["## Action items", "", *[_action_line(a, bool(a.get("done"))) for a in actions], ""]
     elif meeting.get("summary_status") in ("QUEUED", "SUMMARIZING"):
-        md += ["## Summary", "", "_Being summarised on this PC..._", ""]
+        md += ["## Summary", "", "_Being summarised on this computer..._", ""]
     if meeting.get("notes"):
         md += ["## Notes from the meeting", "", meeting["notes"], ""]
     names = {sp["key"]: sp["name"] for sp in meeting.get("speakers", [])}
@@ -262,7 +263,7 @@ def render_actions(meetings: list[dict[str, Any]], now: datetime) -> str:
         for a in (m.get("summary") or {}).get("action_items") or []:
             extra = ", ".join(x for x in (a.get("owner") or "", f"due {a['due']}" if a.get("due") else "") if x)
             line = f"- {a['task']}" + (f" — {extra}" if extra else "") + f" · {ref} ({day})"
-            (done if a.get("done") else open_).append(line + (" · parked in PIP" if a.get("parked") else ""))
+            (done if a.get("done") else open_).append(line + (" · parked in Pipsphere" if a.get("parked") else ""))
     return "\n".join(["---", "type: pip-action-items", f"updated: {now.strftime('%Y-%m-%dT%H:%M')}", "---", "",
                       "# Action items from meetings", "",
                       "Tick items in each meeting's note; this list is rebuilt from them.", "",
@@ -316,7 +317,7 @@ def render_hub(kind: str, name: str, meetings: list[dict[str, Any]], links: Link
            "tags:", "  - pip", f"  - pip-{kind}", "---", ""]
     what = "series of meetings" if kind == "series" else "topic"
     md = [f"# {name}", "",
-          f"Every meeting about this {what}, newest first. Written by PIP: the current state comes first; decisions and "
+          f"Every meeting about this {what}, newest first. Written by Pipsphere: the current state comes first; decisions and "
           "changes a later meeting replaced are struck through and point at the newer one (found by matching words, "
           "so check the meeting when it matters).", ""]
     md += ["## Current", "", *(current or ["Nothing decided or changed yet."]), ""]
@@ -337,8 +338,8 @@ type: pip-readme
 ---
 # About these notes
 
-PIP (the desk companion) writes one note per recorded meeting into this folder, after transcribing it and
-summarising it on this PC.
+Pipsphere (the desk companion) writes one note per recorded meeting into this folder, after transcribing it and
+summarising it on this computer.
 
 How to find things - also the cheapest order for an AI assistant reading this vault:
 1. [[Meetings index]]: one line per meeting (when, who, topics, open action items, one-sentence gist).
@@ -349,8 +350,8 @@ How to find things - also the cheapest order for an AI assistant reading this va
 
 People are links (`[[Ana]]`) and so are topics and days (`[[2026-11-25]]`), so backlinks show every meeting
 with someone or about something. Each topic has a hub in `Topics/` and each recurring series one in `Series/`:
-the current decisions and data/tracking/report changes first, newest first, then what a later meeting replaced -
-read a hub before older meetings to know the latest state. PIP rewrites its own notes when a meeting changes; text under the
+the current decisions and changes first, newest first, then what a later meeting replaced -
+read a hub before older meetings to know the latest state. Pipsphere rewrites its own notes when a meeting changes; text under the
 "{MARK}" line and ticked action items are kept.
 """
 

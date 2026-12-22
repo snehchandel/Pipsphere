@@ -56,31 +56,30 @@ def _sum(text: str, decisions: list[str], topics: list[str], **kw: Any) -> dict[
 
 # ---- aliases ----------------------------------------------------------------------------------------------------
 def test_alias_groups_search_every_form_but_never_everyday_words() -> None:
-    al = Aliases()
-    groups = ask_mod.term_groups("Which DE got a new field?", al)
-    assert any("data extension" in g and "de" in g for g in groups) and ["field"] in groups
-    fts = ask_mod.fts_query("Which DE got a new field?", aliases=al)
-    assert fts.startswith("(") and '"data extension" OR' in fts and fts.endswith(' AND "new" AND "field"')
-    # "as" is a word: only "AS" in capitals means Automation Studio, and "as" itself is never searched for
-    assert not any("automation studio" in g for g in ask_mod.term_groups("as soon as possible", al))
-    auto = next(g for g in ask_mod.term_groups("Did the AS job run?", al) if "automation studio" in g)
-    assert "as" not in auto
-    # a phrase is one term; the embedding text gets the full name next to the short one, once
-    assert ask_mod.term_groups("click-through rate dropped", al)[0][0] == "click through rate"
-    assert al.annotate("The DE and the DE again") == "The DE (Data Extension) and the DE again"
-    # the user's own groups come first; a line with one form is ignored
-    mine = Aliases.with_user(["PO = purchase order", "lonely"], builtin=False)
-    assert parse(["PO = purchase order", "lonely"]) == [("PO", "purchase order")] and len(mine.groups) == 1
-    assert ask_mod.term_groups("any purchase order news", mine)[0] == ["purchase order", "po"]
+    assert Aliases().groups == []  # nothing is built in: every group is the user's own (ADR-077)
+    al = Aliases.with_user(["purchase order = PO = purchase orders", "operating room = OR", "lonely"])
+    assert parse(["PO = purchase order", "lonely"]) == [("PO", "purchase order")] and len(al.groups) == 2
+    groups = ask_mod.term_groups("Which PO got a new date?", al)
+    assert any("purchase order" in g and "po" in g for g in groups) and ["date"] in groups
+    fts = ask_mod.fts_query("Which PO got a new date?", aliases=al)
+    assert fts.startswith("(") and '"purchase order" OR' in fts and fts.endswith(' AND "new" AND "date"')
+    # "or" is a word: only "OR" in capitals means the operating room, and "or" itself is never searched for
+    assert not any("operating room" in g for g in ask_mod.term_groups("lunch or dinner", al))
+    room = next(g for g in ask_mod.term_groups("Is the OR booked?", al) if "operating room" in g)
+    assert "or" not in room
+    # a phrase is one term; the embedding text gets the first form next to the other one, once
+    assert ask_mod.term_groups("purchase order dropped", al)[0][0] == "purchase orders"
+    assert al.annotate("The PO and the PO again") == "The PO (purchase order) and the PO again"
 
 
 def test_a_question_in_short_form_finds_talk_in_long_form(manager, tmp_path) -> None:  # type: ignore[no-untyped-def]
     svc = _svc(manager, tmp_path)
-    mid = _meeting(svc, "Ops call", [("Ana", "We added a Region field to the data extension for leads."), ("Bo", "Good.")])
-    q = "Anything about the DE?"  # its only content word is the short form
-    assert [m["id"] for m in ask_mod.retrieve(svc.repo, q, today=TODAY).meetings] == [mid]
+    mid = _meeting(svc, "Office call", [("Ana", "We signed the purchase order for the chairs."), ("Bo", "Good.")])
+    q = "Anything about the PO?"  # its only content word is the short form
+    mine = Aliases.with_user(["PO = purchase order"])
+    assert [m["id"] for m in ask_mod.retrieve(svc.repo, q, today=TODAY, aliases=mine).meetings] == [mid]
     # without the alias group the words don't meet (and there are no notes to fall back on)
-    assert ask_mod.retrieve(svc.repo, q, today=TODAY, aliases=Aliases([])).meetings == []
+    assert ask_mod.retrieve(svc.repo, q, today=TODAY).meetings == []
 
 
 # ---- nothing matched: the newest notes, never a dead end ------------------------------------------------------
@@ -183,7 +182,7 @@ def test_vault_gets_frontmatter_changes_and_newest_first_hubs(manager, tmp_path)
     assert svc.sync_vault_all() == 3
     note = (vault_dir / (svc.repo.get(new) or {})["vault_note"]).read_text(encoding="utf-8")
     assert 'series: "[[Weekly sync (series)]]"' in note and "status: done" in note and "changes: 1" in note
-    assert "## Data, tracking and report changes" in note and "**schedule**: Newsletter send moved to Thursday 9:00" in note
+    assert "## Changes agreed" in note and "**schedule**: Newsletter send moved to Thursday 9:00" in note
     old_note = (vault_dir / (svc.repo.get(old) or {})["vault_note"]).read_text(encoding="utf-8")
     assert "status: open" in old_note and "→ replaced 2026-11-25 in [[" in old_note
     hub = (vault_dir / "PIP Meetings/Topics/Newsletter.md").read_text(encoding="utf-8")
@@ -204,12 +203,12 @@ def test_careful_summary_logs_checked_changes(manager, tmp_path) -> None:  # typ
     ollama = FakeOllama()
     try:
         svc = _svc(manager, tmp_path, local_ai=LocalAI(ollama.url))
-        mid = _meeting(svc, "Data review", [("Sam", "Morning."), ("Ana", "I added a Region field to the Leads data extension."),
+        mid = _meeting(svc, "Data review", [("Sam", "Morning."), ("Ana", "I added a Region field to the Clients table."),
                                             ("Sam", "Great, thanks.")])
         svc.enqueue_summary(mid)
         assert svc.wait_idle(30)
         sm = (svc.repo.get(mid) or {})["summary"]
-        assert sm["changes"] == [{"area": "data", "change": "Add a Region field to the Leads data extension",
+        assert sm["changes"] == [{"area": "data", "change": "Add a Region field to the Clients table",
                                   "said_at": "00:05"}]
         assert any("Candidate" in c["messages"][-1]["content"] and "(change)" in c["messages"][-1]["content"]
                    for c in ollama.chats)  # checked against its excerpt like decisions and action items

@@ -212,7 +212,7 @@ export const api = {
   setMeetingSettings: (body: { local_ai_model?: string; obsidian_vault?: string; obsidian_folder?: string; summary_template?: string;
     recordings_dir?: string; move_existing?: boolean;
     summary_quality?: string; my_name?: string; speech_model?: string; transcript_cleanup?: boolean;
-    search_aliases?: string[]; search_aliases_builtin?: boolean; search_vectors?: boolean; embed_model?: string }) =>
+    search_aliases?: string[]; search_vectors?: boolean; embed_model?: string }) =>
     req<MeetingSettings>("PUT", "/settings/meetings", body),
   localModels: () => req<LocalModels>("GET", "/settings/local-ai/models"),
   pullLocalModel: (model: string, use: boolean) => req<LocalModels>("POST", "/settings/local-ai/pull", { model, use }),
@@ -345,6 +345,8 @@ export const api = {
   startGoogle: (client_id: string, client_secret = "") =>
     req<{ auth_url: string }>("POST", "/sync/calendars/google/start", { client_id, client_secret }),
   googlePending: () => req<{ status: string; error: string }>("GET", "/sync/calendars/google/pending"),
+  connectCalendarLink: (url: string) =>
+    req<{ accounts: import("./types").CalendarAccount[] }>("POST", "/sync/calendars/link", { url }),
   connectIcloud: (email: string, app_password: string) =>
     req<{ accounts: import("./types").CalendarAccount[] }>("POST", "/sync/calendars/icloud", { email, app_password }),
   chooseCalendars: (id: string, selected: string[], export_enabled: boolean) =>

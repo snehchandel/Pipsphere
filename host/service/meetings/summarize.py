@@ -17,9 +17,9 @@ Quality target: as good as Kimi's. What that took (ADR-031, tuned on real meetin
 - Filler words ("um", "uh", stutters) are removed before sending (~5-10 % fewer tokens, less noise).
 - Code, not the model, cleans up: empty placeholders ("not specified", "TBD"), owners matched to speaker
   names, decisions that only repeat an action item, duplicates.
-- A change log (ADR-064): in reporting and marketing-operations meetings the small technical details decide whether
-  a send or a report breaks - a field added to a data extension, a suppression rule, a schedule moved, a filter or
-  a metric formula changed. The careful scan (and the notes of each part of a long meeting) lists them as `changes`
+- A change log (ADR-064, ADR-077): the small details people get wrong later - a deadline that moved, an amount, a
+  clause, a rule, who is covered, how something is calculated. The careful scan (and the notes of each part of a
+  long meeting) lists them as `changes`
   {area, change, said_at}; the check keeps only those the transcript shows as agreed or made. Fast one-pass
   summaries skip them (one call, no scan)."""
 from __future__ import annotations
@@ -83,12 +83,13 @@ DEFINITIONS = """Definitions (follow them strictly):
   null if nobody took it on. "due" = the deadline words exactly as said (a weekday, a date, "end of week",
   "by noon tomorrow"), else null. General advice or wishes ("try harder", "learn more about it") are not action
   items unless someone committed to a concrete step.
-- CHANGE ("area" = data | tracking | audience | schedule | metric | other): a concrete technical change to how
-  data, sends or reports work that was agreed or made - a field added to or removed from a data extension or table,
-  a suppression or exclusion rule, a filter or segment criterion, a send or automation schedule moved, a tracking
-  tag or UTM change, how a metric or report is calculated. "change" says what changed, from what to what when said
-  ("Add a Region field to the Leads data extension"; "CTR now counts unique clicks only"). Not a change: a wish, a
-  question, an idea still being discussed, or a task with no technical detail (that is an action item).
+- CHANGE ("area" = schedule | scope | money | document | process | data | other): something that already had a
+  value, wording or rule and was agreed or said to be different from now on. schedule: a date, deadline or time that
+  moved. scope: what or who is included or left out. money: an amount, price, budget or limit. document: a clause,
+  section or wording of a text. process: a rule, step or responsibility. data: a field, category or how something is
+  counted, graded or calculated. "change" says what changed, from what to what when said ("The filing deadline moves
+  from March 3 to March 10"; "Late homework now loses 5 points a day instead of 10"). Not a change: a wish, a
+  question, an idea still being discussed, or a task (that is an action item).
 - TOPICS: 3-7 short noun phrases (2-5 words) naming the main subjects of the WHOLE meeting - not people. When
   "Topics already used in earlier meetings" are listed, reuse one of those names exactly for the same subject.
 Only use what is in THIS transcript. The transcript comes from speech recognition: words may be mis-heard. Use the
@@ -114,11 +115,11 @@ MAIN_TASK = """TASK - fill the JSON fields IN THIS ORDER:
 
 SCAN_TASK = """TASK - list every decision, every action item and every change in the transcript (see the definitions).
 Go section by section and look for the cue words ("I'll", "let me", "can you", "we need to", "next step", "send", "share",
-"check", "talk to", "agreed", "let's", "hold off", "add a field", "exclude", "suppress", "filter", "move the send",
-"schedule", "formula", "count", "track"). List only items where such words were actually said - not
+"check", "talk to", "agreed", "let's", "hold off", "instead of", "from now on", "no longer", "move it to", "add",
+"remove", "raise", "lower", "replace", "reword"). List only items where such words were actually said - not
 things that were merely discussed, explained or wished for. Write each action item as a task starting with a
-verb ("Send ...", "Check ...") - never copy the spoken sentence ("I'll submit a few" -> task "Submit a few test
-leads and share screenshots", owner = that speaker). Give each its said_at [mm:ss]. Empty lists when there are
+verb ("Send ...", "Check ...") - never copy the spoken sentence ("I'll submit a few" -> task "Submit a few
+sample forms and share screenshots", owner = that speaker). Give each its said_at [mm:ss]. Empty lists when there are
 none - most meetings have no changes."""
 
 WRITER_PROMPT = """You write the final summary of a meeting for {who}, from checked notes and the end of the
@@ -166,8 +167,8 @@ VERIFY_PROMPT = """You check candidate notes from a meeting against the transcri
   from A to B ("you should talk to Jordan") is B's step only if it is clearly theirs to do - never A's. Fix "text"
   to say exactly what (verb + object + any person involved). "due" = the deadline words as said, or null.
 - For kept decisions, "text" states the decision in one plain sentence; owner and due are null.
-  A CHANGE must be a concrete technical change to data, tracking, audiences, schedules or metric/report definitions
-  that the excerpt shows as agreed or made. keep=false for ideas still open, wishes and questions. For kept changes,
+  A CHANGE must be a concrete change to a date, amount, scope, wording, rule or way of recording or calculating
+  something that the excerpt shows as agreed or made. keep=false for ideas still open, wishes and questions. For kept changes,
   "text" says what changed (from what to what when said); owner and due are null.
 Return every candidate once, with its id. No markdown."""
 VERIFY_SCHEMA = {"type": "object", "properties": {"checks": {"type": "array", "items": {"type": "object", "properties": {

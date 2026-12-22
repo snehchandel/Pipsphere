@@ -45,3 +45,11 @@ debugging_log.md
 
 # Per-frame act renders (input to tools/act_sheet.py; the sheets are committed)
 artifacts/rlcd_acts/acts/
+
+# Internal working papers and design references - kept locally, never committed (ADR-077)
+docs/project_board.md
+docs/pip-design-reference.png
+wide_clean_product_concept_board*.png
+artifacts/VERIFICATION_REPORT.md
+artifacts/rlcd_acts/review2.png
+artifacts/rlcd_acts/screens4.png

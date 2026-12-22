@@ -8,6 +8,7 @@ import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Card, CardTitle, Textarea } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
+import { PC } from "../lib/platform";
 
 /* Error reports (ADR-056): the user writes what happened, sees every file exactly as it would be sent (scrubbed on
    the PC), and only then saves the zip and opens a prefilled GitHub issue to attach it to. Nothing is sent by PIP. */
@@ -62,10 +63,10 @@ export function ErrorReportDialog() {
             onChange={(e) => setNote(e.target.value)} />
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={logs} onChange={(checked: boolean) => setLogs(checked)} />
-            Include the end of PIP's main log (helps most)</label>
+            Include the end of Pipsphere's main log (helps most)</label>
           <p className="flex items-start gap-2 rounded-xl bg-paper-2 p-3 text-xs text-ink-2">
             <ShieldCheck size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden />
-            Before you see it, PIP removes keys, passwords, names, your tasks, notes and meetings, transcripts, Wi-Fi names,
+            Before you see it, Pipsphere removes keys, passwords, names, your tasks, notes and meetings, transcripts, Wi-Fi names,
             IP and MAC addresses and folder names with your user name. Nothing is sent until you choose to.</p>
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
           <div className="flex justify-end">
@@ -128,7 +129,7 @@ export function ErrorReportCard() {
           <Checkbox checked={r.crash_reports}
             onChange={(checked: boolean) => void updatesApi.setReportSettings(checked).then(setR)} />
           Keep a list of problems for me to review and send</label>
-        <p className="mt-1 text-xs text-muted">Off by default. PIP only notes what went wrong, on this PC; nothing is sent unless you review it and choose to.</p>
+        <p className="mt-1 text-xs text-muted">Off by default. Pipsphere only notes what went wrong, on this {PC}; nothing is sent unless you review it and choose to.</p>
         {r.problems > 0 && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <span>{r.problems} problem{r.problems === 1 ? "" : "s"} noted.</span>
           <Button size="sm" onClick={() => openErrorReport()}>Review and send</Button>

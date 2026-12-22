@@ -22,7 +22,7 @@ function Editor({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: 
   const valid = name.trim().length >= 2 && secs.every((s) => s.title.trim().length >= 2 && s.instruction.trim().length >= 5);
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) onOpenChange(true); else close(); }} title="New summary format"
-      description="Name the sections you want and say in a sentence what goes in each. PIP fills them from the meeting.">
+      description="Name the sections you want and say in a sentence what goes in each. Pipsphere fills them from the meeting.">
       <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
         <div><Label htmlFor="tpl-name">Name</Label><Input id="tpl-name" value={name} placeholder="e.g. Board meeting" onChange={(e) => setName(e.target.value)} /></div>
         <div><Label htmlFor="tpl-desc">When to use it <span className="normal-case">(optional)</span></Label>

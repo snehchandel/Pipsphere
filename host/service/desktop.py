@@ -1,11 +1,11 @@
-"""PIP desktop app (ADR-034): PIP.exe / PIP.app when packaged, `pythonw tools/pip_tray.pyw` from the repository.
+"""The Pipsphere desktop app (ADR-034): Pipsphere.exe / Pipsphere.app when packaged, `pythonw tools/pip_tray.pyw` from the repository.
 
 Starts the host service in-process, shows the companion app in its own window (WebView2 on Windows, WKWebView on
 macOS) and sits in the tray / menu bar:
-  Open PIP · Start with Windows (Start at login on macOS) · Quit PIP
-Closing the window only hides it; PIP keeps running (alarms, the board link) until Quit (on macOS also Cmd+Q).
+  Open Pipsphere · Start with Windows (Start at login on macOS) · Quit Pipsphere
+Closing the window only hides it; it keeps running (alarms, the board link) until Quit (on macOS also Cmd+Q).
 
-  PIP.exe [--background] [--install-gpu] [--import-data <old data folder>]
+  Pipsphere.exe [--background] [--install-gpu] [--import-data <old data folder>]
 """
 from __future__ import annotations
 
@@ -28,12 +28,13 @@ from typing import Any
 
 from . import paths
 
-APP_NAME = "PIP Companion"
+APP_NAME = "Pipsphere"
 # Per port, so a second PIP on another port (the build smoke test, PIP_HOST_PORT) is not taken for this one.
 _PORT = os.environ.get("PIP_HOST_PORT", "18421").strip()
 MUTEX_NAME = f"Local\\PIPCompanion.{_PORT}.Instance"
 SHOW_EVENT = f"Local\\PIPCompanion.{_PORT}.Show"
 SHOWN_EVENT = f"Local\\PIPCompanion.{_PORT}.Shown"  # the running PIP's answer: "my window is up"
+LOAD_WAIT_S = 15.0     # the window's page is up within this
 ACK_WAIT_S = 4.0       # a running PIP answers within this; silence = it is quitting
 EXIT_WAIT_S = 30.0     # then wait this long for it to finish quitting (measured ~9 s) and start in its place
 MAC = sys.platform == "darwin"
@@ -125,8 +126,8 @@ class PosixInstance:
             if self.signal_show():
                 return False
             if time.monotonic() > deadline:
-                raise TimeoutError("PIP is still closing")
-            log.info("the running PIP did not answer (quitting?) - waiting to start in its place")
+                raise TimeoutError("Pipsphere is still closing")
+            log.info("the running Pipsphere did not answer (quitting?) - waiting to start in its place")
             time.sleep(0.4)
             if self._claim():
                 self.first = True
@@ -209,8 +210,8 @@ class Instance:
             if self.signal_show():
                 return False
             if time.monotonic() > deadline:
-                raise TimeoutError("PIP is still closing")
-            log.info("the running PIP did not answer (quitting?) - waiting to start in its place")
+                raise TimeoutError("Pipsphere is still closing")
+            log.info("the running Pipsphere did not answer (quitting?) - waiting to start in its place")
             time.sleep(0.4)
             self._claim()
             if self.first:
@@ -262,8 +263,24 @@ def launch_command(*args: str) -> list[str]:
 if MAC:  # a per-user LaunchAgent starts PIP at login
     STARTUP = Path.home() / "Library" / "LaunchAgents" / "com.pip.companion.plist"
 else:
-    STARTUP = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup/PIP Companion.lnk"
+    STARTUP = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup/Pipsphere.lnk"
+OLD_STARTUP = STARTUP.with_name("PIP Companion.lnk")  # its name before 1.5
 AUTOSTART_LABEL = "Start at login" if MAC else "Start with Windows"
+
+
+def keep_old_autostart() -> None:
+    """"Start with Windows" chosen before 1.5 goes on under the app's new name (ADR-077)."""
+    if MAC or os.environ.get("PIP_DATA_DIR") or not OLD_STARTUP.exists():  # a test run leaves the user's shortcut alone
+        return
+    try:
+        if STARTUP.exists():
+            OLD_STARTUP.unlink()
+        else:
+            OLD_STARTUP.replace(STARTUP)
+            if paths.FROZEN:
+                set_autostart(True)  # points at Pipsphere.exe
+    except OSError as e:
+        log.info("old startup shortcut: %s", e)
 
 
 def autostart_enabled() -> bool:
@@ -271,7 +288,7 @@ def autostart_enabled() -> bool:
 
 
 def mac_login_arguments(command: list[str]) -> list[str] | None:
-    """The LaunchAgent's ProgramArguments for `command` (launch_command("--background")). Packaged: start PIP.app
+    """The LaunchAgent's ProgramArguments for `command` (launch_command("--background")). Packaged: start Pipsphere.app
     through Launch Services (`open -g -a`), so it is the one PIP with its Dock icon, not a bare binary. None while
     macOS runs the app from a translocated copy (opened straight from the .dmg or Downloads): that random path
     is gone after the next login (ADR-060)."""
@@ -301,7 +318,7 @@ def set_autostart(on: bool) -> None:
         args = mac_login_arguments(launch_command("--background"))
         if args is None:  # the dialog waits for OK: not on the menu bar's (main) thread
             threading.Thread(target=message_box, daemon=True, args=(
-                "Move PIP to your Applications folder first (drag it there from the disk image), open it from "
+                "Move Pipsphere to your Applications folder first (drag it there from the disk image), open it from "
                 "there, then turn on Start at login.", True)).start()
             return
         STARTUP.parent.mkdir(parents=True, exist_ok=True)
@@ -323,9 +340,9 @@ def import_data(src: Path, dst: Path) -> str:
     Absolute paths into the old folder (meeting recordings, the chosen voice) are pointed at the new one."""
     src, dst = src.resolve(), dst.resolve()
     if not (src / "pip.db").exists():
-        return f"No PIP data in {src}."
+        return f"No Pipsphere data in {src}."
     if (dst / "pip.db").exists():
-        return f"{dst} already has PIP data - nothing imported."
+        return f"{dst} already has Pipsphere data - nothing imported."
     dst.mkdir(parents=True, exist_ok=True)
     for item in src.iterdir():
         if item.name.startswith("pip.db") or item.name in ("logs", "gpu", "models", "webview"):
@@ -347,7 +364,7 @@ def import_data(src: Path, dst: Path) -> str:
     if prefs.exists():
         prefs.write_text(prefs.read_text(encoding="utf-8").replace(old.replace("\\", "\\\\"), new.replace("\\", "\\\\")),
                          encoding="utf-8")
-    return f"Imported PIP data from {src}."
+    return f"Imported Pipsphere data from {src}."
 
 
 # ---- logging -------------------------------------------------------------------------------------------------
@@ -364,7 +381,7 @@ def setup_logging() -> None:
 
 
 ICON_SIZES = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
-APP_ID = "Pipsphere.PIP.Companion"  # Windows groups taskbar buttons by this, not by pythonw.exe (dev) or PIP.exe
+APP_ID = "Pipsphere.PIP.Companion"  # Windows groups taskbar buttons by this, not by pythonw.exe (dev) or the exe
 
 
 def draw_icon(size: int = 256) -> Any:
@@ -470,10 +487,10 @@ class DesktopApp:
         self.url = f"http://127.0.0.1:{s.pip_host_port}"
         if not port_free(s.pip_host_port):
             if healthy(self.url):
-                message_box("PIP is already running in another copy (for example the one started from the source "
-                            "folder). Quit that one from its tray icon, then open PIP again.")
+                message_box("Pipsphere is already running in another copy (for example the one started from the source "
+                            "folder). Quit that one from its tray icon, then open Pipsphere again.")
             else:
-                message_box(f"Port {s.pip_host_port} on this PC is used by another program, so PIP cannot start.\n"
+                message_box(f"Port {s.pip_host_port} on this computer is used by another program, so Pipsphere cannot start.\n"
                             "Close that program (or set PIP_HOST_PORT) and try again.", error=True)
             return False
         Path(s.pip_db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -482,7 +499,7 @@ class DesktopApp:
         self.server_thread = threading.Thread(target=self.server.run, name="pip-service", daemon=True)
         self.server_thread.start()
         if not wait_healthy(self.url, self.server_thread.is_alive):
-            message_box(f"PIP's service did not start. Details are in\n{paths.logs_dir() / 'pip.log'}", error=True)
+            message_box(f"Pipsphere's service did not start. Details are in\n{paths.logs_dir() / 'pip.log'}", error=True)
             return False
         svcs = app.state.services
         self.svcs = svcs
@@ -492,7 +509,7 @@ class DesktopApp:
         svcs.updates.window_visible = lambda: self.visible
         if self.install_gpu and not svcs.gpu_pack.installed():
             svcs.gpu_pack.start()
-        log.info("PIP service running at %s (data in %s)", self.url, paths.data_dir())
+        log.info("Pipsphere service running at %s (data in %s)", self.url, paths.data_dir())
         return True
 
     def pick_folder(self, start: str = "") -> str | None:
@@ -512,6 +529,7 @@ class DesktopApp:
             return False
         if self.window is not None:
             try:
+                self.window.events.loaded.wait(LOAD_WAIT_S)  # showing it while WebView2 still loads can hang for good
                 self.window.show()
                 self.window.restore()
                 self.visible = True
@@ -525,6 +543,13 @@ class DesktopApp:
             self.background = False
             return True
         open_in_browser(self.url)
+        return True
+
+    def show_soon(self) -> bool:
+        """A second start asks for the window: answer at once (False while quitting), show it as soon as it can be."""
+        if self.quitting:
+            return False
+        threading.Thread(target=self.show, name="pip-show", daemon=True).start()
         return True
 
     def _on_closing(self) -> bool:
@@ -582,7 +607,7 @@ class DesktopApp:
                 else:
                     r.start(None, True, "")
             except Exception as e:
-                message_box(f"PIP couldn't record on this PC: {e}", error=True)
+                message_box(f"Pipsphere couldn't record on this computer: {e}", error=True)
             self.tray.update_menu()
 
         def pause(*_: Any) -> None:
@@ -592,15 +617,15 @@ class DesktopApp:
                 self.tray.update_menu()
 
         menu = pystray.Menu(
-            pystray.MenuItem("Open PIP", lambda *_: self.show(), default=True),
-            pystray.MenuItem(lambda _: "Stop recording" if (rec() and rec().active) else "Record a meeting on this PC", record),
+            pystray.MenuItem("Open Pipsphere", lambda *_: self.show(), default=True),
+            pystray.MenuItem(lambda _: "Stop recording" if (rec() and rec().active) else "Record a meeting", record),
             pystray.MenuItem(lambda _: "Resume recording" if (rec() and rec().paused) else "Pause recording", pause,
                              visible=lambda _: bool(rec() and rec().active)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(AUTOSTART_LABEL, lambda *_: (set_autostart(not autostart_enabled()), self.tray.update_menu()),
                              checked=lambda _: autostart_enabled()),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Quit PIP", lambda *_: self.quit()),
+            pystray.MenuItem("Quit Pipsphere", lambda *_: self.quit()),
         )
         self.tray = pystray.Icon("pip", icon_image(), APP_NAME, menu)
         if MAC:
@@ -654,7 +679,7 @@ class DesktopApp:
 
             from .clipboard import WindowBridge  # right-click Paste/Copy in the window (ADR-068)
 
-            self.window = webview.create_window("PIP", start, width=1440, height=900, min_size=(900, 600),
+            self.window = webview.create_window("Pipsphere", start, width=1440, height=900, min_size=(900, 600),
                                                 hidden=self.background, background_color="#f5f7fb",
                                                 # select and copy meeting text, answers, notes (ADR-068)
                                                 text_select=True, js_api=WindowBridge())
@@ -695,11 +720,11 @@ def open_in_browser(url: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="PIP")
+    ap = argparse.ArgumentParser(prog="Pipsphere")
     ap.add_argument("--background", action="store_true", help="start in the tray without showing the window")
     ap.add_argument("--install-gpu", action="store_true", help="download the GPU speech pack after starting")
-    ap.add_argument("--import-data", metavar="FOLDER", help="copy an existing PIP data folder in (first run only)")
-    ap.add_argument("--mcp", action="store_true", help="run PIP's MCP server over stdio (for AI assistants)")
+    ap.add_argument("--import-data", metavar="FOLDER", help="copy an existing Pipsphere data folder in (first run only)")
+    ap.add_argument("--mcp", action="store_true", help="run Pipsphere's MCP server over stdio (for AI assistants)")
     ap.add_argument("--after", type=int, default=0, help=argparse.SUPPRESS)  # restart: wait for this PID to exit
     ap.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)  # started by the update installer (ADR-056)
     ap.add_argument("--write-icon", metavar="FILE", help=argparse.SUPPRESS)  # build: tools/pip.ico
@@ -728,10 +753,11 @@ def main(argv: list[str] | None = None) -> int:
         if not inst.open_or_show():  # PIP is already running: its window is up
             return 0
     except TimeoutError:
-        message_box("PIP is still closing. Wait a few seconds, then open it again.")
+        message_box("Pipsphere is still closing. Wait a few seconds, then open it again.")
         return 1
+    keep_old_autostart()
     app = DesktopApp(background=a.background, install_gpu=a.install_gpu)
-    inst.watch_show(app.show)
+    inst.watch_show(app.show_soon)
     return app.run()
 
 

@@ -83,7 +83,7 @@ async def start(body: StartIn, req: Request) -> dict[str, Any]:
     except RuntimeError as e:
         raise HTTPException(409, str(e)) from e
     except Exception as e:  # no microphone, audio service down
-        raise HTTPException(503, f"Couldn't start recording on this PC: {e}") from e
+        raise HTTPException(503, f"Couldn't start recording on this computer: {e}") from e
     return {"meeting_id": mid, **s.pc_recorder.status()}
 
 
@@ -109,7 +109,7 @@ async def stop(req: Request) -> dict[str, Any]:
     s = svc(req)
     mid = await asyncio.to_thread(s.pc_recorder.stop)
     if mid is None:
-        raise HTTPException(409, "nothing is recording on this PC")
+        raise HTTPException(409, "nothing is recording on this computer")
     return {"meeting_id": mid, "queued": True}
 
 

@@ -92,9 +92,9 @@ def test_a_shared_first_name_is_not_guessed() -> None:
 
 def test_differently_worded_topics_join_and_related_ones_link() -> None:
     a = _m("a", "One", ["Ana"], {"summary": "x", "topics": ["QR codes", "Report regression testing",
-                                                            "Salesforce integration", "User permissions ticket"]})
+                                                            "Riverside lease renewal", "User permissions ticket"]})
     b = _m("b", "Two", ["Ana"], {"summary": "y", "topics": ["QR code", "Regression testing challenges",
-                                                            "SMS consent in Salesforce", "Email ticket automation"]})
+                                                            "Parking at Riverside", "Email ticket automation"]})
     c = _m("c", "Three", ["Ana"], {"summary": "z", "topics": ["qr code review"]})
     g = build_graph([a, b, c], [])
     nodes = {n["id"]: n for n in g["nodes"]}
@@ -104,11 +104,11 @@ def test_differently_worded_topics_join_and_related_ones_link() -> None:
     assert "topic:qr codes" not in nodes
     rt = nodes["topic:report regression testing"]  # 2 core words inside 3: one subject
     assert rt["meetings"] == ["a", "b"] and rt["aliases"] == ["Regression testing challenges"]
-    sf = ("topic:salesforce integration", "topic:sms consent in salesforce")
+    sf = ("topic:riverside lease renewal", "topic:parking at riverside")
     assert edges.get(sf) == "related" or edges.get(sf[::-1]) == "related"
     tk = ("topic:user permissions ticket", "topic:email ticket automation")
     assert tk not in edges and tk[::-1] not in edges  # "ticket" alone is too vague to relate them
-    assert "topic:salesforce integration" in nodes and "topic:sms consent in salesforce" in nodes  # not merged
+    assert "topic:riverside lease renewal" in nodes and "topic:parking at riverside" in nodes  # not merged
 
 
 def test_topic_catalog_lists_names_in_use_without_people() -> None:

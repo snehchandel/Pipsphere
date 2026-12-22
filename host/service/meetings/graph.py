@@ -12,8 +12,8 @@ Topics are joined across meetings (ADR-037), because each summary words them its
 - Topics with the same core words (case, plurals, filler words such as "review" or "setup" ignored) are one node,
   and so is a topic whose 2+ core words are all inside another ("Regression testing" joins "Report regression
   testing"). The node is named after the wording used most; the others are kept as `aliases`.
-- Topics from different meetings that share a distinctive word ("Salesforce integration", "SMS consent in
-  Salesforce") stay apart but get a "related" edge (at most 3 per topic).
+- Topics from different meetings that share a distinctive word ("Riverside lease renewal", "parking at
+  Riverside") stay apart but get a "related" edge (at most 3 per topic).
 `topic_catalog()` gives the summarizers the names already in use, so new summaries reuse them.
 
 No transcripts are read: the graph is cheap enough to rebuild on every meeting change."""

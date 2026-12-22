@@ -214,7 +214,7 @@ class VoicePipeline:
         except Exception as e:  # anything unexpected: never leave the device on "Planning..."
             errors.report(self.m.db, "voice", "Voice pipeline crashed", str(e), e, activity=activity)
             self._set_overlay(None)
-            self.m.set_error("Something went wrong", "PIP lost track of that request. Please try again.")
+            self.m.set_error("Something went wrong", "Pipsphere lost track of that request. Please try again.")
             self._status("ERROR", error=str(e)[:160])
 
     def _save_note(self, text: str, pcm: bytes) -> None:
@@ -229,7 +229,7 @@ class VoicePipeline:
             raw = rest or text
         if self.note_hook is None:
             self._set_overlay(None)
-            self.m.set_error("Notes aren't ready", "PIP couldn't save that note. Please try again.")
+            self.m.set_error("Notes aren't ready", "Pipsphere couldn't save that note. Please try again.")
             self._status("ERROR", error="no note store")
             return
         self._set_overlay("THINKING", "Tidying your note...")

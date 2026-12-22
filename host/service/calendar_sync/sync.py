@@ -1,4 +1,7 @@
-"""Connect Google or iCloud, pull selected calendars, and write timed PIP items to a PIP calendar."""
+"""Connect calendars, pull the selected ones, and write timed items to a calendar of the app's own.
+
+A private link (`link.py`, read only) is the simple way for Google, Outlook and others; a Google sign-in with the
+user's own OAuth client and iCloud work both ways."""
 from __future__ import annotations
 
 import json
@@ -20,8 +23,10 @@ from ..config import KEYRING_SERVICE
 from ..storage.db import Database, new_id, utcnow
 from .google import GoogleCalendar, auth_url, pkce, window
 from .icloud import ICloudCalendar
+from .link import CalendarLink, LinkError, clean_url
 
 log = logging.getLogger("pip.calendar_sync")
+LINK_EVERY_S = 600.0  # a private link hands out the whole calendar each time: every 10 minutes is plenty
 RETRY_S = 90.0      # a failing account waits 90 s, then twice as long after each further failure...
 RETRY_MAX_S = 3600  # ...up to an hour; a refused sign-in waits the hour at once (the password won't fix itself)
 
@@ -29,6 +34,8 @@ RETRY_MAX_S = 3600  # ...up to an hour; a refused sign-in waits the hour at once
 def describe(exc: Exception, stage: str) -> tuple[str, bool]:
     """A short reason for Settings and the log (never the request, which carries the password), and whether the
     service refused the sign-in."""
+    if isinstance(exc, LinkError):
+        return str(exc), False
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         if code == 401:
@@ -43,13 +50,16 @@ def describe(exc: Exception, stage: str) -> tuple[str, bool]:
 
 class CalendarSync:
     def __init__(self, db: Database, settings: Any, manager: Any,
-                 google: GoogleCalendar | None = None, icloud: ICloudCalendar | None = None) -> None:
+                 google: GoogleCalendar | None = None, icloud: ICloudCalendar | None = None,
+                 link: CalendarLink | None = None) -> None:
         self.db = db
         self.settings = settings
         self.manager = manager
         self.events = EventStore(db)  # events made in the app
         self.google = google or GoogleCalendar()
         self.icloud = icloud or ICloudCalendar()
+        self.link = link or CalendarLink()
+        self._link_read: dict[str, float] = {}  # account id -> when its link was last read
         self._secrets: dict[str, str] = {}
         self._pending: dict[str, Any] | None = None
         self._importing = False
@@ -107,7 +117,11 @@ class CalendarSync:
             c.execute("UPDATE calendar_sources SET selected=0 WHERE account_id=?", (account_id,))
             for remote in selected:
                 c.execute("UPDATE calendar_sources SET selected=1 WHERE account_id=? AND remote_id=?", (account_id, remote))
-            c.execute("UPDATE calendar_accounts SET export_enabled=? WHERE id=?", (int(export_enabled), account_id))
+            c.execute("UPDATE calendar_accounts SET export_enabled=? WHERE id=? AND provider<>'link'",
+                      (int(export_enabled), account_id))
+            c.execute("DELETE FROM external_events WHERE account_id=? AND calendar_id NOT IN (SELECT remote_id FROM "
+                      "calendar_sources WHERE account_id=? AND selected=1)", (account_id, account_id))
+        self._link_read.pop(account_id, None)  # turned on again: read at the next pass
         return self.status()
 
     def disconnect(self, account_id: str) -> bool:
@@ -149,7 +163,7 @@ class CalendarSync:
                     if sync._pending is not None:
                         sync._pending["status"] = "error"
                         sync._pending["error"] = "Google sign-in did not finish. Try again."
-                body = b"<p>You can close this window and return to PIP.</p>"
+                body = b"<p>You can close this window and return to Pipsphere.</p>"
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -197,13 +211,30 @@ class CalendarSync:
         self._store_account("icloud", email, secret, calendars)
         return self.status()
 
+    def connect_link(self, url: str) -> dict[str, Any]:
+        """Add a calendar by its private address: read once to check it, then every few minutes."""
+        url = clean_url(url)
+        for a in self.db.query("SELECT id, secret_ref FROM calendar_accounts WHERE provider='link'"):
+            if self._get_secret(a["secret_ref"]) == url:
+                raise LinkError("This calendar is already connected.")
+        try:
+            name = self.link.name(url)
+        except httpx.HTTPStatusError as e:
+            raise LinkError(f"The calendar's server refused that address (HTTP {e.response.status_code}). Copy it again from "
+                            "the calendar's settings.") from None
+        except httpx.HTTPError as e:
+            raise LinkError(f"Couldn't reach that address ({type(e).__name__}). Check your connection and try again.") from None
+        aid = self._store_account("link", name, url, [{"id": "feed", "name": name}])
+        self.sync_all(export=False)
+        return {**self.status(), "added": aid}
+
     def _store_account(self, provider: str, label: str, secret: str, calendars: list[dict[str, Any]]) -> str:
         aid = new_id("cal")
         ref = f"CAL_{aid}"
         self._put_secret(ref, secret)
         with self.db.tx() as c:
             c.execute("INSERT INTO calendar_accounts(id, provider, label, secret_ref, export_enabled, created_at) "
-                      "VALUES (?,?,?,?,1,?)", (aid, provider, label[:80], ref, utcnow()))
+                      "VALUES (?,?,?,?,?,?)", (aid, provider, label[:80], ref, int(provider != "link"), utcnow()))
         self._save_sources(aid, calendars)
         return aid
 
@@ -231,8 +262,11 @@ class CalendarSync:
         tz = getattr(self.manager, "tz", None)
         return tz if isinstance(tz, ZoneInfo) else ZoneInfo("UTC")
 
-    def sync_all(self, export: bool = True, pull: bool = True) -> dict[str, Any]:
+    def sync_all(self, export: bool = True, pull: bool = True, now: bool = False) -> dict[str, Any]:
+        """`now`: the user asked, so links are read even if they were a minute ago."""
         with self._sync_lock:
+            if now:
+                self._link_read.clear()
             return self._sync_all(export, pull)
 
     def _sync_all(self, export: bool, pull: bool) -> dict[str, Any]:
@@ -242,11 +276,15 @@ class CalendarSync:
             fails, retry_at = self._retry.get(account["id"], (0, 0.0))
             if fails and self._clock() < retry_at:
                 continue  # still waiting after a failure: no request at all
+            if account["provider"] == "link":
+                read = self._link_read.get(account["id"])
+                if not pull or (read is not None and self._clock() < read + LINK_EVERY_S):
+                    continue
             stage = "reading events"
             try:
                 if pull:
                     imported += self._pull(dict(account))
-                stage = "writing PIP's calendar"
+                stage = "writing Pipsphere's calendar"
                 if export and account["export_enabled"]:
                     exported += self._push(dict(account))
                 with self.db.tx() as c:
@@ -292,6 +330,10 @@ class CalendarSync:
                 if cal["remote_id"] == export_id:
                     continue
                 batches.append((cal["remote_id"], self.google.events(access, cal["remote_id"], start, end)))
+        elif account["provider"] == "link":
+            url = self._get_secret(account["secret_ref"])
+            batches += [(cal["remote_id"], self.link.events(url, start, end, self._tz())) for cal in selected]
+            self._link_read[account["id"]] = self._clock()
         else:
             email, password = self._icloud_secret(account)
             for cal in selected:

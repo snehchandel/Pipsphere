@@ -1,6 +1,7 @@
 /* The block model of the notes editor (ADR-054). The host stores a page as Markdown and sends it as blocks
    (host/service/notes/markdown.py); these helpers are what the editor does to blocks as the user types. */
 import type { NoteBlock } from "../../api/types";
+import { PC } from "../../lib/platform";
 
 export type Kind = "paragraph" | "h1" | "h2" | "h3" | "bullet" | "numbered" | "todo" | "quote" | "callout" | "divider"
   | "code" | "toggle" | "table" | "image" | "task" | "subtask" | "reminder" | "event";
@@ -22,10 +23,10 @@ export const COMMANDS: { kind: Kind; label: string; hint: string; words: string 
   { kind: "h2", label: "Heading 2", hint: "Section title", words: "heading h2 subtitle medium" },
   { kind: "h3", label: "Heading 3", hint: "Small heading", words: "heading h3 small" },
   { kind: "todo", label: "To-do", hint: "A checkbox, only on this page", words: "todo to-do check checkbox" },
-  { kind: "task", label: "Task", hint: "A real task: Today, the calendar, PIP", words: "task do item" },
+  { kind: "task", label: "Task", hint: "A real task: Today, the calendar, Pipsphere", words: "task do item" },
   { kind: "subtask", label: "Subtask", hint: "A step of the task above", words: "subtask step sub child" },
   { kind: "event", label: "Event", hint: "On the calendar, sent to your phone", words: "event meeting calendar appointment" },
-  { kind: "reminder", label: "Reminder", hint: "PIP reminds you", words: "reminder remind alert bell" },
+  { kind: "reminder", label: "Reminder", hint: "Pipsphere reminds you", words: "reminder remind alert bell" },
   { kind: "bullet", label: "Bulleted list", hint: "Points", words: "bullet list unordered points" },
   { kind: "numbered", label: "Numbered list", hint: "Steps in order", words: "numbered list ordered steps" },
   { kind: "quote", label: "Quote", hint: "Someone's words", words: "quote citation" },
@@ -34,7 +35,7 @@ export const COMMANDS: { kind: Kind; label: string; hint: string; words: string 
   { kind: "code", label: "Code", hint: "Code or exact text", words: "code snippet mono" },
   { kind: "toggle", label: "Toggle", hint: "Folds its details away", words: "toggle fold collapse details" },
   { kind: "table", label: "Table", hint: "Rows and columns", words: "table grid rows columns" },
-  { kind: "image", label: "Image", hint: "A picture from this PC", words: "image picture photo screenshot" },
+  { kind: "image", label: "Image", hint: `A picture from this ${PC}`, words: "image picture photo screenshot" },
 ];
 
 export function filterCommands(query: string) {

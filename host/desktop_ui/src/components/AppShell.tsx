@@ -18,6 +18,7 @@ import { PlanningNotice } from "./PlanningNotice";
 import { SearchPalette, useSearchHotkey } from "./SearchPalette";
 import { Button } from "./ui/button";
 import { formatTime } from "../lib/format";
+import { MOD } from "../lib/platform";
 
 export const NAV = [
   { to: "/", label: "Today", icon: House },
@@ -308,7 +309,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener("blur", blur); window.removeEventListener("focus", focus); };
   }, []);
   const keyOf = (to: string) => nav.findIndex((n) => n.to === to) + 1;
-  const label = (to: string, l: string) => (keyOf(to) <= 9 ? `${l} (Ctrl+${keyOf(to)})` : l);
+  const label = (to: string, l: string) => (keyOf(to) <= 9 ? `${l} (${MOD}+${keyOf(to)})` : l);
   return (
     <SidePanelCtx.Provider value={{ ask, setAsk }}>
     <TopBarSlot.Provider value={{ left, right }}>
@@ -316,11 +317,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside aria-label="Sidebar" className={cn("z-30 flex h-screen shrink-0 flex-col border-r border-side-line bg-side py-2 text-side-ink-2 transition-[width] duration-150 ease-out",
         wide ? "w-[232px] px-2.5" : "w-16 items-center px-2")}>
         <div className={cn("mb-3 flex h-10 items-center", wide ? "justify-between px-1" : "justify-center")}>
-          <span className="flex items-center gap-2" title="PIP">
+          <span className="flex items-center gap-2" title="Pipsphere">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-side-ink">
               <PipMark size={28} ink="var(--color-side)" face="var(--color-side-ink)" /></span>
-            {wide && <span className="text-lg font-extrabold tracking-tight text-side-ink">PIP</span>}</span>
-          {wide && <button type="button" onClick={pin} aria-label="Collapse the sidebar" title="Collapse the sidebar (Ctrl+B)"
+            {wide && <span className="text-lg font-extrabold tracking-tight text-side-ink">Pipsphere</span>}</span>
+          {wide && <button type="button" onClick={pin} aria-label="Collapse the sidebar" title={`Collapse the sidebar (${MOD}+B)`}
             className={cn(tile, tileIdle)}><PanelLeftClose size={18} aria-hidden /></button>}
         </div>
         <SearchPalette open={search} onOpenChange={setSearch} />
@@ -338,7 +339,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         {wide ? <NoteRail /> : <div className="flex-1" aria-hidden />}
         <nav aria-label="Tools" className={cn("relative mt-2 flex flex-col gap-0.5 border-t border-side-line pt-2", wide ? "" : "items-center")}>
-          {!wide && <button type="button" onClick={pin} aria-label="Expand the sidebar" title="Expand the sidebar (Ctrl+B)"
+          {!wide && <button type="button" onClick={pin} aria-label="Expand the sidebar" title={`Expand the sidebar (${MOD}+B)`}
             className={cn(tile, tileIdle)}><PanelLeftOpen size={18} aria-hidden /></button>}
           {pip.known && <LinkTool wide={wide} />}
           {nav.filter((n) => "tool" in n && !("pip" in n)).map((n) => (
@@ -353,9 +354,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Keyboard size={18} aria-hidden />{wide && <span className="text-sm">Shortcuts</span>}</button>
           {help && <div role="dialog" aria-label="Keyboard shortcuts" className="absolute bottom-0 left-full z-40 ml-2 w-72 space-y-1 rounded-row border border-line bg-surface p-3 text-xs text-ink shadow-raised">
             <p className="panel-title mb-1">Shortcuts</p>
-            <p><kbd>Ctrl</kbd>+<kbd>K</kbd> search · <kbd>/</kbd> Ask PIP · <kbd>Ctrl</kbd>+<kbd>{"\\"}</kbd> side panel</p>
-            <p><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> views · <kbd>Ctrl</kbd>+<kbd>B</kbd> sidebar · <kbd>Ctrl</kbd>+<kbd>Tab</kbd> tabs</p>
-            <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo a delete · <kbd>Esc</kbd> one level back</p>
+            <p><kbd>{MOD}</kbd>+<kbd>K</kbd> search · <kbd>/</kbd> Ask Pipsphere · <kbd>{MOD}</kbd>+<kbd>{"\\"}</kbd> side panel</p>
+            <p><kbd>{MOD}</kbd>+<kbd>1</kbd>–<kbd>9</kbd> views · <kbd>{MOD}</kbd>+<kbd>B</kbd> sidebar · <kbd>{MOD}</kbd>+<kbd>Tab</kbd> tabs</p>
+            <p><kbd>{MOD}</kbd>+<kbd>Z</kbd> undo a delete · <kbd>Esc</kbd> one level back</p>
             <p><kbd>Space</kbd> start / pause the timer · <kbd>N</kbd> brain dump · <kbd>S</kbd> split the step</p>
             <p className="text-muted">In a meeting: <kbd>Space</kbd> play · <kbd>J</kbd>/<kbd>L</kbd> ±5 s · <kbd>/</kbd> search · <kbd>N</kbd> next match</p>
           </div>}
@@ -366,11 +367,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div ref={setLeft} className="flex h-full min-w-0 flex-1 items-center" />
           <div ref={setRight} className="flex shrink-0 items-center" />
           <div className="flex shrink-0 items-center gap-1 border-l border-line pl-2">
-            <IconButton label="Open search" shortcut="Ctrl+K" onClick={openSearch}><Search size={18} aria-hidden /></IconButton>
-            {!chatPage && <button type="button" onClick={() => setAsk(!ask)} aria-pressed={ask} aria-keyshortcuts="/" title="Ask PIP (/)"
+            <IconButton label="Open search" shortcut={`${MOD}+K`} onClick={openSearch}><Search size={18} aria-hidden /></IconButton>
+            {!chatPage && <button type="button" onClick={() => setAsk(!ask)} aria-pressed={ask} aria-keyshortcuts="/" title="Ask Pipsphere (/)"
               className={cn("flex h-9 cursor-pointer items-center gap-2 rounded-control px-3 text-sm font-semibold transition-colors",
                 ask ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
-              <PipMark size={20} ink="currentColor" face="var(--color-paper)" />Ask PIP</button>}
+              <PipMark size={20} ink="currentColor" face="var(--color-paper)" />Ask Pipsphere</button>}
           </div>
         </header>
         <div className="flex min-h-0 flex-1">

@@ -31,7 +31,7 @@ def test_fillers_and_repeats_go_meaning_stays() -> None:
     for raw, want in cases.items():
         assert clean_text(raw) == want, raw
     assert clean_text("Mm-hmm.") == "" and clean_text("Uh.") == "" and clean_text("humm hmm") == ""
-    assert clean_text("we use sfmc for casl", ["SFMC", "CASL", "Priya"]) == "we use SFMC for CASL"
+    assert clean_text("we use nasa for naep", ["NASA", "NAEP", "Priya"]) == "we use NASA for NAEP"
     # one-letter near-misses of known names (Parakeet may hear "Tova" as "Tovo")
     assert clean_text("Hi Tovo. Ask Tovaw next.", ["Tova"]) == "Hi Tova. Ask Tova next."
     assert clean_text("she said yes", ["Shea"]) == "she said yes"  # common word, not a name
@@ -81,15 +81,15 @@ def test_old_transcripts_can_be_cleaned_and_the_setting_switches_it(tmp_path) ->
 
 def test_missing_full_stops_are_added_between_sentences() -> None:
     from service.meetings.service import end_sentences
-    segs = [{"text": "There is no flag for SMS CASL"}, {"text": "Well, maybe they use an old version"},
+    segs = [{"text": "The library has no form for OCLC"}, {"text": "Well, maybe they use an old version"},
             {"text": "and it was never updated"}, {"text": "Right?"}]
     end_sentences(segs)
-    assert [s["text"] for s in segs] == ["There is no flag for SMS CASL.", "Well, maybe they use an old version",
+    assert [s["text"] for s in segs] == ["The library has no form for OCLC.", "Well, maybe they use an old version",
                                          "and it was never updated.", "Right?"]
 
 
 def test_acronyms_are_restored_exactly_but_never_as_near_misses() -> None:
-    """ADR-063: 'call' one letter from 'CASL' was rewritten in every meeting line; names still get near-misses."""
+    """ADR-063: 'call' one letter from an acronym was rewritten in every meeting line; names still get near-misses."""
     vocab = ["QAXL", "ZEM", "Tova"]
     assert clean_text("Just our call this morning, then the qaxl rules.", vocab) == \
         "Just our call this morning, then the QAXL rules."

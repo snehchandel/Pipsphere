@@ -74,7 +74,7 @@ def test_meeting_summary_uses_the_chosen_format_and_can_change_it(tmp_path) -> N
     with TestClient(create_app(s)) as c:
         svcs = c.app.state.services  # type: ignore[attr-defined]
         listed = c.get("/api/v1/meetings/templates").json()
-        assert listed["default"] == "pip" and listed["templates"][0]["name"] == "PIP standard"
+        assert listed["default"] == "pip" and listed["templates"][0]["name"] == "Standard"
         assert c.put("/api/v1/settings/meetings", json={"summary_template": "standup"}).json()["summary_template"] == "standup"
         assert c.put("/api/v1/settings/meetings", json={"summary_template": "nope"}).status_code == 404
         svcs.meetings.stt = ScriptedSegmentsSTT([(0.0, 2.0, "Yesterday I sent the deck."), (2.2, 4.0, "Blocked on budget.")])

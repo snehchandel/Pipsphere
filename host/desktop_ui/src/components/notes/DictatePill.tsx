@@ -1,6 +1,7 @@
 import { Mic } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { type NoteRecording, notesApi } from "../../api/notes";
+import { PC } from "../../lib/platform";
 
 /* Dictate into the open page on the app's default microphone - PIP when it is the default and connected, else this
    PC's (the same recorder as the Notes "Record" button, ADR-054). Click to start, "Stop" to finish (or hold KEY on
@@ -55,16 +56,16 @@ export function DictatePill({ noteId, onWords, onError }: {
     }
   };
 
-  const where = rec.mic?.kind === "pip" ? "PIP's microphone" : rec.mic?.name || "this PC's microphone";
+  const where = rec.mic?.kind === "pip" ? "PIP's microphone" : rec.mic?.name || `this ${PC}'s microphone`;
   if (listening || writing) {
     const secs = listening && rec.started ? now / 1000 - rec.started : rec.seconds ?? 0;
     return (
-      <div role="status" aria-label={listening ? `Listening on ${rec.source === "pip" ? "PIP" : "this PC"}` : "Writing down what you said"}
+      <div role="status" aria-label={listening ? `Listening on ${rec.source === "pip" ? "PIP" : `this ${PC}`}` : "Writing down what you said"}
         className="inline-flex h-11 items-center gap-3 rounded-full bg-accent pl-4 pr-1.5 text-sm font-semibold text-on-accent">
         {listening ? (
           <>
             <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-danger" />
-            <span>Listening on {rec.source === "pip" ? "PIP" : "this PC"}</span>
+            <span>Listening on {rec.source === "pip" ? "PIP" : `this ${PC}`}</span>
             <span className="font-mono tabular">{clock(secs)}</span>
             <button type="button" disabled={busy} onClick={() => void act(notesApi.recordStop)}
               className="h-8 cursor-pointer rounded-full bg-on-accent/15 px-4 text-xs font-semibold hover:bg-on-accent/25">Stop</button>

@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>PIP on your phone</title>
+<title>Pipsphere on your phone</title>
 <style>
   /* Same brand as the desktop app (docs/BRAND.md, ADR-049): cool neutrals, blue accent, cards on a soft shadow,
      sentence-case headings. Figtree ships next to this page (figtree-OFL.txt), so it works without the internet. */
@@ -74,14 +74,14 @@
 </head>
 <body>
 <main>
-  <h1>PIP on your phone</h1>
-  <p class="muted" id="who">Record a meeting here; your PC transcribes and summarises it. Nothing goes to the cloud.</p>
+  <h1>Pipsphere on your phone</h1>
+  <p class="muted" id="who">Record a meeting here; your computer transcribes and summarises it (English only). Nothing goes to the cloud.</p>
 
   <!-- not paired yet -->
   <section id="pairing" class="hidden">
     <div class="card">
-      <p><b>Connect this phone to PIP</b></p>
-      <p class="muted">On your PC: <b>PIP › Settings › Apps &amp; phones › A phone</b>, then scan the QR code — or type the code here.</p>
+      <p><b>Connect this phone to Pipsphere</b></p>
+      <p class="muted">On your computer: <b>Pipsphere › Settings › Apps &amp; phones › A phone</b>, then scan the QR code — or type the code here.</p>
       <p class="muted hidden" id="homeNote">This Home Screen app keeps its own connection, apart from Safari. Connect it
         once here and it stays connected. Each code works for 10 minutes.</p>
       <div class="row" style="margin-top:10px">
@@ -104,7 +104,7 @@
       <a href="#meetingsHead" title="Your last 5 meetings: tap one to read its transcript">Meetings</a>
       <a href="#notesHead" title="Your last 5 notes: tap one to read it">Notes</a>
       <a href="#appsHead" title="Shortcuts and the share menu: send without opening this page">Other apps</a>
-      <a href="#phoneHead" title="This phone's connection to PIP">This phone</a>
+      <a href="#phoneHead" title="This phone's connection to Pipsphere">This phone</a>
     </nav>
     <h2 id="recHead">Record a meeting</h2>
     <div class="card">
@@ -113,7 +113,7 @@
       <div class="meter" aria-hidden="true"><div id="level"></div></div>
       <p class="status" id="recStatus">Keep this page open with the screen on while you record.</p>
       <p class="muted">Locking the phone stops the microphone of a web page (and of a Shortcut's Record Audio). To record
-        with the phone locked or in your pocket, use <b>Voice Memos</b> and share the recording to PIP when you're done.</p>
+        with the phone locked or in your pocket, use <b>Voice Memos</b> and share the recording to Pipsphere when you're done.</p>
       <div style="margin-top:10px"><button class="rec" id="recBtn">● Start recording</button></div>
       <div class="row hidden" id="noteRetry" style="margin-top:10px">
         <button class="primary" id="retryNote">Send again</button>
@@ -127,7 +127,7 @@
 
     <h2 id="sendHead">Send a recording</h2>
     <div class="card">
-      <p class="muted" id="upHint">Recorded with Voice Memos, Recorder or another app? Send the file to PIP.</p>
+      <p class="muted" id="upHint">Recorded with Voice Memos, Recorder or another app? Send the file to Pipsphere.</p>
       <div class="row" style="margin-top:8px"><label class="btn primary">Choose a file<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.webm,.aac,.mp4" hidden></label></div>
       <progress id="upProg" class="hidden" max="1" value="0"></progress>
       <p class="status" id="upStatus"></p>
@@ -141,55 +141,55 @@
 
     <h2 id="appsHead">Send from other apps</h2>
     <div class="card">
-      <details><summary>iPhone: Shortcuts that send to PIP (no code, no page)</summary>
-        <p class="muted">A shortcut keeps this phone's key, so it sends straight to PIP from anywhere Tailscale reaches
-          your PC. Paste every value with its <b>Copy</b> button: an extra space or line break makes PIP answer
+      <details><summary>iPhone: Shortcuts that send to Pipsphere (no code, no page)</summary>
+        <p class="muted">A shortcut keeps this phone's key, so it sends straight to Pipsphere from anywhere Tailscale reaches
+          your computer. Paste every value with its <b>Copy</b> button: an extra space or line break makes Pipsphere answer
           "Invalid HTTP request".</p>
         <p class="muted" style="margin-top:10px">Header for both shortcuts — name <code>Authorization</code>
           <button class="copy" data-text="Authorization">Copy</button>, value <code id="scKey">(shown after connecting)</code>
           <button class="copy" data-copy="scKey">Copy</button></p>
 
-        <p style="margin-top:14px"><b>PIP note</b> <span class="muted">— record a thought, saved in Notes</span></p>
+        <p style="margin-top:14px"><b>Pipsphere note</b> <span class="muted">— record a thought, saved in Notes</span></p>
         <ol class="muted">
-          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>PIP note</b>.</li>
+          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>Pipsphere note</b>.</li>
           <li>Add <b>Record Audio</b>: Start Recording <b>Immediately</b>, Finish Recording <b>On Tap</b>.</li>
           <li>Add <b>Get Contents of URL</b>: URL <code id="scNoteUrl"></code> <button class="copy" data-copy="scNoteUrl">Copy</button>,
               Method <b>POST</b>, the header above, Request Body <b>File</b> = <b>Recorded Audio</b>.</li>
-          <li>Start it from the Home Screen, Siri ("PIP note") or Back Tap (Settings › Accessibility › Touch).</li>
+          <li>Start it from the Home Screen, Siri ("Pipsphere note") or Back Tap (Settings › Accessibility › Touch).</li>
         </ol>
 
-        <p style="margin-top:14px"><b>PIP meeting</b> <span class="muted">— send a Voice Memos recording, saved in Meetings</span></p>
+        <p style="margin-top:14px"><b>Pipsphere meeting</b> <span class="muted">— send a Voice Memos recording, saved in Meetings</span></p>
         <ol class="muted">
-          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>PIP meeting</b>; tap <b>ⓘ</b> › turn on
+          <li>Open <b>Shortcuts</b> › <b>+</b> › name it <b>Pipsphere meeting</b>; tap <b>ⓘ</b> › turn on
               <b>Show in Share Sheet</b>, accept <b>Media</b> and <b>Files</b>.</li>
           <li>Add <b>Get Contents of URL</b>: URL <code id="scUrl"></code> <button class="copy" data-copy="scUrl">Copy</button>,
               Method <b>POST</b>, the header above, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
-          <li>In Voice Memos: <b>⋯ › Share › PIP meeting</b>.</li>
+          <li>In Voice Memos: <b>⋯ › Share › Pipsphere meeting</b>.</li>
         </ol>
-        <p class="muted"><b>A Voice Memo as a note</b> (records with the phone locked): in Shortcuts, long-press <b>PIP meeting</b> ›
-          <b>Duplicate</b>, name it <b>PIP voice note</b> and paste the note URL from <b>PIP note</b> into it. Then in Voice Memos:
-          <b>⋯ › Share › PIP voice note</b>.</p>
+        <p class="muted"><b>A Voice Memo as a note</b> (records with the phone locked): in Shortcuts, long-press <b>Pipsphere meeting</b> ›
+          <b>Duplicate</b>, name it <b>Pipsphere voice note</b> and paste the note URL from <b>Pipsphere note</b> into it. Then in Voice Memos:
+          <b>⋯ › Share › Pipsphere voice note</b>.</p>
       </details>
-      <details style="margin-top:10px"><summary>Android: add PIP to the share menu</summary>
-        <p class="muted">In Chrome: <b>⋮ › Add to Home screen</b> (or <b>Install app</b>). PIP then shows up when you share an audio file from Recorder or Files.</p>
+      <details style="margin-top:10px"><summary>Android: add Pipsphere to the share menu</summary>
+        <p class="muted">In Chrome: <b>⋮ › Add to Home screen</b> (or <b>Install app</b>). Pipsphere then shows up when you share an audio file from Recorder or Files.</p>
       </details>
     </div>
 
     <h2 id="phoneHead">This phone</h2>
     <div class="card">
       <p class="muted" id="pcAddr"></p>
-      <p class="muted">This phone stays connected in this browser. Open PIP from the same address each time (the
+      <p class="muted">This phone stays connected in this browser. Open Pipsphere from the same address each time (the
         Tailscale one works at home and away). A Home Screen icon has its own storage: connect once from inside it.</p>
       <div class="row" style="margin-top:8px"><button id="forget">Disconnect this phone</button></div>
     </div>
   </section>
 
   <section id="tls" class="card hidden">
-    <p><b>One more step: trust your PC</b></p>
-    <p class="muted">Your browser only lets this page use the microphone over a trusted connection. Install PIP's certificate once:</p>
+    <p><b>One more step: trust your computer</b></p>
+    <p class="muted">Your browser only lets this page use the microphone over a trusted connection. Install Pipsphere's certificate once:</p>
     <p><a class="btn primary" href="pip-ca.crt">Download the certificate</a></p>
     <ol class="muted">
-      <li><b>iPhone:</b> Settings › Profile Downloaded › Install, then Settings › General › About › Certificate Trust Settings › turn on "PIP on …".</li>
+      <li><b>iPhone:</b> Settings › Profile Downloaded › Install, then Settings › General › About › Certificate Trust Settings › turn on "Pipsphere on …".</li>
       <li><b>Android:</b> Settings › Security › Encryption &amp; credentials › Install a certificate › CA certificate.</li>
     </ol>
     <p class="muted">Then reopen this page. (You can still send files without this.)</p>

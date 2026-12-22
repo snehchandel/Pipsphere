@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MOD } from "../lib/platform";
 
 /* Right-click anywhere in the app (ADR-068): the app window turns the browser's own menu off, so text fields and
    selected text get this one - Cut, Copy, Paste, Select all in a field; Copy for selected text elsewhere (a
@@ -109,14 +110,14 @@ export function TextMenu() {
         document.execCommand("delete");
       }
     } catch {
-      setNote("The clipboard is blocked here. Use Ctrl+C / Ctrl+V.");
+      setNote(`The clipboard is blocked here. Use ${MOD}+C / ${MOD}+V.`);
     }
   };
 
   const items: { k: "cut" | "copy" | "paste" | "all"; label: string; hint: string; on: boolean }[] = menu?.field
-    ? [{ k: "cut", label: "Cut", hint: "Ctrl+X", on: !!menu.selected }, { k: "copy", label: "Copy", hint: "Ctrl+C", on: !!menu.selected },
-      { k: "paste", label: "Paste", hint: "Ctrl+V", on: true }, { k: "all", label: "Select all", hint: "Ctrl+A", on: !!menu.field.value }]
-    : [{ k: "copy", label: "Copy", hint: "Ctrl+C", on: true }];
+    ? [{ k: "cut", label: "Cut", hint: `${MOD}+X`, on: !!menu.selected }, { k: "copy", label: "Copy", hint: `${MOD}+C`, on: !!menu.selected },
+      { k: "paste", label: "Paste", hint: `${MOD}+V`, on: true }, { k: "all", label: "Select all", hint: `${MOD}+A`, on: !!menu.field.value }]
+    : [{ k: "copy", label: "Copy", hint: `${MOD}+C`, on: true }];
   const w = 176, h = items.length * 30 + 8;
   return (
     <>

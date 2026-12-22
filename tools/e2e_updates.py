@@ -18,7 +18,7 @@ def updates_settings(page: Page, stack: Stack, base: str, out: Path) -> list[str
     auto = card.get_by_label("Install updates automatically")
     expect(check).to_be_checked()
     expect(auto).not_to_be_checked()  # off until the user says yes
-    card.get_by_role("button", name="Yes, keep PIP up to date").click()
+    card.get_by_role("button", name="Yes, keep Pipsphere up to date").click()
     expect(auto).to_be_checked()
     assert stack.http.get("/api/v1/updates").json()["auto"] is True
     auto.click()  # controlled by the server's answer, so no .uncheck() (it checks the state at once)

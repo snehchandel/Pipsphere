@@ -48,9 +48,9 @@ def answer(schema: dict[str, Any] | None, user: str) -> dict[str, Any] | str:
         return {k: (["Sam: sent the deck", "Sam: blocked on the budget"] if v.get("type") == "array" else "All good.")
                 for k, v in schema["properties"].items()}
     if props == {"decisions", "action_items", "changes"}:  # the careful scan: a change when a field was added
-        hit = re.search(r"^\[(\d\d:\d\d)\][^\n]*add(?:ed)? a (\w+) field to the (\w+) data extension", user, re.MULTILINE | re.IGNORECASE)
+        hit = re.search(r"^\[(\d\d:\d\d)\][^\n]*add(?:ed)? a (\w+) field to the (\w+) table", user, re.MULTILINE | re.IGNORECASE)
         changes = [{"said_at": hit.group(1), "area": "data",
-                    "change": f"Add a {hit.group(2)} field to the {hit.group(3)} data extension"}] if hit else []
+                    "change": f"Add a {hit.group(2)} field to the {hit.group(3)} table"}] if hit else []
         return {"decisions": [], "action_items": [], "changes": changes}
     if "outcome" in props and "key_points" not in props:
         return {"outcome": SUMMARY["outcome"], "summary": SUMMARY["summary"], "title": SUMMARY["title"]}

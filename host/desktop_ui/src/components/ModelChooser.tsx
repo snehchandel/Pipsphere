@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Badge, Input, Label } from "./ui/primitives";
+import { PC } from "../lib/platform";
 
 /* The local AI models to choose from: what each is good for, its download size, whether it fits this PC's GPU,
    and Download / Use / Remove. The user decides; PIP only marks a recommendation. */
@@ -15,7 +16,7 @@ const FIT: Record<LocalModelFit, { label: string; tone: "ok" | "accent" | "neutr
   gpu: { label: "Fits your GPU", tone: "ok", title: "Runs fully on the graphics card: fast" },
   mixed: { label: "GPU + RAM, slower", tone: "accent", title: "Split between graphics card and memory: works, a few times slower" },
   cpu: { label: "CPU only, slow", tone: "accent", title: "No usable graphics card memory: runs from RAM, slowly" },
-  too_big: { label: "Too big for this PC", tone: "neutral", title: "Not enough graphics or system memory" },
+  too_big: { label: `Too big for this ${PC}`, tone: "neutral", title: "Not enough graphics or system memory" },
 };
 
 const stars = (n: number) => "●".repeat(n) + "○".repeat(5 - n);
@@ -56,11 +57,11 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
     <div className="mt-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Label className="mb-0">Model</Label>
-        <span className="text-xs text-muted">This PC: {hw.gpu ? `${hw.gpu} (${hw.vram_gb} GB)` : "no NVIDIA GPU found"} · {hw.ram_gb} GB RAM</span>
+        <span className="text-xs text-muted">This {PC}: {hw.gpu ? `${hw.gpu} (${hw.vram_gb} GB)` : "no NVIDIA GPU found"} · {hw.ram_gb} GB RAM</span>
       </div>
       {rec && !rec.installed && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-ok/40 bg-surface/70 p-2.5">
-          <span className="text-sm">Recommended for this PC: <b>{rec.name}</b>
+          <span className="text-sm">Recommended for this {PC}: <b>{rec.name}</b>
             <span className="text-xs text-muted"> · {rec.size_gb} GB · {FIT[rec.fit].label}</span></span>
           {busyWith === rec.name
             ? <span className="ml-auto flex items-center gap-1.5 text-xs text-muted"><Loader2 size={15} className="animate-spin" aria-hidden />
@@ -98,7 +99,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
                     ? <span className="flex items-center gap-1.5 text-xs text-muted" role="status">
                         <Loader2 size={15} className="animate-spin" aria-hidden />{d.pull.percent ?? 0}%</span>
                     : <Button size="sm" disabled={!running || pulling || c.fit === "too_big"}
-                        title={!running ? "Install Ollama first" : c.fit === "too_big" ? "Not enough memory on this PC" : undefined}
+                        title={!running ? "Install Ollama first" : c.fit === "too_big" ? `Not enough memory on this ${PC}` : undefined}
                         onClick={() => void download(c.name)}><Download size={15} aria-hidden /> Download &amp; use</Button>)}
                 </span>
               </div>
@@ -112,7 +113,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
           <li key={o.name} className={cn("flex flex-wrap items-center gap-2 rounded-xl border bg-surface/70 p-2.5",
             o.in_use ? "border-ink" : "border-line")}>
             <span className="font-semibold">{o.name}</span>
-            <span className="text-xs text-muted">{o.size_gb} GB · downloaded (not in PIP's list)</span>
+            <span className="text-xs text-muted">{o.size_gb} GB · downloaded (not in Pipsphere's list)</span>
             {o.in_use && <Badge tone="ok"><Check size={13} aria-hidden /> In use</Badge>}
             <span className="ml-auto flex gap-1.5">
               {!o.in_use && <Button size="sm" onClick={() => void use(o.name)}>Use</Button>}
@@ -123,7 +124,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
         ))}
       </ul>
       {hidden > 0 && <button className="mt-1 text-xs font-semibold text-muted underline" onClick={() => setShowBig(true)}>
-        Show {hidden} model(s) too big for this PC</button>}
+        Show {hidden} model(s) too big for this {PC}</button>}
       {d.pull.error && <p className="mt-1 text-xs text-danger" role="status">Download of {d.pull.model} failed: {d.pull.error}</p>}
       <div className="mt-2 flex gap-2">
         <Input aria-label="Any other Ollama model name" placeholder="Any other model from ollama.com/library, e.g. llama3.2:1b"
@@ -134,7 +135,7 @@ export function ModelChooser({ running, onChanged }: { running: boolean; onChang
       <p className="mt-2 text-xs text-muted">● = how good its meeting summaries are. Bigger is better but slower; "Fits your GPU" ones
         summarise an hour of meeting in about a minute. Downloads keep using the current model until they finish.</p>
       <Dialog open={remove !== null} onOpenChange={(o) => { if (!o) setRemove(null); }} title={`Remove ${remove ?? ""}?`}
-        description="The model is deleted from this PC to free disk space. You can download it again any time.">
+        description={`The model is deleted from this ${PC} to free disk space. You can download it again any time.`}>
         <div className="flex justify-end gap-2">
           <Button onClick={() => setRemove(null)}>Keep it</Button>
           <Button variant="danger" onClick={async () => {

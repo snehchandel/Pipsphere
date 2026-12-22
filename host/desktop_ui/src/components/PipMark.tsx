@@ -4,7 +4,7 @@ export function PipMark({ size = 28, ink = "var(--color-ink)", face = "var(--col
   size?: number; ink?: string; face?: string;
 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="PIP">
+    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="Pipsphere">
       <line x1="15" y1="10" x2="11" y2="3" stroke={ink} strokeWidth="2" strokeLinecap="round" />
       <circle cx="11" cy="3.5" r="2.6" fill="var(--color-accent)" stroke={ink} strokeWidth="1.4" />
       <ellipse cx="20" cy="23" rx="15" ry="13" fill={face} stroke={ink} strokeWidth="2.4" />

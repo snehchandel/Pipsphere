@@ -11,7 +11,7 @@ export function isTailscaleUrl(url: string): boolean {
 
 export function lanUrlLabel(url: string): string {
   let host: string;
-  try { host = new URL(url).hostname; } catch { return "PIP's address"; }
+  try { host = new URL(url).hostname; } catch { return "This computer's address"; }
   const m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
   if (m) {
     const a = Number(m[1]), b = Number(m[2]);

@@ -56,7 +56,7 @@ def _title(text: str, limit: int = 60) -> str:
 class LocalRulePlanner:
     mode = "LOCAL_RULE"
 
-    def __init__(self, tz: str = "America/Toronto") -> None:
+    def __init__(self, tz: str = "UTC") -> None:
         self.tz = ZoneInfo(tz)
 
     def plan(self, text: str, now: datetime | None = None, activity: str = "BRAIN_DUMP") -> PlannerOutputV1:

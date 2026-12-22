@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from ..state.manager import DeviceStateManager
 
 SOURCE_LABEL = {"brain_dump": "Brain dump", "voice": "Voice", "manual": "Typed", "app": "Typed", "text": "Typed",
-                "pip": "PIP", "note": "Note", "reminder": "Reminder", "timer": "Timer"}
+                "pip": "Pipsphere", "note": "Note", "reminder": "Reminder", "timer": "Timer"}
 
 
 def _local(ts: str | None, tz: Any) -> datetime | None:

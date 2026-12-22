@@ -2,6 +2,7 @@ import { ChevronDown, Square, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type NoteRecording, notesApi } from "../../api/notes";
 import { Button } from "../ui/button";
+import { PC } from "../../lib/platform";
 
 /* The Notes "Record" button: a long voice note on the app's default microphone (ADR-054) - PIP when it is connected
    and the default (Meetings > New recording sets it), else this PC's. No time limit until Stop (or a KEY hold on
@@ -75,7 +76,7 @@ export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void
   const uploaded = rec.source === "upload";
   const secs = rec.state === "recording" && rec.started ? now / 1000 - rec.started : rec.seconds ?? 0;
   const pct = Math.round((rec.progress ?? 0) * 100);
-  const where = rec.mic?.kind === "pip" ? "PIP's microphone" : rec.mic?.name || "this PC's microphone";
+  const where = rec.mic?.kind === "pip" ? "PIP's microphone" : rec.mic?.name || `this ${PC}'s microphone`;
   return (
     <div className="space-y-1.5 text-sm">
       {rec.state === "recording" ? (
@@ -108,7 +109,7 @@ export function PipRecorder({ onOpen, folderId }: { onOpen: (id: string) => void
                   className="flex w-full items-start gap-2.5 rounded-row px-2.5 py-2 text-left hover:bg-paper-2">
                   <Upload size={18} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
                   <span><span className="block text-sm font-semibold text-ink">Upload audio</span>
-                    <span className="block text-xs text-muted">Transcribed on this PC, with a summary</span></span></button>
+                    <span className="block text-xs text-muted">Transcribed on this {PC}, with a summary</span></span></button>
               </div>)}
           </div>
           {!rec.can_start && rec.why && <p className="px-1 text-xs text-muted">{rec.why}</p>}

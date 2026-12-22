@@ -7,6 +7,7 @@ import { useLive } from "../api/live";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Input, Label, Select } from "./ui/primitives";
 import { Checkbox, TimeInput } from "./ui/controls";
+import { PC } from "../lib/platform";
 
 const VIA_LABEL: Record<string, string> = { WIFI: "Home Wi-Fi", WIFI_AWAY: "Away link (internet)", USB_HARDWARE: "USB cable" };
 
@@ -37,7 +38,7 @@ export function ConnectionCard() {
             : state === "UP" ? w.ssid : state === "CONNECTING" ? `Joining ${w.ssid}…` : state === "FAILED"
             ? `Can't join ${w.ssid} (check the password)` : w.configured === false ? "No Wi-Fi yet" : String(state)}</dd>
         {n?.linked && w.ip && <><dt className="text-muted">Address</dt><dd className="tabular">{w.ip} · {w.host}</dd></>}
-        <dt className="text-muted">Paired with this PC</dt><dd>{paired ? "Yes" : "Not yet: plug PIP in with the USB cable once"}</dd>
+        <dt className="text-muted">Paired with this {PC}</dt><dd>{paired ? "Yes" : "Not yet: plug PIP in with the USB cable once"}</dd>
         {(w.networks?.length ?? 0) > 0 && <><dt className="text-muted">{n?.linked ? "Saved networks" : "Saved (last report)"}</dt>
           <dd><ul aria-label="Saved networks" className="flex flex-wrap gap-1.5">{w.networks!.map((x) => (
             <li key={x} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs">
@@ -86,7 +87,7 @@ export function ConnectionCard() {
           curly one (’), PIP will never find the hotspot: rename the phone or type ’ instead.</p>}
         {saved && <p role="status" className="text-sm text-ok">{saved}</p>}
         <p className="text-xs text-muted">{!n?.linked ? "PIP must be linked to save a network: plug it in with the USB cable."
-          : onUsb ? "Saving over the cable also pairs PIP with this PC." : "Up to 5 networks, 2.4 GHz only."} Passwords go to PIP and are never stored on this PC.</p>
+          : onUsb ? `Saving over the cable also pairs PIP with this ${PC}.` : "Up to 5 networks, 2.4 GHz only."} Passwords go to PIP and are never stored on this {PC}.</p>
       </form>
 
       <details className="mt-3 border-t border-line pt-3 text-sm" open={!paired}>
@@ -142,7 +143,7 @@ function NearbyNetworks({ selected, hotspot, onPick }: { selected: string; hotsp
               <span className="shrink-0 text-xs text-muted">{x.pip_ok ? "" : "5 GHz only · "}{bars(x.signal)}{x.secured ? "" : " · open"}</span>
             </button></li>))}
         </ul> : <p className="text-xs text-muted">Looking for networks…</p>}
-      <p className="text-xs text-muted">Seen by this PC's Wi-Fi. Pick one, or type a name that isn't listed.</p>
+      <p className="text-xs text-muted">Seen by this {PC}'s Wi-Fi. Pick one, or type a name that isn't listed.</p>
     </div>
   );
 }
@@ -156,8 +157,8 @@ export function LinkSummaryCard() {
   const w = n?.wifi ?? {};
   const a = n?.away;
   const away = !a?.enabled ? "Off" : a.mode === "relay"
-    ? (a.listener.relay_connected ? "On (relay) · this PC is ready" : "On (relay) · this PC can't reach the relay")
-    : (a.listener.listening ? "On · this PC is ready" : "On · this PC is not listening");
+    ? (a.listener.relay_connected ? `On (relay) · this ${PC} is ready` : `On (relay) · this ${PC} can't reach the relay`)
+    : (a.listener.listening ? `On · this ${PC} is ready` : `On · this ${PC} is not listening`);
   return (
     <Card aria-label="Connection">
       <CardTitle aside={<Badge tone={n?.linked ? "ok" : "neutral"}>{n?.linked ? "Linked" : "Not linked"}</Badge>}>Connection</CardTitle>
@@ -202,8 +203,8 @@ export function PairOverWifi({ onDone }: { onDone: () => void }) {
 }
 
 const AWAY_STATE: Record<string, string> = {
-  OFF: "Off", WAITING: "Standing by (on the cable or home Wi-Fi)", DIALING: "Calling this PC…", UP: "Connected over the internet",
-  FAILED: "Can't reach this PC — retrying",
+  OFF: "Off", WAITING: "Standing by (on the cable or home Wi-Fi)", DIALING: `Calling this ${PC}…`, UP: "Connected over the internet",
+  FAILED: `Can't reach this ${PC} — retrying`,
 };
 
 /** Away link (ADR-035): when PIP is on another network it dials this PC's public address, encrypted end to end.
@@ -249,7 +250,7 @@ export function AwayCard({ onGuide }: { onGuide?: () => void } = {}) {
       <CardTitle aside={<Badge tone={tone}>{health?.device_transport === "WIFI_AWAY" ? "Linked" : a.enabled ? "On" : "Off"}</Badge>}>
         <span className="inline-flex items-center gap-1.5"><Globe size={18} aria-hidden /> Away from home</span></CardTitle>
       {a.enabled && <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
-        <dt className="text-muted">This PC</dt>
+        <dt className="text-muted">This {PC}</dt>
         <dd className="font-semibold">{pcState}</dd>
         {dev && <><dt className="text-muted">PIP</dt><dd className="font-semibold">{health?.link_state === "TETHERED" ? (AWAY_STATE[dev] ?? dev)
           : `Not linked (last report: ${(AWAY_STATE[dev] ?? dev).toLowerCase()})`}</dd></>}
@@ -257,16 +258,16 @@ export function AwayCard({ onGuide }: { onGuide?: () => void } = {}) {
           <dd className="tabular">{l.last_link_at ? new Date(l.last_link_at * 1000).toLocaleString() : "—"}</dd></>}
         {!!l.rejected && <><dt className="text-muted">Refused</dt><dd className="tabular">{l.rejected} unauthenticated connection(s)</dd></>}
       </dl>}
-      {!a.enabled && <p className="mb-3 text-sm text-muted">For PIP on another Wi-Fi or your phone's hotspot: PIP calls this PC over
+      {!a.enabled && <p className="mb-3 text-sm text-muted">For PIP on another Wi-Fi or your phone's hotspot: PIP calls this {PC} over
         the internet. First save that network under <b>PIP's Wi-Fi</b>.</p>}
       <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void save(true); }}>
-        <div><Label htmlFor="away-via">How PIP reaches this PC</Label>
+        <div><Label htmlFor="away-via">How PIP reaches this {PC}</Label>
           <Select id="away-via" value={via} onChange={(e) => setVia(e.target.value as AwayVia)}>
             <option value="funnel">Tailscale Funnel (or another TLS tunnel)</option>
             <option value="forward">Port forward on my router</option>
             <option value="relay">A PIP relay on my home server</option></Select></div>
         <div className={relay ? "grid gap-2 sm:grid-cols-[1fr_6rem]" : "grid gap-2 sm:grid-cols-[1fr_6rem_6rem]"}>
-          <div><Label htmlFor="away-host">{relay ? "Public address of the relay" : "Public address of this PC"}</Label>
+          <div><Label htmlFor="away-host">{relay ? "Public address of the relay" : `Public address of this ${PC}`}</Label>
             <Input id="away-host" value={host} placeholder={relay ? "pip.example.org" : "my-pc.tail1234.ts.net"} autoComplete="off" onChange={(e) => setHost(e.target.value)} /></div>
           <div><Label htmlFor="away-port">Public port</Label>
             <Input id="away-port" inputMode="numeric" value={port} placeholder={relay ? "18423" : "10000"} onChange={(e) => setPort(e.target.value)} /></div>
@@ -274,7 +275,7 @@ export function AwayCard({ onGuide }: { onGuide?: () => void } = {}) {
             <Input id="away-listen" inputMode="numeric" value={listen} onChange={(e) => setListen(e.target.value)} /></div>}
         </div>
         {relay && <div className="grid gap-2 sm:grid-cols-2">
-          <div><Label htmlFor="away-relay-hosts">This PC reaches the relay at</Label>
+          <div><Label htmlFor="away-relay-hosts">This {PC} reaches the relay at</Label>
             <Input id="away-relay-hosts" value={relayHosts} placeholder="192.168.1.10, pip.example.org" autoComplete="off" onChange={(e) => setRelayHosts(e.target.value)} /></div>
           <div><Label htmlFor="away-relay-key">Relay key</Label>
             <Input id="away-relay-key" type="password" value={relayKey} autoComplete="off"
@@ -285,17 +286,17 @@ export function AwayCard({ onGuide }: { onGuide?: () => void } = {}) {
           {a.enabled && <Button disabled={busy} onClick={() => void save(false)}>Turn off</Button>}
           {onGuide && <Button variant="ghost" onClick={onGuide}>Guided setup</Button>}
         </div>
-        <p className="text-xs text-muted">When PIP is on another Wi-Fi (office, phone hotspot) it calls {relay ? "the relay" : "this PC"} over the internet.{" "}
+        <p className="text-xs text-muted">When PIP is on another Wi-Fi (office, phone hotspot) it calls {relay ? "the relay" : `this ${PC}`} over the internet.{" "}
           {via === "funnel" ? <>Make the local port reachable first:{" "}
             <code>tailscale funnel --bg --tls-terminated-tcp={port || "10000"} tcp://localhost:{listen || "18423"}</code>{" "}
-            (Funnel allows public ports 443, 8443 and 10000), then enter this PC's <code>*.ts.net</code> name.</>
-            : via === "forward" ? <>Forward the public port on your router to this PC's local port (TCP), and enter your public IP or
+            (Funnel allows public ports 443, 8443 and 10000), then enter this {PC}'s <code>*.ts.net</code> name.</>
+            : via === "forward" ? <>Forward the public port on your router to this {PC}'s local port (TCP), and enter your public IP or
               dynamic-DNS name.</>
             : <>Run <code>tools/pip_relay.py</code> on an always-on server, forward the public port on your router to it, and enter
-              its public name. This PC dials the relay too: list its home address first, then the public name, so it also
-              works when this PC is away from home.</>}{" "}
-          The link is encrypted with the key PIP shares only with this PC{relay ? "; the relay only passes the bytes along" : ""}.
-          This PC must be on with PIP running.</p>
+              its public name. This {PC} dials the relay too: list its home address first, then the public name, so it also
+              works when this {PC} is away from home.</>}{" "}
+          The link is encrypted with the key PIP shares only with this {PC}{relay ? "; the relay only passes the bytes along" : ""}.
+          This {PC} must be on with PIP running.</p>
       </form>
     </Card>
   );
@@ -326,7 +327,7 @@ export function FirmwareCard() {
           return (
             <li key={k} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-2 px-3 py-2 text-sm">
               <span className="font-semibold">v{a.version}</span>
-              <span className="text-xs text-muted">{k === "build" ? "latest build on this PC" : "uploaded file"} · {a.date} {a.time} · {Math.round((a.size ?? 0) / 1024)} KB</span>
+              <span className="text-xs text-muted">{k === "build" ? `latest build on this ${PC}` : "uploaded file"} · {a.date} {a.time} · {Math.round((a.size ?? 0) / 1024)} KB</span>
               {!newer && <Badge tone="ok">installed</Badge>}
               <Button size="sm" variant={newer ? "primary" : "outline"} className="ml-auto" disabled={running || !f?.linked}
                 onClick={async () => { const r = await run(() => api.updateFirmware(k)); if (r) setF(r); }}>
@@ -387,7 +388,7 @@ export function DayEndCard() {
       {same && <p className="mt-2 text-xs text-danger" role="alert">The day can't end at the same time it starts.</p>}
       <p className="mt-2 text-xs text-muted">From {end || "--:--"} until {start || "--:--"} PIP hides today's list: the board and the
         calendar page show only what's coming up. When your next day starts, today and coming up are back. PIP switches by its
-        own clock, so it works without this PC too.</p>
+        own clock, so it works without this {PC} too.</p>
     </Card>
   );
 }

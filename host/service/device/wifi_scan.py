@@ -101,12 +101,12 @@ def _windows_entries(rescan: bool) -> list[dict[str, Any]]:
     handle, version = wintypes.HANDLE(), wintypes.DWORD()
     err = wlan.WlanOpenHandle(2, None, ctypes.byref(version), ctypes.byref(handle))
     if err:
-        raise OSError(f"this PC's Wi-Fi service did not answer (error {err})")
+        raise OSError(f"this computer's Wi-Fi service did not answer (error {err})")
     entries: list[dict[str, Any]] = []
     try:
         ifaces = ctypes.POINTER(WLAN_INTERFACE_INFO_LIST)()
         if wlan.WlanEnumInterfaces(handle, None, ctypes.byref(ifaces)):
-            raise OSError("could not list this PC's Wi-Fi adapters")
+            raise OSError("could not list this computer's Wi-Fi adapters")
         try:
             n = ifaces.contents.dwNumberOfItems
             guids = []
@@ -117,7 +117,7 @@ def _windows_entries(rescan: bool) -> list[dict[str, Any]]:
         finally:
             wlan.WlanFreeMemory(ifaces)
         if not guids:
-            raise OSError("this PC has no Wi-Fi adapter")
+            raise OSError("this computer has no Wi-Fi adapter")
         if rescan:
             for g in guids:
                 wlan.WlanScan(handle, ctypes.byref(g), None, None, None)

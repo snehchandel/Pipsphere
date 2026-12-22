@@ -75,7 +75,7 @@ async def set_wifi(body: WifiIn, req: Request) -> dict[str, Any]:
     if s.link.transport_kind == "USB_HARDWARE":
         cfg.update(s.device_config(include_token=True))  # pair this PC at the same time
     elif s.settings.link_token() is None:
-        raise HTTPException(409, "connect PIP with the USB cable once to pair it with this PC")
+        raise HTTPException(409, "connect PIP with the USB cable once to pair it with this computer")
     await _config(s, cfg)
     s.db.log("INFO", "device", f"Wi-Fi network '{body.ssid}' saved on PIP (password not stored)")
     for _ in range(20):  # give PIP up to ~20 s to join and report its address
@@ -168,7 +168,7 @@ async def set_away(body: AwayIn, req: Request) -> dict[str, Any]:
         if not 0 < port <= 65535:
             raise HTTPException(422, "enter the public port (1-65535)")
         if s.settings.link_token() is None:
-            raise HTTPException(409, "connect PIP with the USB cable once to pair it with this PC")
+            raise HTTPException(409, "connect PIP with the USB cable once to pair it with this computer")
     relay_hosts = [re.sub(r"^[a-z]+://", "", h.strip()).strip("/") for h in body.relay_hosts if h.strip()]
     if any(not HOST_RE.match(h) for h in relay_hosts):
         raise HTTPException(422, "enter each relay address as a name or IP address only, e.g. 192.168.1.10")

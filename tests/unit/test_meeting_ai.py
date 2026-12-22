@@ -405,7 +405,7 @@ def test_models_without_a_think_switch_still_work() -> None:
 
 
 def test_ask_about_the_day_answers_on_this_pc(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """Today's Ask PIP with "this PC": the answer comes back named after the local model (it once crashed after
+    """Today's Ask Pipsphere with "this PC": the answer comes back named after the local model (it once crashed after
     the model had answered, by calling the engine name like a function)."""
     ollama = FakeOllama(models=["gemma4:e4b"])
     s = Settings(pip_db_path=str(tmp_path / "t.db"), pip_transport="none", pip_use_keyring=False,

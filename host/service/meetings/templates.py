@@ -45,7 +45,7 @@ def _t(tid: str, name: str, desc: str, *sections: tuple[str, str, str]) -> Templ
 
 
 BUILTIN: list[Template] = [
-    _t("pip", "PIP standard", "Outcome, summary, key points with times, decisions and action items. Works for any meeting."),
+    _t("pip", "Standard", "Outcome, summary, key points with times, decisions and action items. Works for any meeting."),
     _t("standup", "Daily stand-up", "What each person did, will do next, and what blocks them.",
        ("Per person", "For each speaker: what they finished, what they will do next, and any blocker. One line each, "
                       "starting with the name.", "list"),

@@ -27,7 +27,7 @@ def _cut(s: str | None, n: int) -> str:
 
 
 class DeviceStateManager(ActionsMixin, ReconcileMixin):
-    def __init__(self, db: Database, tz: str = "America/Toronto", clock: Clock = time.monotonic) -> None:
+    def __init__(self, db: Database, tz: str = "UTC", clock: Clock = time.monotonic) -> None:
         self.db = db
         self.tasks = TaskRepo(db)
         self.alarms = AlarmRepo(db)
@@ -147,7 +147,7 @@ class DeviceStateManager(ActionsMixin, ReconcileMixin):
                 return False
             errors.report(self.db, "watchdog", "Stuck state", f"{ov} for {age:.0f}s", None,
                           stage=self.thinking_stage, revision=self.revision)
-            self.set_error("PIP got stuck", f"{ov.title()} took too long. Press any button.")
+            self.set_error("Pipsphere got stuck", f"{ov.title()} took too long. Press any button.")
             return True
 
     def ui_state(self) -> str:

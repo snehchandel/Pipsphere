@@ -7,12 +7,13 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardTitle } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
+import { PC } from "../lib/platform";
 
-/* Settings -> Calendars: every connected Google or iCloud account, what PIP reads from it, whether PIP writes its own
+/* Settings -> Calendars: every connected calendar link or account, what is read from it, whether the app writes its own
    calendar there, how the last sync went, and Remove (asked twice: it forgets the password on this PC). */
 
 function provider(a: CalendarAccount): string {
-  return a.provider === "icloud" ? "iCloud" : a.provider === "google" ? "Google" : a.provider;
+  return a.provider === "icloud" ? "iCloud" : a.provider === "google" ? "Google" : a.provider === "link" ? "Calendar link" : a.provider;
 }
 
 function synced(iso: string | null): string {
@@ -50,7 +51,7 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
         ? <p role="status" className="mt-3 rounded-control bg-today-soft px-3 py-2 text-sm text-today">Not syncing: {a.last_error}</p>
         : <p className="mt-3 text-sm text-muted">{synced(a.last_sync_at)}</p>}
 
-      <p className="mb-1.5 mt-3 text-xs font-semibold text-ink">Shown in PIP</p>
+      <p className="mb-1.5 mt-3 text-xs font-semibold text-ink">Shown in Pipsphere</p>
       <div className="flex flex-wrap gap-1.5">
         {a.calendars.map((c) => {
           const on = !!c.selected;
@@ -62,18 +63,20 @@ function Account({ a, onChanged }: { a: CalendarAccount; onChanged: () => void }
         })}
       </div>
 
-      <label className="mt-3 flex items-start gap-2 text-sm text-ink">
+      {a.provider === "link" ? <p className="mt-3 text-sm text-muted">Read only. Read again every 10 minutes.</p>
+        : <label className="mt-3 flex items-start gap-2 text-sm text-ink">
         <Checkbox checked={!!a.export_enabled}
           onChange={(checked: boolean) => void save(picked, checked)} />
-        <span>Put PIP's timed tasks and reminders in a calendar named <b>PIP</b> on this account</span>
-      </label>
+        <span>Put Pipsphere's timed tasks and reminders in a calendar named <b>Pipsphere</b> on this account</span>
+      </label>}
 
       {asking && (
         <div role="alertdialog" aria-label={`Remove ${provider(a)} ${a.label}?`}
           className="mt-3 rounded-control border border-line-strong bg-surface p-3">
           <p className="text-sm font-semibold text-ink">Remove this {provider(a)} connection?</p>
-          <p className="mt-1 text-sm text-muted">PIP stops reading and writing it and forgets its password on this PC. The PIP calendar
-            and the items already on your phone stay there; delete that calendar on the phone if you no longer want it.</p>
+          <p className="mt-1 text-sm text-muted">{a.provider === "link" ? <>Pipsphere stops reading it and forgets the link on this {PC}. The calendar itself is not changed.</>
+            : <>Pipsphere stops reading and writing it and forgets its password on this {PC}. The Pipsphere calendar and the items
+              already in it stay there; delete that calendar on your phone if you no longer want it.</>}</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="danger" onClick={async () => { await run(() => api.disconnectCalendar(a.id)); onChanged(); }}>
               <Trash2 size={15} aria-hidden /> Remove</Button>
@@ -105,9 +108,9 @@ export function CalendarAccountsCard({ onConnect, reloadKey = 0 }: { onConnect: 
     <Card aria-label="Calendars" className="xl:col-span-2">
       <CardTitle aside={accounts?.length ? <Button size="sm" disabled={syncing} onClick={() => void syncNow()}>
         <RefreshCw size={15} aria-hidden className={cn(syncing && "animate-spin")} /> Sync now</Button> : undefined}>
-        Phone calendars</CardTitle>
-      <p className="text-sm text-muted">PIP shows the calendars you pick on Today and Upcoming, and can put its timed tasks and reminders in
-        a calendar named PIP on your phone. The app has to be open; it syncs about every minute and a half and right after a change.</p>
+        Your calendars</CardTitle>
+      <p className="text-sm text-muted">Your events, next to your tasks on Today, Upcoming and Calendar. Google and Outlook connect with one private link (read only);
+        iCloud can also show your Pipsphere tasks on your phone. Pipsphere syncs while it is open.</p>
       {accounts === null ? null : accounts.length === 0 ? (
         <p className="mt-4 rounded-row bg-paper-2 px-4 py-3 text-sm text-muted">No calendars connected yet.</p>
       ) : (

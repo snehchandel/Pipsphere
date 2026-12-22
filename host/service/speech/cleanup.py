@@ -8,9 +8,9 @@ Conservative on purpose - it only removes what never carries meaning:
 - stutters and repeated words: "the the" -> "the", "I, I" -> "I", "no, no, no, no" -> "no" (not "had had",
   and not "that that's", which is grammatical);
 - spoken fillers only when set off by commas: ", you know," / ", I mean," / ", like," and a leading "So, um,";
-- the user's own vocabulary gets its spelling back ("sfmc" -> "SFMC"), including near-misses of names
+- the user's own vocabulary gets its spelling back ("nasa" -> "NASA"), including near-misses of names
   ("Tovo" -> "Tova") when one letter is wrong. Never for acronyms: an ordinary word one letter away from one is a
-  different word ("call" is not "CASL", "aim" is not "AEM"; ADR-063).
+  different word ("call" is not "CAL", "aim" is not "AIM"; ADR-063).
 "kind of" / "sort of" / "like" without commas stay: they are often real words ("the kind of data")."""
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def _near_miss(heard: str, want: str) -> bool:
 
 
 def _acronym(word: str) -> bool:
-    """CASL, CST, DO6: two or more capital letters and no small ones - spelled out, never a near-miss."""
+    """NASA, IEP, DO6: two or more capital letters and no small ones - spelled out, never a near-miss."""
     return sum(ch.isupper() for ch in word) >= 2 and not any(ch.islower() for ch in word)
 
 

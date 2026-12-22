@@ -1,4 +1,4 @@
-# Build and test PIP Companion on Windows and macOS (ADR-060).
+# Build and test Pipsphere on Windows and macOS (ADR-060).
 #
 # MANUAL ONLY: GitHub -> Actions -> "Build and test" -> Run workflow. It never runs on its own. To run the tests on
 # every push / pull request, uncomment the `push` / `pull_request` triggers below - the repository owner's decision.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Also build the packaged apps (PIP-Setup-<version>.exe and PIP-<version>.dmg)"
+        description: "Also build the packaged apps (Pipsphere-Setup-<version>.exe and Pipsphere-<version>.dmg)"
         type: boolean
         default: false
 #  push:
@@ -65,7 +65,7 @@ jobs:
         run: python tools/check_guardrails.py --skip-builds --skip-desktop-e2e
 
   package-windows:
-    name: PIP.exe + installer
+    name: Pipsphere.exe + installer
     if: ${{ inputs.package }}
     needs: test
     runs-on: windows-latest
@@ -95,11 +95,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pip-windows
-          path: build/app/PIP-Setup-*.exe
+          path: build/app/Pipsphere-Setup-*.exe
           if-no-files-found: error
 
   package-macos:
-    name: PIP.app + .dmg
+    name: Pipsphere.app + .dmg
     if: ${{ inputs.package }}
     needs: test
     runs-on: macos-15
@@ -154,7 +154,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pip-macos
-          path: build/app/PIP-*.dmg
+          path: build/app/Pipsphere-*.dmg
           if-no-files-found: error
       - name: Remove the signing keychain
         if: ${{ always() }}

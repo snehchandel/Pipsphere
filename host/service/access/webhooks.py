@@ -23,7 +23,7 @@ from ..storage.db import Database, new_id, utcnow
 
 log = logging.getLogger("pip.webhooks")
 EVENTS = {
-    "recording.started": "A recording began (on PIP, this PC or a phone)",
+    "recording.started": "A recording began (on this computer, a phone or a PIP board)",
     "recording.stopped": "A recording ended and waits to be transcribed",
     "meeting.transcribed": "The transcript is ready",
     "meeting.summarized": "The summary is ready",

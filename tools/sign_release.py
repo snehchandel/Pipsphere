@@ -1,4 +1,4 @@
-"""Release signing for PIP's auto-update (ADR-056). Used by tools/release.ps1; never run by the app.
+"""Release signing for Pipsphere's auto-update (ADR-056). Used by tools/release.ps1; never run by the app.
 
 The Ed25519 private key never goes into the repository. It is read from, in this order:
   1. PIP_RELEASE_KEY: base64 of the 32-byte private key, or the path to a PEM file holding it (CI, a Mac build box);
@@ -115,9 +115,10 @@ def cmd_backup(path: Path) -> int:
 def asset_entry(platform: str, path: Path, version: str, repo: str) -> dict:  # type: ignore[type-arg]
     if platform not in ASSET_NAMES:
         raise SystemExit(f"unknown platform {platform!r} (known: {', '.join(ASSET_NAMES)})")
-    name = ASSET_NAMES[platform].format(version=version)
-    if path.name != name:
-        raise SystemExit(f"the {platform} file must be called {name}, not {path.name}")
+    names = [n.format(version=version) for n in ASSET_NAMES[platform]]
+    name = path.name
+    if name not in names:
+        raise SystemExit(f"the {platform} file must be called {' or '.join(names)}, not {name}")
     data = path.read_bytes()
     return {"name": name, "url": f"https://github.com/{repo}/releases/download/v{version}/{name}",
             "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}

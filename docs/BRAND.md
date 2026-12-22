@@ -1,6 +1,10 @@
-# PIP brand guidelines
+# Pipsphere brand guidelines
 
-PIP is a desk companion for people whose attention wanders. The brand has one job: make the next small step feel
+**Names (ADR-077).** The app is **Pipsphere**: window titles, menus, installers, documents, permission prompts, and
+anything the app does ("Pipsphere writes the note"). **PIP** is only the robot and the optional board ("PIP's screen",
+"Record on PIP"). Never "PIP Companion". Say "computer", or name the system the reader is on; never Windows words on a Mac.
+
+Pipsphere is for people whose attention wanders. The brand has one job: make the next small step feel
 calm, obvious and doable. Everything below serves that job. Decision record: **ADR-069** in `docs/decisions.md` (the
 v3 desktop redesign; it replaced ADR-052, which had replaced ADR-049, ADR-048 and ADR-047). The audit before and
 after the redesign is in `docs/design_audit.md`.

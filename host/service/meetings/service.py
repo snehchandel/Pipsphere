@@ -327,7 +327,7 @@ def _needs_voiceprint(seg: dict[str, Any], dim: int) -> bool:
 
 
 def end_sentences(segments: list[dict[str, Any]]) -> None:
-    """large-v3-turbo often leaves the full stop off a line ("...for SMS CASL" / "Well, maybe..."). Add it when the next
+    """large-v3-turbo often leaves the full stop off a line ("...no form for OCLC" / "Well, maybe..."). Add it when the next
     line starts a new sentence (capital letter) or it is the last line; a line that runs on stays open."""
     for i, s in enumerate(segments):
         text = s["text"].rstrip()
@@ -384,7 +384,7 @@ class MeetingService:
         self._busy = ""
         self._busy_kind = ""
         self._asking = 0  # questions being answered (Ollama) right now
-        self.aliases = aliases        # search aliases ("DE" = "data extension"), aliases.py
+        self.aliases = aliases        # search aliases ("PO" = "purchase order"), aliases.py
         self.vectors = vectors        # search by meaning (vectors.py); None = FTS5 only
         self._vq: list[str] = []      # meetings to (re)embed: lowest priority, after summaries
         self._vectors_backfilled = False
@@ -1447,7 +1447,7 @@ class MeetingService:
         if m["status"] != "READY" or not m.get("summary"):
             return {"template": t.id, "queued": False}
         if self.local_ai is None:
-            raise RuntimeError("changing the format needs the AI on this PC (Settings > Meetings)")
+            raise RuntimeError("changing the format needs the AI on this computer (Settings > Meetings)")
         with self._lock:
             self._restyle.add(mid)
         self.enqueue_summary(mid)
@@ -1463,7 +1463,7 @@ class MeetingService:
             raise RuntimeError("the meeting isn't transcribed yet")
         with self._lock:
             if m.get("summary_status") == "SUMMARIZING":
-                raise RuntimeError("PIP is summarising this meeting right now - wait for it to finish, then upload")
+                raise RuntimeError("Pipsphere is summarising this meeting right now - wait for it to finish, then upload")
             if mid in self._sq:  # a queued local summary would overwrite the uploaded one
                 self._sq.remove(mid)
         data = clean(parse_summary_md(text), m["title"], [sp["name"] for sp in m.get("speakers", [])])

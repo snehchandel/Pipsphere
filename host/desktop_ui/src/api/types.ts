@@ -47,7 +47,7 @@ export interface NotePage extends NoteBrief {
 export interface NoteHit extends NoteBrief { snippet: string }
 export interface NoteMention { kind: "task" | "reminder"; id: string; title: string; date: string }
 export interface CalendarAccount {
-  id: string; provider: "google" | "icloud" | string; label: string; export_enabled: number;
+  id: string; provider: "google" | "icloud" | "link" | string; label: string; export_enabled: number;
   last_sync_at: string | null; last_error: string | null;
   calendars: { remote_id: string; name: string; selected: number }[];
 }
@@ -92,7 +92,7 @@ export interface ActionItem {
   due_date?: string | null; due_time?: string | null; due_exact?: boolean; due_user?: boolean;
   status?: ActionStatus; ref_id?: string | null; mine?: boolean;
 }
-export type ChangeArea = "data" | "tracking" | "audience" | "schedule" | "metric" | "other";
+export type ChangeArea = "schedule" | "scope" | "money" | "document" | "process" | "data" | "other";
 /** A data / tracking / report change agreed or made in the meeting (careful summaries and long meetings). */
 export interface MeetingChange { area: ChangeArea; change: string; said_at: string | null }
 export interface MeetingSummary {
@@ -183,7 +183,7 @@ export interface MeetingSettings {
   speech_model: string; speech_model_active: string; speech_models: string[]; gpu_speech: boolean;
   transcript_cleanup: boolean; summary_template: string;
   recordings_dir: string; recordings_dir_default: string; recordings_dir_custom: boolean; can_pick_folder: boolean;
-  search: { aliases: string[]; aliases_builtin: boolean; builtin_groups: string[];
+  search: { aliases: string[];
     vectors: { enabled: boolean; model: string; ready: boolean; meetings: number; passages: number } | null };
 }
 export interface VoiceProfile { id: string; name: string; samples: number; updated_at: string }

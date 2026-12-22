@@ -21,7 +21,7 @@ import { Panel, PanelHeader, TopBar } from "../components/ui/shell";
 // Live statuses from a voice capture on the device (typed dumps never show a badge here).
 const DEVICE_VOICE = new Set(["LISTENING", "TRANSCRIBING", "STT_ERROR", "EMPTY"]);
 const DEVICE_VOICE_COPY: Record<string, string> = {
-  LISTENING: "PIP is listening…", TRANSCRIBING: "Transcribing…", STT_ERROR: "Couldn't transcribe — try typing",
+  LISTENING: "Pipsphere is listening…", TRANSCRIBING: "Transcribing…", STT_ERROR: "Couldn't transcribe — try typing",
   EMPTY: "Didn't catch that",
 };
 
@@ -131,7 +131,7 @@ export default function VoiceView() {
             {DEVICE_VOICE_COPY[voice.status]}</Badge> : null} />
           <label htmlFor="dump-text" className="sr-only">Brain dump text</label>
           <Textarea id="dump-text" rows={6} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="Everything in your head, in any order. PIP picks one lane and parks the rest." />
+            placeholder="Everything in your head, in any order. Pipsphere picks one lane and parks the rest." />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Segmented label="What is it about?" value={activity} onChange={setActivity}
               options={ACTIVITIES.map(([id, label]) => ({ value: id, label }))} />

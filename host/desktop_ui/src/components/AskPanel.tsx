@@ -5,6 +5,7 @@ import { copyText } from "../lib/copy";
 import { Button } from "./ui/button";
 import { useMentionMenu } from "./MentionMenu";
 import { Textarea } from "./ui/primitives";
+import { PC } from "../lib/platform";
 
 /* A conversation about the meetings (every question searches all of them, ADR-053). It is kept as a chat under
    Recent and fills the page on its own: no meeting beside it. Each answer cites the meetings and times it used;
@@ -23,7 +24,7 @@ function answerText(l: ChatLine) {
 
 export function conversationText(title: string, lines: ChatLine[]) {
   const out = [`Ask your meetings: ${title}`, ""];
-  for (const l of lines) out.push(l.who === "you" ? `You: ${l.text}` : `PIP: ${answerText(l)}`, "");
+  for (const l of lines) out.push(l.who === "you" ? `You: ${l.text}` : `Pipsphere: ${answerText(l)}`, "");
   return out.join("\n").trim() + "\n";
 }
 
@@ -50,7 +51,7 @@ function CarriedScope({ meetings }: { meetings: string[] }) {
 }
 
 function engineName(e?: string) {
-  return !e ? "" : e === "kimi" || !e.startsWith("local/") ? "Kimi" : "this PC";
+  return !e ? "" : e === "kimi" || !e.startsWith("local/") ? "Kimi" : `this ${PC}`;
 }
 
 function CopyButton({ text, label, title }: { text: string; label?: string; title: string }) {
@@ -130,7 +131,7 @@ export function AskPanel({ title, lines, pending, error, busy, folder = "", only
           </div>
           {error ? <p role="alert" className="max-w-[92%] rounded-2xl rounded-bl-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
             : <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden />
-              {pending.engine === "kimi" ? "Kimi is reading the meetings…" : "Answering on this PC… (up to a minute)"}</p>}
+              {pending.engine === "kimi" ? "Kimi is reading the meetings…" : `Answering on this ${PC}… (up to a minute)`}</p>}
         </div>}
         <div ref={end} />
       </div>
@@ -150,7 +151,7 @@ export function AskPanel({ title, lines, pending, error, busy, folder = "", only
               }} />
           </div>
           <div className="flex flex-col gap-1">
-            <Button size="sm" variant="secondary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title="Answer on this PC">
+            <Button size="sm" variant="secondary" disabled={busy || q.trim().length < 3} onClick={() => send("local")} title={`Answer on this ${PC}`}>
               <Cpu size={14} aria-hidden /> Ask</Button>
             <Button size="sm" variant="ghost" disabled={busy || q.trim().length < 3} onClick={() => send("kimi")} title="Ask Kimi instead: it reads the relevant meetings whole (uses your AI budget)">
               <Sparkles size={14} aria-hidden /> Kimi</Button>

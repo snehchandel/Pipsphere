@@ -7,6 +7,7 @@ import type { DaySettings, VoicesInfo } from "../api/types";
 import { Button } from "./ui/button";
 import { Badge, Card, CardTitle, Label, Select } from "./ui/primitives";
 import { Checkbox, TimeInput } from "./ui/controls";
+import { PC } from "../lib/platform";
 
 /* Settings -> Speech: how the day summary sounds (PIP's voice by default; Piper recommended - it barely touches the
    local AI models, Kokoro slows them while it speaks), where it plays, and an optional time to read it every day.
@@ -38,12 +39,12 @@ export function DaySummarySettingsCard() {
     <Card aria-label="Day summary">
       <CardTitle aside={<Badge tone="neutral">{kokoroVoice ? "Kokoro" : "Piper"}</Badge>}>
         <span className="inline-flex items-center gap-2"><Sunset size={18} aria-hidden /> Day summary</span></CardTitle>
-      <p className="mb-3 text-sm text-muted">PIP reads your day and tomorrow out loud, then asks about each action item
-        from today&apos;s meetings. Everything runs on this PC: the voice, the listening and the reminders.</p>
+      <p className="mb-3 text-sm text-muted">Pipsphere reads your day and tomorrow out loud, then asks about each action item
+        from today&apos;s meetings. Everything runs on this {PC}: the voice, the listening and the reminders.</p>
       <div className="mb-3 grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="day-voice">Voice</Label>
           <Select id="day-voice" value={cfg.voice} onChange={(e) => void save({ voice: e.target.value })}>
-            <option value="">Same as PIP&apos;s voice (recommended)</option>
+            <option value="">Same as Pipsphere&apos;s voice (recommended)</option>
             {v.piper.length > 0 && <optgroup label="Piper (light: doesn't slow the local AI)">
               {v.piper.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}
             <optgroup label="Kokoro (more natural, slows the local AI while it speaks)">
@@ -54,9 +55,9 @@ export function DaySummarySettingsCard() {
             reads instead, so the local AI keeps its full speed.</p>}</div>
         <div><Label htmlFor="day-out">Read it on</Label>
           <Select id="day-out" value={cfg.output} onChange={(e) => void save({ output: e.target.value as DaySettings["output"] })}>
-            <option value="auto">PIP when it&apos;s connected, else this PC</option>
+            <option value="auto">PIP when it&apos;s connected, else this {PC}</option>
             {pip.known && <option value="pip">PIP (its speaker and microphone)</option>}
-            <option value="pc">This PC (answers through its microphone)</option>
+            <option value="pc">This {PC} (answers through its microphone)</option>
           </Select></div>
         <div><Label htmlFor="day-time">Every day at</Label>
           <TimeInput id="day-time" value={cfg.time} onChange={(e) => void save({ time: e.target.value })} />

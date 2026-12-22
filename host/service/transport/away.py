@@ -347,7 +347,7 @@ class AwayListener:
         try:
             _, _, token = self.config()
             if not token:
-                raise OSError("this PC is not paired with PIP yet")
+                raise OSError("this computer is not paired with PIP yet")
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             stream = accept_handshake(conn, token, peer)
         except OSError as e:

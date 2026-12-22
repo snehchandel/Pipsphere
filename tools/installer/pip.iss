@@ -1,6 +1,6 @@
-; Inno Setup script for the PIP Companion installer (ADR-034). Built by tools\build_exe.ps1:
-;   ISCC.exe /DAppVersion=1.0.0 tools\installer\pip.iss  ->  build\app\PIP-Setup-<version>.exe
-; Installs PIP.exe (PyInstaller one-folder build in build\app\dist\PIP) per user, no admin prompt by default.
+; Inno Setup script for the Pipsphere installer (ADR-034). Built by tools\build_exe.ps1:
+;   ISCC.exe /DAppVersion=1.0.0 tools\installer\pip.iss  ->  build\app\Pipsphere-Setup-<version>.exe
+; Installs Pipsphere.exe (PyInstaller one-folder build in build\app\dist\Pipsphere) per user, no admin prompt by default.
 ; The user's data (%LOCALAPPDATA%\PIP) is never removed by the uninstaller.
 
 #ifndef AppVersion
@@ -10,21 +10,21 @@
 
 [Setup]
 AppId={{6B1C2E7A-4F0D-4C8E-9C1B-7E2A5D3F9A41}
-AppName=PIP Companion
+AppName=Pipsphere
 AppVersion={#AppVersion}
-AppVerName=PIP Companion {#AppVersion}
-AppPublisher=PIP
-DefaultDirName={autopf}\PIP Companion
-DefaultGroupName=PIP Companion
+AppVerName=Pipsphere {#AppVersion}
+AppPublisher=Pipsphere
+DefaultDirName={autopf}\Pipsphere
+DefaultGroupName=Pipsphere
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#Root}\build\app
-OutputBaseFilename=PIP-Setup-{#AppVersion}
+OutputBaseFilename=Pipsphere-Setup-{#AppVersion}
 SetupIconFile={#Root}\tools\pip.ico
-UninstallDisplayIcon={app}\PIP.exe
+UninstallDisplayIcon={app}\Pipsphere.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -33,32 +33,49 @@ RestartApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &Desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "autostart"; Description: "Start PIP with &Windows (in the tray)"; GroupDescription: "Shortcuts:"
+Name: "autostart"; Description: "Start Pipsphere with &Windows (in the tray)"; GroupDescription: "Shortcuts:"
 Name: "gpu"; Description: "Download &GPU speech for the NVIDIA graphics card (~1.3 GB, much faster speech-to-text)"; GroupDescription: "Speech:"; Check: HasNvidiaGpu
 
 [Files]
-Source: "{#Root}\build\app\dist\PIP\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Root}\build\app\dist\Pipsphere\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Root}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "{#Root}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+; The app was called PIP.exe before 1.5. AI assistants set up then start "PIP.exe --mcp": over an old version, the same
+; program is also installed under that name, so their settings keep working (ADR-077).
+Source: "{#Root}\build\app\dist\Pipsphere\Pipsphere.exe"; DestDir: "{app}"; DestName: "PIP.exe"; Flags: ignoreversion; Check: HadOldName
+
+[InstallDelete]
+; the shortcuts' names before 1.5 (the startup one is renamed by the app itself: it may be the user's own choice)
+Type: files; Name: "{autoprograms}\PIP Companion.lnk"
+Type: files; Name: "{autodesktop}\PIP Companion.lnk"
 
 [Icons]
-Name: "{autoprograms}\PIP Companion"; Filename: "{app}\PIP.exe"; Comment: "PIP - your focus companion"
-Name: "{autodesktop}\PIP Companion"; Filename: "{app}\PIP.exe"; Tasks: desktopicon; Comment: "PIP - your focus companion"
+Name: "{autoprograms}\Pipsphere"; Filename: "{app}\Pipsphere.exe"; Comment: "Private meeting notes and a focus planner"
+Name: "{autodesktop}\Pipsphere"; Filename: "{app}\Pipsphere.exe"; Tasks: desktopicon; Comment: "Private meeting notes and a focus planner"
 ; Same name as the tray menu's "Start with Windows" (service/desktop.py), so the menu shows it ticked.
-Name: "{userstartup}\PIP Companion"; Filename: "{app}\PIP.exe"; Parameters: "--background"; Tasks: autostart
+Name: "{userstartup}\Pipsphere"; Filename: "{app}\Pipsphere.exe"; Parameters: "--background"; Tasks: autostart
 
 [Run]
-Filename: "{app}\PIP.exe"; Parameters: "--install-gpu"; Description: "Open PIP and download GPU speech"; Tasks: gpu; Flags: nowait postinstall skipifsilent
-Filename: "{app}\PIP.exe"; Description: "Open PIP"; Tasks: not gpu; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Pipsphere.exe"; Parameters: "--install-gpu"; Description: "Open Pipsphere and download GPU speech"; Tasks: gpu; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Pipsphere.exe"; Description: "Open Pipsphere"; Tasks: not gpu; Flags: nowait postinstall skipifsilent
 ; Auto-update (ADR-056): PIP runs this installer with /VERYSILENT /update=1 /relaunch=show|background and quits;
 ; setup waits for it to be gone (InitializeSetup), keeps the user's data and tasks, and starts PIP again.
-Filename: "{app}\PIP.exe"; Parameters: "{code:RelaunchArgs}"; Flags: nowait; Check: IsUpdate
+Filename: "{app}\Pipsphere.exe"; Parameters: "{code:RelaunchArgs}"; Flags: nowait; Check: IsUpdate
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/im PIP.exe /f"; Flags: runhidden; RunOnceId: "StopPIP"
+Filename: "{sys}\taskkill.exe"; Parameters: "/im Pipsphere.exe /f"; Flags: runhidden; RunOnceId: "StopPipsphere"
+Filename: "{sys}\taskkill.exe"; Parameters: "/im PIP.exe /f"; Flags: runhidden; RunOnceId: "StopPIP"; Check: HadOldName
 
 [UninstallDelete]
+Type: files; Name: "{userstartup}\Pipsphere.lnk"
 Type: files; Name: "{userstartup}\PIP Companion.lnk"
 
 [Code]
+function HadOldName(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\PIP.exe'));
+end;
+
 function HasNvidiaGpu(): Boolean;
 begin
   { nvidia-smi ships with every NVIDIA driver }

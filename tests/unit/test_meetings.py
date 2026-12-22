@@ -263,27 +263,27 @@ def test_meeting_review_api_and_exports(tmp_path) -> None:  # type: ignore[no-un
 # ---- park the task in progress ------------------------------------------------------------------------------
 def _task(manager) -> str:  # type: ignore[no-untyped-def]
     plan = PlannerOutputV1.model_validate({"intent": "CREATE_TASK", "active_task": {
-        "title": "Buy winter pants for my son", "short_title": "Kids' pants", "steps": [
+        "title": "Buy tomato plants for the balcony", "short_title": "Tomato plants", "steps": [
             {"title": "Grab keys, wallet and his size", "duration_min": 2, "is_starter": True, "activity": "errand"},
-            {"title": "Drive to Old Navy", "duration_min": 15, "activity": "errand"},
-            {"title": "Find kids' winter pants", "duration_min": 15, "activity": "errand"}]}})
-    return str(manager.commit_plan(plan, "old navy")["task_id"])
+            {"title": "Drive to Greenhill Nursery", "duration_min": 15, "activity": "errand"},
+            {"title": "Find small tomato plants", "duration_min": 15, "activity": "errand"}]}})
+    return str(manager.commit_plan(plan, "greenhill")["task_id"])
 
 
 def test_park_active_task_keeps_its_steps_and_resumes(manager) -> None:  # type: ignore[no-untyped-def]
     tid = _task(manager)
     manager.complete_step()  # starter done
     manager.start_next_step()
-    manager._clock["t"] += 120  # 2 minutes into "Drive to Old Navy"
+    manager._clock["t"] += 120  # 2 minutes into "Drive to Greenhill Nursery"
     pid = manager.park_active_task()
     assert pid and manager.active_task() is None and manager.timer.state == "STOPPED"
     note = manager.tasks.get_parked(pid)
-    assert note["task_id"] == tid and "Drive to Old Navy (15 min)" in note["source_text"]
+    assert note["task_id"] == tid and "Drive to Greenhill Nursery (15 min)" in note["source_text"]
     assert manager.snapshot()["toast"] == "Parked for later" and manager.snapshot()["step_id"] == ""
     assert tid not in [t["id"] for t in manager.tasks.list_tasks()]  # off the calendar while parked
     assert manager.resume_parked_task(pid) == tid
     st = manager.active_step()
-    assert st["title"] == "Drive to Old Navy" and st["remaining_sec"] == 13 * 60  # carries on where it stopped
+    assert st["title"] == "Drive to Greenhill Nursery" and st["remaining_sec"] == 13 * 60  # carries on where it stopped
     assert manager.tasks.get_parked(pid)["status"] == "PROMOTED"
 
 
@@ -304,9 +304,9 @@ def test_step_activity_from_kimi_drives_pip(manager) -> None:  # type: ignore[no
 def test_generic_filler_steps_are_rejected() -> None:
     with pytest.raises(ValueError, match="generic filler"):
         Step(title="Work on the first part of it", duration_min=10)
-    assert Step(title="Drive to Old Navy", duration_min=15, activity="errand").activity == "errand"
+    assert Step(title="Drive to Greenhill Nursery", duration_min=15, activity="errand").activity == "errand"
     with pytest.raises(ValueError):
-        Step(title="Drive to Old Navy", duration_min=15, activity="flying")  # type: ignore[arg-type]
+        Step(title="Drive to Greenhill Nursery", duration_min=15, activity="flying")  # type: ignore[arg-type]
 
 
 def test_typed_plan_shows_planning_while_kimi_works(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]

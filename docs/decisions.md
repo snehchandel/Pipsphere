@@ -294,9 +294,9 @@ random picks from a library.
   to send"). Configurable pause length was left for later.
 
 ## ADR-029 — Repair step lengths, start times with nudges, reminders that ping, personal vocabulary
-- **Seen on hardware:** "Hi ESP, focus… in the next 10 minutes, the CASL consent metrics for Priya" failed twice in
+- **Seen on hardware:** "Hi ESP, focus… in the next 10 minutes, the OCLC reading scores for Priya" failed twice in
   validation: Kimi treated "next 10 minutes" as a time budget and made 4-minute steps, which the 5-25 min rule
-  rejected -> "AI has left the device" for a good plan. Whisper also heard "CASL" as "castle".
+  rejected -> "AI has left the device" for a good plan. Whisper also got the acronym wrong.
 - **Repair, don't reject:** `ActiveTask` keeps the strict structural checks (3-6 steps, concrete starter, no
   headings/filler) but clamps durations (starter 2-5, others 5-25) and fixes the starter flag.
 - **Start time:** `ActiveTask.start_local`; the prompt says "in 10 minutes"/"at 2" is when the user starts, never a
@@ -419,7 +419,7 @@ random picks from a library.
 - **Clean-up (`speech/cleanup.py`, on by default, Settings "Remove filler words"):** removes hesitation sounds
   (um, uh, er, ah, hmm, mm-hmm; a line of only that is dropped), stutters/repeats ("the the", "I, I", "no, no, no"
   -> one; not "had had" or "that that's"), and fillers only when set off by commas (", you know,", ", I mean,",
-  ", like,"); restores the vocabulary's spelling ("sfmc" -> "SFMC"). "kind of" / "sort of" / bare "like" stay (often
+  ", like,"); restores the vocabulary's spelling ("oclc" -> "OCLC"). "kind of" / "sort of" / bare "like" stay (often
   real words). Meeting lines keep the original in `meeting_segments.raw_text` (migration 009) when it changed;
   `POST /meetings/clean-transcripts` cleans older transcripts in place (originals kept, idempotent). Voice commands
   are cleaned before they go to Kimi. The summarizer's `tidy` is the same function.
@@ -431,7 +431,7 @@ random picks from a library.
 - **Vocabulary near-misses (BUG-024):** clean-up also repairs one-letter slips of capitalised vocabulary words
   ("Tovo" → "Tova", "Tovaw" → "Tova"): same length, or one added/dropped letter when the shorter form is ≥ 4
   chars; same first letter; common English words ("she") are never replaced. Broader fuzzy fixes ("castle" →
-  CASL) stay with the summariser - a wrong automatic replacement is worse than a mis-hearing.
+  OCLC) stay with the summariser - a wrong automatic replacement is worse than a mis-hearing.
 - **Not done (ideas):** word-level timestamps to split a line at a speaker change; a larger model for voice commands
   (turbo would sit beside the 8B summariser in 8 GB of VRAM).
 
@@ -530,7 +530,7 @@ random picks from a library.
 - **New summaries reuse names:** `graph.topic_catalog()` (topics of earlier summaries, most meetings first) goes to
   the local summarizer (in `_context`) and to Kimi (a first line of the transcript), whose prompts say to reuse a
   listed name for the same subject.
-- **Rejected:** merging on one shared word ("Salesforce integration" and "SMS consent in Salesforce" are different
+- **Rejected:** merging on one shared word ("Library opening hours" and "Library budget" are different
   subjects: related, not the same), and an AI pass to cluster topics (cost and churn on every rebuild).
 
 ## ADR-038 — Neural voiceprints + NME-SC for speaker detection; transcription models compared
@@ -1275,7 +1275,7 @@ status). A summary the user asked for that a restart interrupted is still resume
 
 **Context.** Clean-up restores the spelling of the user's vocabulary and also fixes one-letter near-misses of
 single words, so a mis-heard name ("Tovo") becomes the real one ("Tova"). That rule also applied to acronyms: an
-ordinary word one letter away from one ("call" or "case" from an acronym like "CASL", "aim" from "AEM") was
+ordinary word one letter away from one ("call" or "case" from an acronym, "aim" from "AIM") was
 rewritten in every meeting line, and the summaries read the wrong word. Separately, re-running speaker detection
 rewrote every line without its `raw_text`, so what the speech model heard was lost for that meeting.
 
@@ -1288,19 +1288,19 @@ spellings gave the same words.
 ## ADR-064 — Ask AI finds meanings and links, and meetings keep a change log
 
 **Context.** Ask AI (ADR-053) routed questions by exact words (SQLite FTS5). A question in other words than the talk
-("spend" for "budget"), or in shorthand ("DE" for "data extension", "JB" for "Journey Builder"), found nothing, and
+("spend" for "budget"), or in shorthand ("PO" for "purchase order"), found nothing, and
 with nothing matched it answered "not found" without asking the model. Meetings were scored one by one, although the
-vault and the graph already link them through people, topics and recurring series. In reporting and
-marketing-operations meetings the details that break a send or a report (a field added to a data extension, a
-suppression rule, a moved schedule, a changed metric formula) were lost among the decisions, and a decision from
+vault and the graph already link them through people, topics and recurring series. The small
+details that matter later (a moved date, a changed amount, a clause added to a document) were lost among the
+decisions, and a decision from
 three weeks ago read the same as the one that replaced it last week.
 
 **Decision.**
-- **Alias groups** (`meetings/aliases.py`): built-in marketing-automation and analytics groups plus the user's own
-  (prefs `search_aliases`, "PO = purchase order"; built-ins can be turned off). A question naming any form
-  searches for all of them (`("data extension" OR "de")`); passages sent to the embedding model get the full name
+- **Alias groups** (`meetings/aliases.py`): the user's own (prefs `search_aliases`, "PO = purchase order"; ADR-077
+  removed the built-in groups). A question naming any form
+  searches for all of them (`("purchase order" OR "po")`); passages sent to the embedding model get the full name
   next to the short one. Forms that are everyday words ("AS", "OR") are read in a question only in capitals and
-  never searched for alone. CTR and CTOR stay apart: different metrics are not aliases.
+  never searched for alone.
 - **Never a dead end:** a question no word of which matches reads the 5 newest summarised meetings' notes, with a
   note telling the model so; it still answers "not in the material" when it isn't.
 - **Search by meaning** (`meetings/vectors.py`, migration 022): passages of a few speaker turns plus each meeting's
@@ -1319,8 +1319,8 @@ three weeks ago read the same as the one that replaced it last week.
   conversation ("Ask about these meetings").
 - **Series context:** a summary of a series meeting gets the previous one's outcome, decisions, changes and open
   action items as background; the prompts still take items from this transcript only and the check drops copies.
-- **Change log:** the careful scan and the notes of each part of a long meeting list `changes` {area: data |
-  tracking | audience | schedule | metric | other, change, said_at}; the check keeps only those the transcript shows
+- **Change log:** the careful scan and the notes of each part of a long meeting list `changes` {area: schedule |
+  scope | money | document | process | data | other, change, said_at}; the check keeps only those the transcript shows
   as agreed or made. Shown in the app, the Obsidian note, search and Ask AI. Fast one-pass summaries and Kimi
   summaries have none.
 - **Vault hubs:** `Topics/<topic>.md` and `Series/<name> (series).md`, newest state first: current decisions and
@@ -1625,3 +1625,31 @@ often the small model reports changes that were only discussed (the check pass i
 - **API:** `folder` (id, name or `none`) on `/meetings/ask`, `/search`, `/mentions` and `/graph`; `PUT /meetings/folder`.
 - **Limits:** a folder is a filter for the user, not a permission: a connected app's key can still read every meeting.
   Ask PIP (the general chat), the calendar and action-item lists are not split by folder.
+
+## ADR-077 — Pipsphere for everyone: names, generic defaults, one-link calendars, a short setup, a licence
+- **Why:** the app grew out of one person's desk and job. It was called PIP, PIP Companion and Pipsphere in different
+  places, its summary prompts and search list knew one trade's jargon, the time zone was one city's, Google Calendar
+  needed a Google Cloud project, and a new user met seven setup screens, some about a board most people don't have.
+- **Names:** the app is **Pipsphere**; **PIP** is the robot and the optional board. Program, installer and shortcuts are
+  renamed. What code and saved data depend on keeps its name, or an update would lose it: the data folder
+  (`%LOCALAPPDATA%\PIP`), keyring service, installer AppId, macOS bundle id, mutex, manifest `app`, the vault's *PIP Meetings*.
+- **Updating from 1.4:** its updater accepts only `PIP-Setup-<v>.exe` / `PIP-<v>.dmg`, so a release carries the same file under
+  both names and its manifest points at the old one; 1.5 accepts both, so the copies can go once 1.4 is gone. The installer
+  removes the old shortcuts, the app renames the *Start with Windows* one, and an upgrade also installs `PIP.exe`,
+  because AI assistants set up earlier start `PIP.exe --mcp`.
+- **Generic defaults:** the summary prompts look for *changes agreed* (schedule, scope, money, document, process, data,
+  other). There is no built-in list of short forms any more; people add their own (`PO = purchase order`).
+  **Cost:** a search for a short form no longer finds the full name until the user adds the pair.
+- **Time zone:** the computer's own (`tzlocal`), unless `PIP_TIMEZONE` names another.
+- **Calendars by link** (`calendar_sync/link.py`): Google's *secret address*, Outlook's published ICS or any iCal URL: copy, paste, done.
+  Read only, every 10 minutes, the link in the credential store and never logged. `ics.py` `expand()` turns repeating events
+  into dates (exceptions, cancelled dates and Windows time zone names included); iCloud uses it too. **Rejected:** shipping a Google client id (Google
+  verifies apps asking for calendar scopes, and the secret would sit in a public repository). Two-way sync with the user's own
+  client stays, as an advanced link.
+- **Setup:** welcome + name, microphone, local AI, done. Calendar, phone and board are offered on the last screen, not
+  asked. The board's settings appear once one was connected, or through *Have a PIP board?*.
+- **English only** is said where it matters (setup, New recording, speech settings, phone page, README): the default models
+  and the clean-up rules are English.
+- **Licence:** PolyForm Noncommercial 1.0.0: free for any non-commercial use, schools and charities included; source-available, not
+  "open source". **Open question:** the bundled Piper voice engine is GPL-3.0-or-later, which does not go together with a
+  non-commercial condition on one distributed program. Making it a separate download would settle it.

@@ -5,7 +5,7 @@
 
 *A little bot. A lot of support.* PIP is an ADHD-friendly desk companion built on a Waveshare
 **ESP32-S3-RLCD-4.2** board (400×300 reflective 1-bit screen, two buttons, microphone, speaker, battery), paired
-with a Windows **companion app**. You tell PIP what's on your mind, by voice or text. It turns that into **one task
+with the **Pipsphere** app. You tell PIP what's on your mind, by voice or text. It turns that into **one task
 of small steps**, keeps time for you on the desk and acts out what you are doing. It also keeps today's calendar,
 alarms and reminders, and records and transcribes meetings on your own PC.
 
@@ -85,7 +85,7 @@ alarms and reminders, and records and transcribes meetings on your own PC.
 
 ### The companion app (http://127.0.0.1:18421)
 
-A React app served by the host and wrapped by a Windows tray app (**PIP Companion**, with optional
+A React app served by the host and wrapped by a desktop app (**Pipsphere**, with optional
 *Start with Windows*):
 
 - **Today:** focus timer and steps, today and tomorrow, parked tangents. Drag items between Today, Tomorrow and
@@ -176,12 +176,12 @@ storage are Windows-specific.
 
 ## Getting started (Windows, PowerShell)
 
-**The easy way: the installer.** `PIP-Setup-<version>.exe` installs **PIP Companion** as its own program
-(`PIP.exe`, no Python or Node needed). It runs its services itself, opens in its own window and sits in the tray. Your
+**The easy way: the installer.** `Pipsphere-Setup-<version>.exe` installs **Pipsphere** as its own program
+(`Pipsphere.exe`, no Python or Node needed). It runs its services itself, opens in its own window and sits in the tray. Your
 data goes to `%LOCALAPPDATA%\PIP`. With an NVIDIA graphics card, tick **GPU speech** in the installer or use
 **Settings → GPU speech** later (a one-time ~1.3 GB download). Build the installer from source with
 `powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1` (output in `build\app\`). To bring over data from a
-source checkout once: `& "$env:LOCALAPPDATA\Programs\PIP Companion\PIP.exe" --import-data "<repo>\data"` (before
+source checkout once: `& "$env:LOCALAPPDATA\Programs\Pipsphere\Pipsphere.exe" --import-data "<repo>\data"` (before
 the first start).
 
 **From source:**
@@ -197,11 +197,11 @@ the first start).
    ```powershell
    cd host/desktop_ui; npm install; npm run build; cd ../..
    ```
-2. Create the desktop and Start-menu shortcuts (**PIP Companion (dev)**, running from this folder):
+2. Create the desktop and Start-menu shortcuts (**Pipsphere (dev)**, running from this folder):
    ```powershell
    .\tools\install_windows.ps1
    ```
-3. Plug PIP in, open **PIP Companion** and add your Kimi key under **Settings → Kimi API key**. To use Wi-Fi, go to
+3. Plug PIP in, open **Pipsphere** and add your Kimi key under **Settings → Kimi API key**. To use Wi-Fi, go to
    **Device → Connection** while the cable is plugged in.
 
 **No board? Use the simulator:**
@@ -230,7 +230,7 @@ Most preferences are set in the app (saved in `data/settings.json`). Environment
 | `MOONSHOT_API_KEY` | *(empty)* | Kimi key. Normally set in the app and stored in Credential Manager; a value here takes priority |
 | `PIP_HOST_PORT` | `18421` | Host service port (loopback only) |
 | `PIP_DB_PATH` | `data/pip.db` | SQLite database; meeting audio goes to `meetings/` next to it |
-| `PIP_TIMEZONE` | `America/Toronto` | IANA time zone for all scheduling; set your own |
+| `PIP_TIMEZONE` | empty | IANA time zone for all scheduling; empty = the computer's own |
 | `PIP_TRANSPORT` | `auto` | `auto` (USB when plugged in, else Wi-Fi), `usb`, `wifi`, `sim`, `none` |
 | `PIP_SERIAL_PORT` | | Force a COM port (otherwise found by VID 0x303A / PID 0x1001) |
 | `PIP_STT_MODEL` / `PIP_MEETING_MODEL` | `small.en` | faster-whisper models for voice messages and for meetings |

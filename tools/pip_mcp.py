@@ -1,4 +1,4 @@
-"""PIP's MCP server over stdio, from the repository (the packaged app uses `PIP.exe --mcp`).
+"""Pipsphere's MCP server over stdio, from the repository (the packaged app uses `Pipsphere.exe --mcp`).
 
 Claude Desktop config:  {"mcpServers": {"pip": {"command": "<repo>\\.venv\\Scripts\\python.exe",
                                                  "args": ["<repo>\tools\\pip_mcp.py"]}}}

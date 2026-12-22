@@ -1,4 +1,4 @@
-/* PIP's phone page (ADR-043): pair with a one-time code, record a meeting (Web Audio -> PCM16 16 kHz over the
+/* Pipsphere's phone page (ADR-043): pair with a one-time code, record a meeting (Web Audio -> PCM16 16 kHz over the
    /ws/record WebSocket), send a recorded file, see recent meetings. The key lives in this browser only. */
 "use strict";
 
@@ -32,14 +32,14 @@ async function call(path, opts) {
     return await fetch(base + path, opts);
   } catch (e) {  // the PC moved: look for it under its other addresses, then try once more
     if (await findPc()) return fetch(base + path, opts);
-    throw new Error("Can't reach your PC. Is it on, with PIP running, on the same Wi-Fi?");
+    throw new Error("Can't reach your computer. Is it on, with Pipsphere running, on the same Wi-Fi?");
   }
 }
 
 function show(id, on) { $(id).classList.toggle("hidden", !on); }
 function say(id, text, cls) { const el = $(id); el.textContent = text; el.className = "status" + (cls ? " " + cls : ""); }
 function homeScreen() { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; }
-function deviceName() {  // the Home Screen app is its own connection: say so, so the list in PIP tells them apart
+function deviceName() {  // the Home Screen app is its own connection: say so, so the list in Pipsphere tells them apart
   const ua = navigator.userAgent, where = homeScreen() ? " (Home Screen)" : " (browser)";
   if (/iPhone/.test(ua)) return "iPhone" + where;
   if (/iPad/.test(ua)) return "iPad" + where;
@@ -48,9 +48,9 @@ function deviceName() {  // the Home Screen app is its own connection: say so, s
 }
 async function api(path, opts = {}) {
   const r = await call("/api/v1" + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + key } });
-  if (r.status === 401) { forget(); throw new Error("This phone was disconnected in PIP. Connect it again."); }
+  if (r.status === 401) { forget(); throw new Error("This phone was disconnected in Pipsphere. Connect it again."); }
   const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
-  if (!r.ok) throw new Error(body?.detail || "PIP said " + r.status);
+  if (!r.ok) throw new Error(body?.detail || "Pipsphere said " + r.status);
   return body;
 }
 function forget() { [KEY, APPNAME, BASES, BASE].forEach((k) => localStorage.removeItem(k)); key = ""; base = ""; render(); }
@@ -133,7 +133,7 @@ function connect(resume) {
       if (rec.ws === ws) rec.ws = null;
       if (ev.code === 4401) { forget(); return; }
       if (rec.ctx && !rec.stopping) { say("recStatus", "Connection lost — still recording, reconnecting…", "err"); setTimeout(retry, 2000); }
-      reject(new Error("couldn't reach PIP"));
+      reject(new Error("couldn't reach Pipsphere"));
     };
   });
 }
@@ -146,7 +146,7 @@ function flush() {
 }
 
 async function start() {
-  if (!(await findPcIfNeeded())) { say("recStatus", "Can't reach your PC. Is it on, with PIP running, on the same Wi-Fi?", "err"); return; }
+  if (!(await findPcIfNeeded())) { say("recStatus", "Can't reach your computer. Is it on, with Pipsphere running, on the same Wi-Fi?", "err"); return; }
   if (!window.isSecureContext || !navigator.mediaDevices) { show("tls", true); return; }
   $("recBtn").disabled = true;
   try {
@@ -177,7 +177,7 @@ async function start() {
   };
   rec.paused = false; rec.seconds = 0; rec.queue = []; rec.pcm = []; rec.stopping = false; rec.note = mode === "note";
   if (!rec.note) {
-    try { await connect(false); } catch (e) { cleanup(); say("recStatus", "Couldn't reach PIP: " + e.message, "err"); $("recBtn").disabled = false; return; }
+    try { await connect(false); } catch (e) { cleanup(); say("recStatus", "Couldn't reach Pipsphere: " + e.message, "err"); $("recBtn").disabled = false; return; }
   }
   rec.lostAt = null;
   await keepAwake();
@@ -259,7 +259,7 @@ function finished() {
   rec.ws?.close(); rec.ws = null;
   show("recBtn", true); show("recCtl", false);
   $("recBtn").disabled = false; $("stopBtn").disabled = false; $("pauseBtn").textContent = "Pause";
-  say("recStatus", "Sent ✓ PIP is transcribing it on your PC.", "ok");
+  say("recStatus", "Sent ✓ Pipsphere is transcribing it on your computer.", "ok");
   lockMode(false);
   loadRecent();
 }
@@ -280,16 +280,16 @@ function post(url, body, statusId, onDone, onFail = () => {}) {  // XHR for uplo
     if (x.status === 401) { forget(); return; }
     if (x.status < 300) { onDone(); return; }
     let d = ""; try { d = JSON.parse(x.responseText).detail; } catch { d = x.statusText; }
-    say(statusId, d || "PIP said " + x.status, "err");
+    say(statusId, d || "Pipsphere said " + x.status, "err");
     onFail();
   };
   x.onerror = () => {  // connection lost (mobile data, Tailscale off, PC asleep): nothing arrived on the PC
-    show("upProg", false); say(statusId, "Couldn't reach PIP. Is the PC on, with Tailscale or the same Wi-Fi?", "err"); onFail();
+    show("upProg", false); say(statusId, "Couldn't reach Pipsphere. Is the computer on, with Tailscale or the same Wi-Fi?", "err"); onFail();
   };
   x.send(body);
 }
 
-/* A voice note recorded here exists only in this page until PIP has it. If sending fails it stays here: send it
+/* A voice note recorded here exists only in this page until Pipsphere has it. If sending fails it stays here: send it
    again, or save it to the phone (Files) and send it later. */
 let unsent = null;  // { blob, name, url }
 function keepUnsent(blob, name) {
@@ -308,7 +308,7 @@ function upload(file) {
   say("upStatus", "Sending " + file.name + "…");
   const title = file.name.replace(/\.[^.]+$/, "");
   post("/api/v1/meetings/import?filename=" + encodeURIComponent(file.name) + "&title=" + encodeURIComponent(title), file,
-       "upStatus", () => { say("upStatus", "Sent ✓ PIP is transcribing it.", "ok"); loadRecent(); });
+       "upStatus", () => { say("upStatus", "Sent ✓ Pipsphere is transcribing it.", "ok"); loadRecent(); });
 }
 function sendNote(blob, name, statusId, recorded = statusId === "recStatus") {
   say(statusId, "Sending the voice note…");
@@ -321,15 +321,15 @@ async function watchNote(statusId) {  // the PC transcribes, tidies and saves it
   const t0 = Date.now();
   while (Date.now() - t0 < 15 * 60 * 1000) {
     let st;
-    try { st = await api("/notes/record"); } catch { say(statusId, "Sent ✓ PIP is making the note on your PC.", "ok"); return; }
+    try { st = await api("/notes/record"); } catch { say(statusId, "Sent ✓ Pipsphere is making the note on your computer.", "ok"); return; }
     if (st.state === "saved") { say(statusId, "Saved ✓ in Notes" + (st.title ? ": " + st.title : "") + ".", "ok"); loadNotes(); return; }
-    if (st.state === "empty") { say(statusId, "PIP heard no words in that recording.", "err"); return; }
-    if (st.state === "failed") { say(statusId, "PIP couldn't make the note: " + (st.error || "unknown error"), "err"); return; }
+    if (st.state === "empty") { say(statusId, "Pipsphere heard no words in that recording.", "err"); return; }
+    if (st.state === "failed") { say(statusId, "Pipsphere couldn't make the note: " + (st.error || "unknown error"), "err"); return; }
     const pct = st.progress ? " " + Math.round(st.progress * 100) + "%" : "";
-    say(statusId, (st.state === "tidying" ? "Tidying the note…" : "Transcribing on your PC…" + pct));
+    say(statusId, (st.state === "tidying" ? "Tidying the note…" : "Transcribing on your computer…" + pct));
     await new Promise((r) => setTimeout(r, 2000));
   }
-  say(statusId, "Sent ✓ PIP is still making the note; it will appear in Notes.", "ok");
+  say(statusId, "Sent ✓ Pipsphere is still making the note; it will appear in Notes.", "ok");
 }
 $("file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) upload(f); };
 
@@ -341,11 +341,11 @@ function setMode(m) {
   $("asNote").setAttribute("aria-pressed", String(m === "note"));
   $("recHead").textContent = m === "note" ? "Record a voice note" : "Record a meeting";
   $("title").placeholder = m === "note" ? "Name the note (optional)" : "What is it? (optional)";
-  $("recStatus").textContent = m === "note" ? "Speak your thought; Stop sends it to Notes on your PC."
+  $("recStatus").textContent = m === "note" ? "Speak your thought; Stop sends it to Notes on your computer."
                                             : "Keep this page open with the screen on while you record.";
   $("recStatus").className = "status";
-  $("upHint").textContent = m === "note" ? "Recorded with Voice Memos or another app? Send the file to PIP as a note."
-                                         : "Recorded with Voice Memos, Recorder or another app? Send the file to PIP.";
+  $("upHint").textContent = m === "note" ? "Recorded with Voice Memos or another app? Send the file to Pipsphere as a note."
+                                         : "Recorded with Voice Memos, Recorder or another app? Send the file to Pipsphere.";
 }
 document.querySelectorAll("button.copy").forEach((b) => {  // exact values for the Shortcut, nothing extra
   b.onclick = async () => {
@@ -420,7 +420,7 @@ async function loadNotes() {
       })) : [el("p", "muted", "No notes yet.")]));
   } catch (e) {
     $("recentNotes").replaceChildren(el("p", "muted", /403|allowed|permission/i.test(e.message)
-      ? "This phone may not read notes yet. In PIP on your PC: Settings › Apps & phones, remove this phone and connect it again."
+      ? "This phone may not read notes yet. In Pipsphere on your computer: Settings › Apps & phones, remove this phone and connect it again."
       : e.message));
   }
 }
@@ -458,12 +458,12 @@ function render() {
   show("pairing", !paired); show("app", paired);
   show("homeNote", !paired && homeScreen());
   if (paired) {
-    $("who").textContent = "Connected as " + (localStorage.getItem(APPNAME) || "this phone") + ". Record here; your PC transcribes and summarises.";
+    $("who").textContent = "Connected as " + (localStorage.getItem(APPNAME) || "this phone") + ". Record here; your computer transcribes and summarises.";
     $("scUrl").textContent = location.origin + "/api/v1/meetings/import?filename=memo.m4a";
     $("scNoteUrl").textContent = location.origin + "/api/v1/notes/import?filename=note.m4a";
     setMode(mode);
     $("scKey").textContent = "Bearer " + key;
-    $("pcAddr").textContent = "Your PC: " + location.host;
+    $("pcAddr").textContent = "Your computer: " + location.host;
     loadRecent();
     sharedFile();
     pickSection();

@@ -118,7 +118,7 @@ function NewReminder({ folders, allTags, onMade, onCancel }: {
         {onCancel && <Button size="sm" variant="ghost" type="button" onClick={onCancel}>Cancel</Button>}
       </div>
       <div><Label htmlFor="nr-title">Name</Label>
-        <Input id="nr-title" autoFocus value={title} maxLength={64} onChange={(e) => setTitle(e.target.value)} placeholder="What should PIP remind you of?" /></div>
+        <Input id="nr-title" autoFocus value={title} maxLength={64} onChange={(e) => setTitle(e.target.value)} placeholder="What should Pipsphere remind you of?" /></div>
       <div className="grid grid-cols-2 gap-2">
         <div><Label htmlFor="nr-date">Date</Label><DateInput id="nr-date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div><Label htmlFor="nr-time">Time</Label><TimeInput id="nr-time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
@@ -224,7 +224,7 @@ export default function RemindersView() {
   const openCount = (list ?? []).filter((r) => !r.done).length;
   return (
     <>
-      <TopBar title="Reminders" meta={list ? `${openCount} open` : undefined} tip="PIP says each reminder out loud when it is due."
+      <TopBar title="Reminders" meta={list ? `${openCount} open` : undefined} tip="Pipsphere says each reminder out loud when it is due."
         primary={<CreateBar kinds={["reminder", "event", "task", "alarm"]}
           onPick={(k) => { if (k === "reminder") { open("new"); window.setTimeout(() => document.getElementById("nr-title")?.focus(), 20); } else nav(`/calendar?new=${k}`); }} />} />
       <div className={cn("grid items-start gap-3", openId && "xl:grid-cols-[minmax(0,1fr)_380px]")}>

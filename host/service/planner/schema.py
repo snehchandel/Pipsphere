@@ -150,13 +150,14 @@ class ActionItem(BaseModel):
     mine: bool = False            # owned by the user (Settings -> Meetings -> your name)
 
 
-CHANGE_AREAS = ("data", "tracking", "audience", "schedule", "metric", "other")
+CHANGE_AREAS = ("schedule", "scope", "money", "document", "process", "data", "other")
 
 
 class ChangeItem(BaseModel):
-    """A technical change agreed or made in the meeting (ADR-064): a field added to a data extension or table, a
-    suppression/exclusion rule, a filter, a send or automation schedule, a tracking tag, a metric or report formula."""
-    area: str = Field(default="other", pattern="^(data|tracking|audience|schedule|metric|other)$")
+    """A concrete change agreed or made in the meeting (ADR-064): a date that moved, an amount, a clause, a rule, who is
+    covered, how something is recorded or calculated. Summaries from before ADR-077 may hold three older areas."""
+    area: str = Field(default="other",
+                      pattern="^(schedule|scope|money|document|process|data|other|tracking|audience|metric)$")
     change: str = Field(min_length=3, max_length=300)
     said_at: str | None = Field(default=None, max_length=10)
 

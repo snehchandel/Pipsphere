@@ -207,9 +207,8 @@ class Services:
         return str(self.settings.prefs().get("local_ai_model") or LOCAL_AI_MODEL)
 
     def search_aliases(self) -> Aliases:
-        """Alias groups for meeting search: the built-in ones (unless turned off) + the user's (ADR-064)."""
-        p = self.settings.prefs()
-        return Aliases.with_user(p.get("search_aliases") or [], bool(p.get("search_aliases_builtin", True)))
+        """Alias groups for meeting search: the user's own (ADR-064, ADR-077)."""
+        return Aliases.with_user(self.settings.prefs().get("search_aliases") or [])
 
     def embed_model(self) -> str:
         return str(self.settings.prefs().get("embed_model") or EMBED_MODEL)

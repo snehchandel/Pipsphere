@@ -1,4 +1,4 @@
-r"""PIP Companion from the repository (no console): the same desktop app PIP.exe runs (host/service/desktop.py).
+r"""Pipsphere from the repository (no console): the same desktop app Pipsphere.exe runs (host/service/desktop.py).
 
 Launch:  .venv\Scripts\pythonw.exe tools\pip_tray.pyw [--background]
 """

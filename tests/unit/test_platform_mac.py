@@ -1,4 +1,4 @@
-"""PIP Companion on macOS (ADR-060): the Mac code paths, run on any OS by pretending to be a Mac where the code
+"""Pipsphere on macOS (ADR-060): the Mac code paths, run on any OS by pretending to be a Mac where the code
 reads sys.platform at call time. What only a real Mac can show (permissions, signing, the board's USB link,
 speed) is listed in ADR-060."""
 from __future__ import annotations
@@ -162,17 +162,17 @@ def test_reveal_uses_each_systems_file_manager(tmp_path) -> None:  # type: ignor
 
 # ---- login item --------------------------------------------------------------------------------------------------
 def test_login_item_starts_the_app_bundle_through_launch_services() -> None:
-    exe = "/Applications/PIP.app/Contents/MacOS/PIP"
+    exe = "/Applications/Pipsphere.app/Contents/MacOS/Pipsphere"
     assert desktop.mac_login_arguments([exe, "--background"]) == \
-        ["/usr/bin/open", "-g", "-a", "/Applications/PIP.app", "--args", "--background"]
+        ["/usr/bin/open", "-g", "-a", "/Applications/Pipsphere.app", "--args", "--background"]
     plist = plistlib.loads(plistlib.dumps(desktop.mac_launch_agent(["/usr/bin/open"])))
     assert plist["RunAtLoad"] and plist["LimitLoadToSessionType"] == "Aqua" and plist["Label"] == "com.pip.companion"
 
 
-@pytest.mark.parametrize("where", ["/private/var/folders/x/T/AppTranslocation/ABC/d/PIP.app",
-                                   "/Volumes/PIP Companion 1.4.0/PIP.app"])
+@pytest.mark.parametrize("where", ["/private/var/folders/x/T/AppTranslocation/ABC/d/Pipsphere.app",
+                                   "/Volumes/Pipsphere 1.4.0/Pipsphere.app"])
 def test_login_item_refuses_a_translocated_or_mounted_copy(where) -> None:  # type: ignore[no-untyped-def]
-    assert desktop.mac_login_arguments([f"{where}/Contents/MacOS/PIP", "--background"]) is None
+    assert desktop.mac_login_arguments([f"{where}/Contents/MacOS/Pipsphere", "--background"]) is None
 
 
 def test_login_item_from_the_repository_runs_python() -> None:
@@ -217,8 +217,8 @@ def test_mac_build_makes_the_dmg_the_update_manifest_names() -> None:
 
     script = (ROOT / "tools" / "build_mac.sh").read_text(encoding="utf-8")
     assert "\r" not in script  # bash on the Mac: LF only
-    assert ASSET_NAMES["macos"] == "PIP-{version}.dmg"
-    assert 'DMG="$ROOT/build/app/PIP-$VERSION.dmg"' in script
+    assert ASSET_NAMES["macos"] == ("Pipsphere-{version}.dmg", "PIP-{version}.dmg")
+    assert 'DMG="$ROOT/build/app/Pipsphere-$VERSION.dmg"' in script
     for step in ("--options runtime", "--entitlements", "notarytool submit", "stapler staple", "--release"):
         assert step in script, step
 

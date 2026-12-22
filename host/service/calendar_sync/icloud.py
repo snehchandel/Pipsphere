@@ -9,7 +9,8 @@ from urllib.parse import urljoin
 
 import httpx
 
-from .ics import parse_events, vevent
+from .google import OWN_NAMES
+from .ics import expand, vevent
 
 DAV = "DAV:"
 CAL = "urn:ietf:params:xml:ns:caldav"
@@ -80,15 +81,15 @@ class ICloudCalendar:
         for resp in root.findall(".//d:response", {"d": DAV}):
             data = _text(resp, ".//c:calendar-data")
             href = _text(resp, "d:href")
-            for ev in parse_events(data, local):
+            for ev in expand(data, start, end, local):
                 ev["href"] = _abs(href) if href else ""
                 out.append(ev)
         return out
 
     def ensure_pip(self, email: str, password: str, home_hint: str = "") -> str:
-        """PIP's own calendar: the one named PIP, else a new one under the account's real calendar home
-        (`home_hint` is only used when the server names no home)."""
-        found = [c for c in self.discover(email, password) if c["name"] == "PIP"]
+        """Pipsphere's own calendar: the one named so (or PIP, its name before 1.5), else a new one under the account's
+        real calendar home (`home_hint` is only used when the server names no home)."""
+        found = [c for c in self.discover(email, password) if c["name"] in OWN_NAMES]
         if found:
             return found[0]["id"]
         try:
@@ -98,7 +99,7 @@ class ICloudCalendar:
         # iCloud names its calendars by UUID and wants the component set spelled out
         url = f"{home.rstrip('/')}/{str(uuid.uuid4()).upper()}/"
         body = ('<?xml version="1.0" encoding="UTF-8"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
-                "<d:set><d:prop><d:displayname>PIP</d:displayname><c:supported-calendar-component-set>"
+                "<d:set><d:prop><d:displayname>Pipsphere</d:displayname><c:supported-calendar-component-set>"
                 '<c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>')
         r = self.client.request("MKCALENDAR", url, auth=(email, password),
                                 headers={"Content-Type": "application/xml"}, content=body)

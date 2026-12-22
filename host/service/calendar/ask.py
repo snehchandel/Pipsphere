@@ -32,7 +32,7 @@ def ask(question: str, groups: list[dict[str, Any]], notes: list[dict[str, Any]]
         earlier: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """`earlier` = the chat so far (chats.py lines), so a follow-up ("and tomorrow?") keeps its meaning."""
     note_lines = [f"- {n['title']}: {n.get('snippet') or ''}" for n in notes[:6]] or ["(no matching notes)"]
-    talk = "".join(f"{'You' if ln.get('who') == 'you' else 'PIP'}: {str(ln.get('text') or '')[:600]}\n"
+    talk = "".join(f"{'You' if ln.get('who') == 'you' else 'Pipsphere'}: {str(ln.get('text') or '')[:600]}\n"
                    for ln in earlier or [])
     before = f"Conversation so far:\n{talk}\n" if talk else ""
     answer = llm(PROMPT, f"{before}Question: {question}\n\nAgenda:\n{agenda_text(groups)}\n\nNotes:\n"

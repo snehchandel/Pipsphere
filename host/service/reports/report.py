@@ -71,9 +71,9 @@ def tail(path: Path, n: int, rotated: int = 1) -> list[str]:
     return out[-n:]
 
 
-README = """PIP error report
+README = """Pipsphere error report
 ================
-Made by PIP {version} on {created}. The person who sent it saw every file below before sending.
+Made by Pipsphere {version} on {created}. The person who sent it saw every file below before sending.
 
 Removed before it was saved: keys and tokens, passwords, e-mail addresses, IP and MAC addresses, Wi-Fi network
 names, folders with the user's name, the PC's name, people's names, and the user's own words (titles and text of
@@ -81,11 +81,11 @@ tasks, notes, reminders, alarms and meetings, transcripts, summaries, voice comm
 replaced by <text>.
 
 Files:
-  summary.json  versions (app, firmware, operating system) and what PIP runs with
+  summary.json  versions (app, firmware, operating system) and what Pipsphere runs with
   errors.txt    recent errors and warnings (logs/errors.log)
-  events.txt    PIP's recent event log
+  events.txt    Pipsphere's recent event log
   device.json   the PIP board's diagnostics, if one is connected
-  pip.log       the end of PIP's main log (if included)
+  pip.log       the end of Pipsphere's main log (if included)
   problems.json problems noted by crash reporting (if turned on)
   note.txt      what the user wrote (if anything)
 """
@@ -132,10 +132,10 @@ def issue_url(base: str, report: Report) -> str:
         f"App {v.get('app', '?')} · firmware {v.get('firmware_device') or 'no board'} · {v.get('os', '?')}", "",
         "**Recent problems**: " + (", ".join(f"{k} x{n}" for k, n in cats.items()) or "none in the event log"),
         "", "```", *[ln[:300] for ln in lines], "```", "",
-        f"_Error report attached: {report.file_name()} (made by PIP; personal data removed, checked before sending)._",
+        f"_Error report attached: {report.file_name()} (made by Pipsphere; personal data removed, checked before sending)._",
     ])[:ISSUE_BODY_MAX]
     first = (report.files.get("note.txt", "").strip().splitlines() or [""])[0][:80]  # the scrubbed note
-    return base + "?" + urlencode({"title": "PIP: " + (first or "error report"), "body": body, "labels": "bug"})
+    return base + "?" + urlencode({"title": "Pipsphere: " + (first or "error report"), "body": body, "labels": "bug"})
 
 
 class Problems:

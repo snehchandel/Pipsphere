@@ -1,8 +1,8 @@
-# Builds the packaged PIP Companion app (ADR-034):
+# Builds the packaged Pipsphere app (ADR-034):
 #   1. the companion UI (host/desktop_ui -> dist/)
-#   2. PIP.exe with PyInstaller (tools/pip.spec -> build/app/dist/PIP/)
+#   2. Pipsphere.exe with PyInstaller (tools/pip.spec -> build/app/dist/Pipsphere/)
 #   3. a smoke test of the built exe (tools/smoke_exe.py, on a spare port with a throw-away data folder)
-#   4. the installer with Inno Setup (tools/installer/pip.iss -> build/app/PIP-Setup-<version>.exe)
+#   4. the installer with Inno Setup (tools/installer/pip.iss -> build/app/Pipsphere-Setup-<version>.exe)
 # Usage (repo root):  powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1 [-SkipUi] [-SkipSmoke] [-SkipInstaller]
 param([switch]$SkipUi, [switch]$SkipSmoke, [switch]$SkipInstaller)
 $ErrorActionPreference = "Stop"
@@ -12,7 +12,7 @@ if (-not (Test-Path $py)) { throw "Python venv not found at $py - run setup firs
 
 # App version = host/pyproject.toml [project] version
 $version = (Select-String -Path (Join-Path $root "host\pyproject.toml") -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-Write-Host "PIP Companion $version"
+Write-Host "Pipsphere $version"
 
 if (-not $SkipUi) {
     Push-Location (Join-Path $root "host\desktop_ui")
@@ -39,7 +39,7 @@ $env:PIP_APP_VERSION = $version
 & $py -m PyInstaller (Join-Path $root "tools\pip.spec") --noconfirm --clean `
     --distpath (Join-Path $root "build\app\dist") --workpath (Join-Path $root "build\app\work")
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
-$exe = Join-Path $root "build\app\dist\PIP\PIP.exe"
+$exe = Join-Path $root "build\app\dist\Pipsphere\Pipsphere.exe"
 $size = (Get-ChildItem (Split-Path $exe) -Recurse | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("built {0} ({1:N0} MB)" -f $exe, $size)
 
@@ -54,5 +54,5 @@ if (-not $SkipInstaller) {
     if (-not $iscc) { throw "Inno Setup 6 not found - winget install JRSoftware.InnoSetup" }
     & $iscc "/DAppVersion=$version" (Join-Path $root "tools\installer\pip.iss")
     if ($LASTEXITCODE) { throw "Inno Setup failed" }
-    Write-Host "installer: $(Join-Path $root "build\app\PIP-Setup-$version.exe")"
+    Write-Host "installer: $(Join-Path $root "build\app\Pipsphere-Setup-$version.exe")"
 }

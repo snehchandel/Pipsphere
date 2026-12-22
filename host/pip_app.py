@@ -1,4 +1,4 @@
-"""PyInstaller entry point of PIP.exe (tools/pip.spec) - the desktop app in service/desktop.py."""
+"""PyInstaller entry point of Pipsphere.exe (tools/pip.spec) - the desktop app in service/desktop.py."""
 from __future__ import annotations
 
 import multiprocessing

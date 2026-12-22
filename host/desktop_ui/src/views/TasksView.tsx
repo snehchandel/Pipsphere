@@ -20,6 +20,7 @@ import {
 import { cn, todayIso } from "../lib/utils";
 import { formatTime } from "../lib/format";
 import { Checkbox, IconButton, KindCheck, Tabs } from "../components/ui/controls";
+import { MOD } from "../lib/platform";
 
 const SOURCE_ICON: Record<string, typeof Bell> = { meeting: Users, note: NotebookPen, reminder: Bell, brain_dump: Sparkles, manual: FileText };
 
@@ -332,7 +333,7 @@ export default function TasksView() {
         tip="Every task as a list, a board or a table. Ctrl+Tab switches the view."
         tabs={<Tabs label="Layout" hotkeys value={view.layout} onChange={(l) => set({ layout: l })}
           tabs={LAYOUTS.map((l) => ({ value: l.key, label: l.label, icon: <l.icon size={16} aria-hidden /> }))} />}
-        primary={<Button variant="primary" onClick={() => open("new")} aria-keyshortcuts="Control+N" title="Add task (Ctrl+N)"><Plus size={16} aria-hidden /> Add task</Button>} />
+        primary={<Button variant="primary" onClick={() => open("new")} aria-keyshortcuts="Control+N" title={`Add task (${MOD}+N)`}><Plus size={16} aria-hidden /> Add task</Button>} />
       <div className="mb-2 flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Task view">
         <div className="relative">
           <Search size={16} aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted" />

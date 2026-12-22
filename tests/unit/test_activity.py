@@ -9,7 +9,7 @@ from service.planner.activity import ACTIVITIES, classify
     ("Draft the summary section for Q3", "write"),
     ("Call dentist", "call"),
     ("Text Sam about Friday", "call"),
-    ("Pick up your son", "errand"),
+    ("Pick up the parcel", "errand"),
     ("Book a restaurant", "errand"),
     ("Go to the gym", "exercise"),
     ("Stretch for 5 minutes", "exercise"),

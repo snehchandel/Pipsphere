@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds the packaged PIP Companion app for macOS (the counterpart of tools/build_exe.ps1, ADR-034, ADR-060):
+# Builds the packaged Pipsphere app for macOS (the counterpart of tools/build_exe.ps1, ADR-034, ADR-060):
 #   1. the companion UI (host/desktop_ui -> dist/)
-#   2. PIP.app with PyInstaller (tools/pip.spec -> build/app/dist/PIP.app)
+#   2. Pipsphere.app with PyInstaller (tools/pip.spec -> build/app/dist/Pipsphere.app)
 #   3. code signature: Developer ID + hardened runtime + tools/macos/entitlements.plist when PIP_SIGN_IDENTITY is
 #      set, otherwise ad-hoc (runs on this Mac only; not for release)
 #   4. a smoke test of the built, signed app (tools/smoke_exe.py, on a spare port with a throw-away data folder)
-#   5. a disk image build/app/PIP-<version>.dmg (PIP.app + a link to Applications) - the name the updater's
+#   5. a disk image build/app/Pipsphere-<version>.dmg (Pipsphere.app + a link to Applications) - the name the updater's
 #      manifest expects for "macos" (service/updates/manifest.py); signed, notarized and stapled when configured
 #
 # Usage (repo root):  tools/build_mac.sh [--skip-ui] [--skip-smoke] [--skip-dmg] [--release]
@@ -38,7 +38,7 @@ VERSION="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$ROOT/
 ARCH="$(uname -m)"
 IDENTITY="${PIP_SIGN_IDENTITY:-}"
 ENTITLEMENTS="$ROOT/tools/macos/entitlements.plist"
-echo "PIP Companion $VERSION (macOS $ARCH)"
+echo "Pipsphere $VERSION (macOS $ARCH)"
 
 notary_args=()
 if [ -n "${PIP_NOTARY_PROFILE:-}" ]; then
@@ -75,8 +75,8 @@ ICON="$ROOT/tools/pip.png"  # generated (gitignored): the app icon, 1024 px
 export PIP_APP_VERSION="$VERSION"
 "$PY" -m PyInstaller "$ROOT/tools/pip.spec" --noconfirm --clean \
   --distpath "$ROOT/build/app/dist" --workpath "$ROOT/build/app/work"
-APP="$ROOT/build/app/dist/PIP.app"
-[ -x "$APP/Contents/MacOS/PIP" ] || { echo "PyInstaller did not produce $APP" >&2; exit 1; }
+APP="$ROOT/build/app/dist/Pipsphere.app"
+[ -x "$APP/Contents/MacOS/Pipsphere" ] || { echo "PyInstaller did not produce $APP" >&2; exit 1; }
 
 # ---- code signature ------------------------------------------------------------------------------------------
 if [ -n "$IDENTITY" ]; then
@@ -85,7 +85,7 @@ if [ -n "$IDENTITY" ]; then
   # inside out: every Mach-O file (dylibs, Python extensions, helper executables), then nested bundles, then the app
   while IFS= read -r -d '' f; do
     if file -b "$f" | grep -q "Mach-O"; then sign "$f"; fi
-  done < <(find "$APP/Contents" -type f ! -path "$APP/Contents/MacOS/PIP" -print0)
+  done < <(find "$APP/Contents" -type f ! -path "$APP/Contents/MacOS/Pipsphere" -print0)
   while IFS= read -r -d '' b; do sign "$b"; done \
     < <(find "$APP/Contents" -depth -type d \( -name "*.framework" -o -name "*.app" \) -print0)
   sign --entitlements "$ENTITLEMENTS" "$APP"
@@ -97,21 +97,24 @@ fi
 echo "built $APP ($(du -sh "$APP" | cut -f1))"
 
 if [ "$SKIP_SMOKE" = 0 ]; then
-  "$PY" "$ROOT/tools/smoke_exe.py" "$APP/Contents/MacOS/PIP"
+  "$PY" "$ROOT/tools/smoke_exe.py" "$APP/Contents/MacOS/Pipsphere"
 fi
 
 # ---- disk image ------------------------------------------------------------------------------------------------
 if [ "$SKIP_DMG" = 0 ]; then
   if [ "$ARCH" = arm64 ]; then
-    DMG="$ROOT/build/app/PIP-$VERSION.dmg"  # the release asset (manifest ASSET_NAMES["macos"])
+    DMG="$ROOT/build/app/Pipsphere-$VERSION.dmg"  # the release asset (manifest ASSET_NAMES["macos"])
   else
-    DMG="$ROOT/build/app/PIP-$VERSION-$ARCH.dmg"  # an Intel build: not the release asset
+    DMG="$ROOT/build/app/Pipsphere-$VERSION-$ARCH.dmg"  # an Intel build: not the release asset
   fi
   STAGE="$(mktemp -d -t pip-dmg)"
   cp -R "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"
+  # 1.4's updater looks for PIP.app on the disk image: a hidden link to the app under its old name (ADR-077)
+  ln -s Pipsphere.app "$STAGE/PIP.app"
+  chflags -h hidden "$STAGE/PIP.app" 2>/dev/null || true
   rm -f "$DMG"
-  hdiutil create -quiet -volname "PIP Companion $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+  hdiutil create -quiet -volname "Pipsphere $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
   rm -rf "$STAGE"
   if [ -n "$IDENTITY" ]; then
     codesign --force --timestamp --sign "$IDENTITY" "$DMG"
@@ -125,5 +128,6 @@ if [ "$SKIP_DMG" = 0 ]; then
       echo "warning: no notarization credentials - Gatekeeper will block the downloaded .dmg" >&2
     fi
   fi
+  if [ "$ARCH" = arm64 ]; then cp "$DMG" "$ROOT/build/app/PIP-$VERSION.dmg"; fi  # the asset name 1.4 accepts
   echo "disk image: $DMG ($(du -h "$DMG" | cut -f1))"
 fi

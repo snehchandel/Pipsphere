@@ -75,3 +75,22 @@ def test_quitting_app_does_not_answer_and_a_starting_one_will_show() -> None:
     assert app.show() is True and app.background is False  # still starting: its window will be shown
     app.quitting = True
     assert app.show() is False
+
+
+def test_a_second_start_is_answered_while_the_window_still_loads() -> None:
+    """Showing a window whose page still loads could hang: the watcher then never answered another start."""
+    import threading
+    from types import SimpleNamespace
+
+    from service.desktop import DesktopApp
+
+    loaded, shown = threading.Event(), threading.Event()
+    app = DesktopApp.__new__(DesktopApp)
+    app.quitting, app.started, app.background = False, True, True
+    app.window = SimpleNamespace(events=SimpleNamespace(loaded=loaded), show=shown.set, restore=lambda: None, on_top=False)
+    assert app.show_soon() is True
+    assert not shown.wait(0.2)  # not touched before the page is up
+    loaded.set()
+    assert shown.wait(3)
+    app.quitting = True
+    assert app.show_soon() is False

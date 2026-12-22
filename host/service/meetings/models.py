@@ -26,7 +26,7 @@ CATALOG: list[dict[str, Any]] = [
     {"name": "qwen3:1.7b", "family": "Qwen 3", "params": "1.7B", "size_gb": 1.4, "quality": 1,
      "note": "Tiny and fast; rough summaries, misses action items. Only for very weak PCs."},
     {"name": "llama3.2:3b", "family": "Llama 3.2", "params": "3B", "size_gb": 2.0, "quality": 2,
-     "note": "Small and quick on any PC; fine for short meetings."},
+     "note": "Small and quick on any computer; fine for short meetings."},
     {"name": "qwen3:4b", "family": "Qwen 3", "params": "4B", "size_gb": 2.5, "quality": 3,
      "note": "Best of the small ones; good on a 4 GB GPU or the CPU."},
     {"name": "phi4-mini:3.8b", "family": "Phi-4 mini", "params": "3.8B", "size_gb": 2.5, "quality": 2,

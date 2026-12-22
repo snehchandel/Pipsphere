@@ -141,7 +141,7 @@ export function IconButton({ label, shortcut, className, children, active, ...p 
 }) {
   return (
     <button type="button" aria-label={label} title={shortcut ? `${label} (${shortcut})` : label}
-      aria-keyshortcuts={shortcut?.replaceAll("Ctrl", "Control")}
+      aria-keyshortcuts={shortcut?.replaceAll("Ctrl", "Control").replaceAll("⌘", "Meta")}
       className={cn("grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-control text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink disabled:cursor-default disabled:opacity-40",
         active && "bg-accent-soft text-ink", className)} {...p}>{children}</button>
   );

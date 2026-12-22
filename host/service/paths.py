@@ -1,4 +1,4 @@
-"""Where PIP's files live - from the repository (development) or from the packaged app (PIP.exe, ADR-034).
+"""Where PIP's files live - from the repository (development) or from the packaged app (Pipsphere.exe, ADR-034).
 
 Two kinds of files:
   * resources: shipped with the app, read only (desktop UI, SQL migrations, icon, bundled firmware).
@@ -25,7 +25,7 @@ def resource_root() -> Path:
 
 
 def app_dir() -> Path:
-    """Folder of the running program (PIP.exe when packaged, the repository otherwise)."""
+    """Folder of the running program (Pipsphere.exe when packaged, the repository otherwise)."""
     return Path(sys.executable).parent if FROZEN else REPO_ROOT
 
 
@@ -35,7 +35,7 @@ def data_dir() -> Path:
     if env:
         return Path(env)
     if FROZEN:
-        if sys.platform == "darwin":  # PIP.app on a Mac
+        if sys.platform == "darwin":  # Pipsphere.app on a Mac
             return Path.home() / "Library" / "Application Support" / "PIP"
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         return Path(base) / "PIP"

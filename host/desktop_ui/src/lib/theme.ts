@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/* Light / dark (Navy night), docs/BRAND.md §7. "system" follows Windows. index.html applies the
-   saved choice before the first paint; watchSystemTheme() keeps <html data-theme> in step when Windows changes. */
+/* Light / dark (Navy night), docs/BRAND.md §7. "system" follows the computer. index.html applies the
+   saved choice before the first paint; watchSystemTheme() keeps <html data-theme> in step when that changes. */
 export type ThemePref = "system" | "light" | "dark";
 const KEY = "pip-theme";
 const media = () => window.matchMedia("(prefers-color-scheme: dark)");
@@ -20,7 +20,7 @@ export function applyTheme(pref: ThemePref = readThemePref()): void {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 
-/** Once at start-up: follow Windows' light/dark switch while the choice is "system". */
+/** Once at start-up: follow the computer's light/dark switch while the choice is "system". */
 export function watchSystemTheme(): void {
   applyTheme();
   media().addEventListener("change", () => applyTheme());

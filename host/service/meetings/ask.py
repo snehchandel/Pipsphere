@@ -17,7 +17,7 @@ matters, chosen in milliseconds without any model call:
    reuses Ollama's KV cache instead of re-reading it.
 5. One call; the answer cites [Meeting @ mm:ss]; those citations become the source buttons.
 
-ADR-064 widened what step 2 finds: alias groups ("DE" = "data extension") search every form of a subject; an
+ADR-064 widened what step 2 finds: the user's alias groups ("PO" = "purchase order") search every form of a subject; an
 optional vector search (local embeddings, `vectors.py`) is fused with FTS5 by Reciprocal Rank Fusion, so a question
 in other words than the talk still finds it; meetings one link away (same series, shared topic) join after the ones
 that matched; a decision a later meeting replaced is marked as such; and a question no word of which matches reads
@@ -175,7 +175,7 @@ def words(text: str) -> list[str]:
 
 
 def term_groups(question: str, aliases: Aliases | None = None) -> list[list[str]]:
-    """The question's search terms: each a list of forms that count as one ("data extension", "de"). Alias forms
+    """The question's search terms: each a list of forms that count as one ("purchase order", "po"). Alias forms
     are read first (a phrase is one term), then the remaining content words."""
     al = aliases or DEFAULT_ALIASES
     found = al.find(question)
@@ -996,7 +996,7 @@ def notes_block(m: dict[str, Any], links: links_mod.Links | None = None) -> str:
     if sm.get("decisions"):
         parts.append(f"Decisions:\n{_bullets(_decisions(m, links))}")
     if _changes(m, links):
-        parts.append(f"Data, tracking and report changes:\n{_bullets(_changes(m, links))}")
+        parts.append(f"Changes agreed:\n{_bullets(_changes(m, links))}")
     actions = [_action(a) for a in sm.get("action_items") or [] if isinstance(a, dict)]
     if actions:
         parts.append(f"Action items:\n{_bullets(actions)}")
@@ -1022,7 +1022,7 @@ def card(m: dict[str, Any], full: bool, links: links_mod.Links | None = None) ->
     if sm.get("decisions"):
         parts.append("Decisions:\n" + _bullets(_decisions(m, links)[:8]))
     if _changes(m, links):
-        parts.append("Data, tracking and report changes:\n" + _bullets(_changes(m, links)[:8]))
+        parts.append("Changes agreed:\n" + _bullets(_changes(m, links)[:8]))
     actions = [_action(a) for a in sm.get("action_items") or [] if isinstance(a, dict)]
     if actions:
         parts.append("Action items:\n" + _bullets(actions[:10]))

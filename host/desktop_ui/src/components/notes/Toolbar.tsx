@@ -20,7 +20,7 @@ const BLOCKS: Tool[] = [
   { key: "bullet", label: "Bullet list", icon: List },
   { key: "numbered", label: "Numbered list", icon: ListOrdered },
   { key: "todo", label: "To-do", icon: ListChecks, hint: "only on this page" },
-  { key: "task", label: "Task", icon: SquareCheck, hint: "Today, calendar, PIP" },
+  { key: "task", label: "Task", icon: SquareCheck, hint: "Today, calendar, Pipsphere" },
   { key: "subtask", label: "Subtask", icon: ListTree, hint: "a step of the task above" },
   { key: "event", label: "Event", icon: CalendarDays, hint: "goes to your phone" },
   { key: "reminder", label: "Reminder", icon: Bell },

@@ -12,6 +12,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Badge, Card, Empty, Input, Label } from "./ui/primitives";
 import { Checkbox } from "./ui/controls";
+import { PC } from "../lib/platform";
 
 /* Meetings -> Graph: the links the Obsidian notes make, drawn like Obsidian's graph view. Every meeting is a dot
    (its transcript), its summary a diamond beside it; people (rings) and topics (violet dots) join the meetings they
@@ -501,7 +502,7 @@ function SummaryPreview({ node, graph, onPick, onOpen, onClose }: PreviewProps) 
   const d = useMeeting(mid);
   const s = d?.m?.summary;
   const topics = (graph.adj.get(node.id) ?? []).map((id) => graph.byId.get(id)!).filter((n) => n?.kind === "topic");
-  const engine = node.engine?.startsWith("local/") ? `this PC (${node.engine.slice(6)})` : node.engine ?? "AI";
+  const engine = node.engine?.startsWith("local/") ? `this ${PC} (${node.engine.slice(6)})` : node.engine ?? "AI";
   const items = s?.action_items ?? [];
   return (
     <>

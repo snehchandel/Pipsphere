@@ -37,10 +37,10 @@ export function UpdatesCard() {
 
   const status = u.state === "CHECKING" ? "Looking for updates…"
     : u.state === "DOWNLOADING" ? `Downloading ${u.latest?.version} (${Math.round(u.progress * 100)} %)…`
-    : u.state === "INSTALLING" ? "Installing - PIP restarts in a moment."
-    : u.state === "READY" ? `PIP ${u.latest?.version} is downloaded and checked.`
-    : u.available ? `PIP ${u.latest?.version} is available.`
-    : u.state === "UP_TO_DATE" ? "PIP is up to date." : u.state === "ERROR" ? "" : "";
+    : u.state === "INSTALLING" ? "Installing - Pipsphere restarts in a moment."
+    : u.state === "READY" ? `Pipsphere ${u.latest?.version} is downloaded and checked.`
+    : u.available ? `Pipsphere ${u.latest?.version} is available.`
+    : u.state === "UP_TO_DATE" ? "Pipsphere is up to date." : u.state === "ERROR" ? "" : "";
   return (
     <Card aria-label="Updates">
       <CardTitle aside={<Button size="sm" onClick={() => void act(updatesApi.check)} disabled={busyStates.has(u.state)}>
@@ -49,7 +49,7 @@ export function UpdatesCard() {
       {u.just_updated && (
         <div role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-ok-soft p-3 text-sm">
           <Sparkles size={18} className="text-ok" aria-hidden />
-          <span className="flex-1">PIP was updated from {u.just_updated.from} to {u.just_updated.to}.</span>
+          <span className="flex-1">Pipsphere was updated from {u.just_updated.from} to {u.just_updated.to}.</span>
           <Button size="sm" variant="ghost" onClick={() => void act(updatesApi.dismiss)}>OK</Button>
         </div>)}
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
@@ -72,10 +72,10 @@ export function UpdatesCard() {
       {!u.asked && (
         <div className="mt-3 rounded-xl border border-line p-3 text-sm">
           <p className="font-semibold">Install updates by themselves?</p>
-          <p className="mt-1 text-muted">PIP downloads a new version, checks it, and installs it when nothing is going on - never
+          <p className="mt-1 text-muted">Pipsphere downloads a new version, checks it, and installs it when nothing is going on - never
             during a recording, a focus session or a transcription. Your data stays as it is.</p>
           <div className="mt-2 flex gap-2">
-            <Button size="sm" variant="secondary" onClick={() => void act(() => updatesApi.setPrefs({ auto: true }))}>Yes, keep PIP up to date</Button>
+            <Button size="sm" variant="secondary" onClick={() => void act(() => updatesApi.setPrefs({ auto: true }))}>Yes, keep Pipsphere up to date</Button>
             <Button size="sm" variant="ghost" onClick={() => void act(() => updatesApi.setPrefs({ auto: false }))}>Ask me first</Button>
           </div>
         </div>)}
@@ -88,13 +88,13 @@ export function UpdatesCard() {
           <Checkbox checked={u.auto} disabled={!u.check}
             onChange={(checked: boolean) => void act(() => updatesApi.setPrefs({ auto: checked }))} />
           Install updates automatically</label>
-        <p className="text-xs text-muted">Updates come from PIP's GitHub releases over HTTPS and are installed only if PIP's
+        <p className="text-xs text-muted">Updates come from Pipsphere's GitHub releases over HTTPS and are installed only if Pipsphere's
           signature and checksum match.</p>
       </div>
       {u.firmware.offer && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft p-3 text-sm">
           <Cpu size={18} aria-hidden />
-          <span className="flex-1">This app brings PIP firmware {u.firmware.bundled}; your PIP has {u.firmware.device}.</span>
+          <span className="flex-1">This app brings PIP firmware {u.firmware.bundled}; your PIP board has {u.firmware.device}.</span>
           <Button size="sm" variant="secondary" disabled={u.firmware.busy}
             onClick={() => void act(async () => { await api.updateFirmware("build"); return updatesApi.status(); })}>
             {u.firmware.busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Update PIP</Button>
