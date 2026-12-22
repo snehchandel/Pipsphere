@@ -71,13 +71,15 @@ def main() -> int:
     ap.add_argument("--skip-stt", action="store_true", help="do not load Whisper (copies ~0.5 GB into the temp folder)")
     ap.add_argument("--gpu", action="store_true",
                     help="fill the GPU speech pack from this venv's NVIDIA wheels (~2 GB copy) and expect Whisper on CUDA")
+    ap.add_argument("--download-voice", action="store_true",
+                    help="press Add a voice for real, ~100 MB (always done where no local voice exists, e.g. on CI)")
     a = ap.parse_args()
     exe = a.exe.resolve()
     check(exe.exists(), f"{exe} exists")
     bundle_checks(exe)
 
     data = Path(tempfile.mkdtemp(prefix="pip-smoke-"))
-    voices = sorted((ROOT / "data" / "voices").glob("*.onnx"))
+    voices = [] if a.download_voice else sorted((ROOT / "data" / "voices").glob("*.onnx"))
     env = dict(os.environ, PIP_DATA_DIR=str(data), PIP_HOST_PORT=str(PORT), PIP_TRANSPORT="none",
                PIP_USE_KEYRING="false", PIP_WEATHER="false", PIP_STT_PRELOAD=str(not a.skip_stt).lower(),
                PIP_LOCAL_AI_URL="http://127.0.0.1:9")
@@ -107,7 +109,14 @@ def main() -> int:
         check(httpx.get(URL + "/settings", timeout=5).status_code == 200, "client-side route served")
         s = httpx.get(URL + "/api/v1/settings", timeout=5).json()
         check("stt" in s and "tts" in s, f"settings API (tts: {s.get('tts')})")
-        if voices:
+        if not voices:  # what a new user does: the real download, then the separate voice program (ADR-080)
+            pack = URL + "/api/v1/settings/voice-pack"
+            check(httpx.get(pack, timeout=5).json()["ready"] is False, "no voice on a fresh install")
+            httpx.post(pack, timeout=20)
+            check(wait(lambda: httpx.get(pack, timeout=5).json()["state"] in ("done", "error"), 240), "voice download ends")
+            v = httpx.get(pack, timeout=5).json()
+            check(bool(v["ready"]), f"voice downloaded and checked ({v['state']} {v['error']})")
+        if voices or v["ready"]:
             w = httpx.get(URL + "/api/v1/speech/say.wav", params={"text": "Pipsphere is packaged."}, timeout=60)
             check(w.status_code == 200 and w.content[:4] == b"RIFF" and len(w.content) > 20_000,
                   f"Piper speaks ({len(w.content) // 1000} KB WAV)")
