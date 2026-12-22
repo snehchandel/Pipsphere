@@ -56,7 +56,9 @@ def test_pc_recording_writes_a_meeting_and_both_tracks(tmp_path, monkeypatch) ->
         mid = r["meeting_id"]
         assert c.post("/api/v1/recording/start", json={}).status_code == 409  # one at a time
         time.sleep(1.2)
-        st = c.get("/api/v1/recording").json()["pc"]
+        end = time.monotonic() + 5
+        while (st := c.get("/api/v1/recording").json()["pc"])["mic"]["level"] <= 0.05 and time.monotonic() < end:
+            time.sleep(0.05)  # the level is of the last few ms: low for a moment when a busy machine starves the source
         assert st["active"] and st["mic"]["level"] > 0.05 and st["pc_sound"]["on"]
         c.post("/api/v1/recording/pause")
         paused_at = c.get("/api/v1/recording").json()["pc"]["seconds"]

@@ -40,6 +40,13 @@ def _no_real_local_ai(monkeypatch):  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture(autouse=True)
+def _one_time_zone(monkeypatch):  # type: ignore[no-untyped-def]
+    """The app follows the computer's zone (ADR-077); tests are written for TZ, also on a CI runner set to UTC, where
+    "today" is already tomorrow's date in the evening."""
+    monkeypatch.setenv("PIP_TIMEZONE", TZ.key)
+
+
+@pytest.fixture(autouse=True)
 def _quiet_speakers(monkeypatch):  # type: ignore[no-untyped-def]
     """An alarm that rings in a test must not ring on the developer's speakers."""
     from service.daily import pc_audio
